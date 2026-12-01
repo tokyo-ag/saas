@@ -1631,25 +1631,41 @@ export class PublicController {
 
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: reservation.tenantId },
-      select: { stripeSecretKey: true },
-    });
-    if (!tenant?.stripeSecretKey) {
-      throw new BadRequestException('Stripe設定が未完了です');
-    }
+      select: { stripeSecretKey: true, stripeAccountId: true, paymentMode: true, stripePlatformFeeRate: true } as never,
+    }) as any;
+    if (!tenant) throw new BadRequestException('テナントが見つかりません');
 
     const amount = reservation.event.advancePrice ?? reservation.event.price;
     const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
-    const session = await this.stripeService.createCheckoutSession(
-      tenant.stripeSecretKey,
-      {
+
+    let session: { url: string | null; id: string };
+
+    if (tenant.paymentMode === 'connect' && tenant.stripeAccountId) {
+      session = await this.stripeService.createConnectCheckoutSession({
+        connectedAccountId: tenant.stripeAccountId,
+        platformFeeRate: Number(tenant.stripePlatformFeeRate ?? 0.05),
         eventTitle: reservation.event.title,
         price: amount,
         reservationId: reservation.id,
         tenantId: reservation.tenantId,
         successUrl: `${frontendUrl}/pay/${reservation.id}/complete`,
         cancelUrl: `${frontendUrl}/pay/${reservation.id}`,
-      },
-    );
+      });
+    } else if (tenant.paymentMode === 'tenant_key' && tenant.stripeSecretKey) {
+      session = await this.stripeService.createCheckoutSession(
+        tenant.stripeSecretKey,
+        {
+          eventTitle: reservation.event.title,
+          price: amount,
+          reservationId: reservation.id,
+          tenantId: reservation.tenantId,
+          successUrl: `${frontendUrl}/pay/${reservation.id}/complete`,
+          cancelUrl: `${frontendUrl}/pay/${reservation.id}`,
+        },
+      );
+    } else {
+      throw new BadRequestException('Stripe設定が未完了です');
+    }
     if (!session.url) {
       throw new BadRequestException('Stripe checkout URL が取得できませんでした');
     }

@@ -52,6 +52,8 @@ model Tenant {
   stripeSecretKey            String?   @map("stripe_secret_key") @db.Text
   stripePublishableKey       String?   @map("stripe_publishable_key") @db.VarChar(200)
   stripeWebhookSecret        String?   @map("stripe_webhook_secret") @db.Text
+  paymentMode                String    @default("direct") @map("payment_mode") @db.VarChar(20)
+  stripePlatformFeeRate      Decimal?  @map("stripe_platform_fee_rate") @db.Decimal(5, 4)
   plan                       Plan      @default(free)
   planStartedAt              DateTime? @map("plan_started_at")
   stripeCustomerId           String?   @map("stripe_customer_id") @db.VarChar(100)

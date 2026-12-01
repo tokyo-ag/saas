@@ -6,6 +6,58 @@ import { api, Tenant, TenantInput } from '@/lib/api';
 import { DIRECT_API_URL } from '@/lib/client-api-base';
 import { SaveToast } from '@/components/ui/SaveToast';
 
+function ConnectSection() {
+  const [status, setStatus] = useState<{ connected: boolean; enabled?: boolean; paymentMode: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    api.tenant.connectStatus().then(setStatus).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  async function handleConnect() {
+    setStarting(true);
+    try {
+      const { url } = await api.tenant.connectOnboard();
+      window.location.href = url;
+    } catch {
+      setStarting(false);
+    }
+  }
+
+  if (loading) return null;
+  if (status?.paymentMode === 'direct' || status?.paymentMode === 'tenant_key') return null;
+
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+      <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect（事前決済）</h2>
+      <p className="mb-4 text-xs text-gray-500 leading-relaxed">
+        参加者からの事前決済を受け取るために、Stripeアカウントを連携してください。
+      </p>
+      {status?.connected && status.enabled ? (
+        <div className="flex items-center gap-2 text-sm text-green-700">
+          <span className="h-2 w-2 rounded-full bg-green-500 inline-block" />
+          連携済み・決済受付中
+        </div>
+      ) : status?.connected && !status.enabled ? (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-sm text-amber-700">
+            <span className="h-2 w-2 rounded-full bg-amber-400 inline-block" />
+            連携済み・審査中
+          </div>
+          <button onClick={handleConnect} disabled={starting} className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50">
+            {starting ? '処理中...' : '登録を続ける'}
+          </button>
+        </div>
+      ) : (
+        <button onClick={handleConnect} disabled={starting} className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50">
+          {starting ? '処理中...' : 'Stripeで連携する'}
+        </button>
+      )}
+    </section>
+  );
+}
+
 const tabs = [
   { label: '団体情報', href: '/admin/settings' },
   { label: 'LINE連携', href: '/admin/settings/line' },
@@ -162,6 +214,8 @@ export default function StripeSettingsPage() {
               {saving ? '保存中...' : '保存'}
             </button>
           </form>
+
+          <ConnectSection />
 
           <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
             <h2 className="mb-2 text-sm font-semibold text-gray-900">WebhookエンドポイントURL</h2>

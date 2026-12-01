@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { StripeService } from './stripe.service';
 import { StripeWebhookController } from './stripe-webhook.controller';
+import { StripeConnectController } from './stripe-connect.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [StripeWebhookController],
+  controllers: [StripeWebhookController, StripeConnectController],
   providers: [StripeService],
   exports: [StripeService],
 })

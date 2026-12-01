@@ -411,6 +411,9 @@ export const api = {
         headers: reauthToken ? { 'X-Reauth-Token': reauthToken } : undefined,
         body: JSON.stringify(data),
       }),
+    connectOnboard: () => request<{ url: string }>('/stripe-connect/onboard', { method: 'POST' }),
+    connectStatus: () => request<{ connected: boolean; enabled?: boolean; paymentMode: string; accountId?: string }>('/stripe-connect/status'),
+    connectRefresh: () => request<{ url: string }>('/stripe-connect/refresh', { method: 'POST' }),
     stats: () =>
       request<{
         memberCount: number;
