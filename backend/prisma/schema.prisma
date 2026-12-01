@@ -309,6 +309,7 @@ model Event {
   paymentRequired            Boolean     @default(false) @map("payment_required")
   paymentTiming              String      @default("onsite") @map("payment_timing")
   notifyOnReserve            Boolean     @default(true) @map("notify_on_reserve")
+  flexMessageEnabled         Boolean     @default(false) @map("flex_message_enabled")
   reservationMessageTemplate String?     @map("reservation_message_template") @db.Text
   remindEnabled              Boolean     @default(false) @map("remind_enabled")
   remindAt                   DateTime?   @map("remind_at")

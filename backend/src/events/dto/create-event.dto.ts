@@ -145,6 +145,11 @@ export class CreateEventDto {
   notifyOnReserve: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => Boolean(value))
+  flexMessageEnabled?: boolean;
+
+  @IsOptional()
   @IsString()
   reservationMessageTemplate?: string | null;
 

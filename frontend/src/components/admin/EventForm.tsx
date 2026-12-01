@@ -34,6 +34,7 @@ type EventFormData = {
   advancePrice: string;
   paymentTiming: 'onsite' | 'prepay' | 'both';
   notifyOnReserve: boolean;
+  flexMessageEnabled: boolean;
   reservationMessageTemplate: string;
   remindEnabled: boolean;
   remindPreset: 'prev18' | 'day9' | 'custom';
@@ -418,6 +419,7 @@ export default function EventForm({
     advancePrice: initial?.advancePrice?.toString() ?? '',
     paymentTiming: (initial?.paymentTiming ?? 'onsite') as 'onsite' | 'prepay' | 'both',
     notifyOnReserve: initial?.notifyOnReserve ?? true,
+    flexMessageEnabled: initial?.flexMessageEnabled ?? false,
     reservationMessageTemplate: initial?.reservationMessageTemplate ?? '',
     remindEnabled: initial?.remindEnabled ?? true,
     remindPreset: inferRemindPreset(initial?.remindAt, initial?.heldAt),
@@ -743,6 +745,7 @@ export default function EventForm({
       paymentRequired: form.paymentTiming === 'prepay',
       paymentTiming: form.paymentTiming,
       notifyOnReserve: form.notifyOnReserve,
+      flexMessageEnabled: form.flexMessageEnabled,
       reservationMessageTemplate: form.reservationMessageTemplate || null,
       remindEnabled: form.remindEnabled,
       remindAt,
@@ -1284,7 +1287,16 @@ export default function EventForm({
             </p>
           )}
           {form.notifyOnReserve && (
-            <p className="text-xs text-gray-400">送信文面は右側の「予約時リマインド」で編集・確認できます。</p>
+            <>
+              <p className="text-xs text-gray-400">送信文面は右側の「予約時リマインド」で編集・確認できます。</p>
+              <div className="flex items-center gap-2 pt-1">
+                <Check
+                  label="Flex Message（リッチ通知）"
+                  checked={form.flexMessageEnabled}
+                  onChange={(checked) => set('flexMessageEnabled', checked)}
+                />
+              </div>
+            </>
           )}
         </div>
 

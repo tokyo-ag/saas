@@ -1,0 +1,1 @@
+﻿ALTER TABLE events ADD COLUMN IF NOT EXISTS flex_message_enabled BOOLEAN NOT NULL DEFAULT false;
