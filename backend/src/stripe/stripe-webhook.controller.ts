@@ -154,6 +154,7 @@ export class StripeWebhookController {
       const uuidRe =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (reservationId && uuidRe.test(reservationId)) {
+        // waiting_payment → reserved (必須決済フロー)
         await this.prisma.reservation.updateMany({
           where: {
             id: reservationId,
@@ -162,6 +163,19 @@ export class StripeWebhookController {
           },
           data: {
             status: ReservationStatus.reserved,
+            paidAt: new Date(),
+            stripePaymentIntentId: session.payment_intent ?? session.id,
+          },
+        });
+        // reserved → paidAt 更新 (任意事前決済フロー)
+        await this.prisma.reservation.updateMany({
+          where: {
+            id: reservationId,
+            tenantId,
+            status: ReservationStatus.reserved,
+            paidAt: null,
+          },
+          data: {
             paidAt: new Date(),
             stripePaymentIntentId: session.payment_intent ?? session.id,
           },

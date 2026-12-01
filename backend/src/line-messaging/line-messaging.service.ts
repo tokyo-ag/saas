@@ -12,6 +12,7 @@ type EventMessageDetails = {
   maleDelayMinutes?: number | null;
   gender?: string | null;
   includeDescriptionByDefault?: boolean;
+  paymentUrl?: string | null;
 };
 
 @Injectable()
@@ -126,6 +127,9 @@ export class LineMessagingService {
         ? [
             `\n${effectiveDescription.slice(0, 300)}${effectiveDescription.length > 300 ? '…' : ''}`,
           ]
+        : []),
+      ...(details.paymentUrl
+        ? [`\n【事前決済】\n${details.paymentUrl}`]
         : []),
     ];
     return lines.join('\n');

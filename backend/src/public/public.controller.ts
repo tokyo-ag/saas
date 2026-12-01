@@ -7,11 +7,13 @@ import {
   Query,
   Body,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { BlogService } from '../blog/blog.service';
+import { StripeService } from '../stripe/stripe.service';
 import {
   EventSocialProofService,
   normalizeEventSocialProofSettings,
@@ -121,6 +123,7 @@ export class PublicController {
     private readonly eventSocialProofService: EventSocialProofService,
     private readonly collabService: CollabService,
     private readonly reservationsService: ReservationsService,
+    private readonly stripeService: StripeService,
   ) {}
 
   private firstMarkdownImage(body: string | null | undefined) {
@@ -1569,5 +1572,93 @@ export class PublicController {
     if (tags.length === 0) return [];
     const limit = Math.min(parseInt(limitParam ?? '10', 10) || 10, 30);
     return this.blogService.listByTags(tags, limit);
+  }
+
+  // ---- COMIU PAY (事前決済) ----
+
+  @Get('pay/:reservationId')
+  async getPayInfo(@Param('reservationId') reservationId: string) {
+    const uuidRe =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRe.test(reservationId)) throw new NotFoundException();
+
+    const reservation = await this.prisma.reservation.findUnique({
+      where: { id: reservationId },
+      include: {
+        event: { select: { title: true, heldAt: true, advancePrice: true, price: true } },
+      },
+    });
+    if (!reservation || reservation.status === ReservationStatus.cancelled) {
+      throw new NotFoundException('予約が見つかりません');
+    }
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: reservation.tenantId },
+      select: { name: true, iconUrl: true },
+    });
+
+    return {
+      reservationId: reservation.id,
+      status: reservation.status,
+      paidAt: reservation.paidAt,
+      eventTitle: reservation.event.title,
+      heldAt: reservation.event.heldAt,
+      amount: reservation.event.advancePrice ?? reservation.event.price,
+      tenantName: tenant?.name ?? '',
+      tenantIconUrl: tenant?.iconUrl ?? null,
+    };
+  }
+
+  @Post('pay/checkout/:reservationId')
+  async createPayCheckout(@Param('reservationId') reservationId: string) {
+    const uuidRe =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRe.test(reservationId)) throw new NotFoundException();
+
+    const reservation = await this.prisma.reservation.findUnique({
+      where: { id: reservationId },
+      include: {
+        event: { select: { title: true, advancePrice: true, price: true } },
+      },
+    });
+    if (
+      !reservation ||
+      reservation.status === ReservationStatus.cancelled ||
+      reservation.paidAt
+    ) {
+      throw new BadRequestException('この予約は決済できません');
+    }
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: reservation.tenantId },
+      select: { stripeSecretKey: true },
+    });
+    if (!tenant?.stripeSecretKey) {
+      throw new BadRequestException('Stripe設定が未完了です');
+    }
+
+    const amount = reservation.event.advancePrice ?? reservation.event.price;
+    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+    const session = await this.stripeService.createCheckoutSession(
+      tenant.stripeSecretKey,
+      {
+        eventTitle: reservation.event.title,
+        price: amount,
+        reservationId: reservation.id,
+        tenantId: reservation.tenantId,
+        successUrl: `${frontendUrl}/pay/${reservation.id}/complete`,
+        cancelUrl: `${frontendUrl}/pay/${reservation.id}`,
+      },
+    );
+    if (!session.url) {
+      throw new BadRequestException('Stripe checkout URL が取得できませんでした');
+    }
+
+    await this.prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { stripeCheckoutSessionId: session.id } as never,
+    });
+
+    return { url: session.url };
   }
 }

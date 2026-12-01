@@ -852,6 +852,13 @@ export class LiffService {
     // LINE通知
     if (event.notifyOnReserve && status === ReservationStatus.reserved) {
       const token = tenant?.lineChannelAccessToken ?? '';
+      const advancePrice = (event as { advancePrice?: number | null }).advancePrice;
+      const paymentTiming = event.paymentTiming;
+      const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+      const paymentUrl =
+        advancePrice != null && paymentTiming === 'prepay'
+          ? `${frontendUrl}/pay/${reservation.id}`
+          : null;
       try {
         await this.lineMessaging.sendReservationConfirm(
           token,
@@ -872,6 +879,7 @@ export class LiffService {
             descriptionFemale: event.descriptionFemale,
             maleDelayMinutes: event.maleDelayMinutes,
             gender: member.gender,
+            paymentUrl,
           },
         );
       } catch (error) {

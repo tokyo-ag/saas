@@ -327,6 +327,9 @@ export const api = {
         reservationId: string;
         tenantId: string;
       }>(`/public/collab-roster/${token}/reservations/${reservationId}/tenant`, { method: 'PATCH', body: JSON.stringify({ tenantId }) }),
+    payInfo: (reservationId: string) => request<PayInfo>(`/public/pay/${reservationId}`),
+    payCheckout: (reservationId: string) =>
+      request<{ url: string }>(`/public/pay/checkout/${reservationId}`, { method: 'POST' }),
   },
   blog: {
     list: () => request<BlogPost[]>('/admin/blog'),
@@ -1667,6 +1670,17 @@ export interface CollabRoster {
     referrerOptions: string[];
   }[];
   participants: CollabRosterParticipant[];
+}
+
+export interface PayInfo {
+  reservationId: string;
+  status: ReservationStatus;
+  paidAt: string | null;
+  eventTitle: string;
+  heldAt: string;
+  amount: number;
+  tenantName: string;
+  tenantIconUrl: string | null;
 }
 
 export interface CollabGroupAdmin {
