@@ -1,7 +1,7 @@
-import { Controller, Post, Get, Query, UseGuards, Req, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, UseGuards, Req, BadRequestException } from '@nestjs/common';
 import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AdminGuard } from '../auth/admin.guard';
 import { TenantId } from '../auth/tenant-id.decorator';
 
 @Controller('stripe-connect')
@@ -12,7 +12,7 @@ export class StripeConnectController {
   ) {}
 
   @Post('onboard')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(AdminGuard)
   async startOnboarding(@TenantId() tenantId: string, @Req() req: any) {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new BadRequestException('テナントが見つかりません');
@@ -42,7 +42,7 @@ export class StripeConnectController {
   }
 
   @Get('status')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(AdminGuard)
   async getStatus(@TenantId() tenantId: string) {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new BadRequestException('テナントが見つかりません');
@@ -64,7 +64,7 @@ export class StripeConnectController {
   }
 
   @Post('refresh')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(AdminGuard)
   async refreshOnboardingLink(@TenantId() tenantId: string) {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant?.stripeAccountId) throw new BadRequestException('未連携');
