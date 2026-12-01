@@ -60,6 +60,11 @@ export default function StripeSettingsPage() {
     setSaving(true);
     setError('');
     setSaved(false);
+    if (form.stripePublishableKey && !/^pk_(live|test)_/.test(form.stripePublishableKey)) {
+      setError('公開可能キーは pk_live_... または pk_test_... で始まる必要があります');
+      setSaving(false);
+      return;
+    }
     try {
       const updated = await api.tenant.update({
         stripePublishableKey: form.stripePublishableKey || undefined,

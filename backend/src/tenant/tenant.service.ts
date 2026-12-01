@@ -17,6 +17,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
 } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeEventSocialProofSettings } from '../event-social-proof/event-social-proof.service';
@@ -115,7 +116,7 @@ export class UpdateTenantDto {
   @IsOptional() @IsString() lineChannelAccessToken?: string;
   @IsOptional() @IsString() liffId?: string;
   @IsOptional() @IsString() organizerLineUserId?: string;
-  @IsOptional() @IsString() stripePublishableKey?: string;
+  @IsOptional() @IsString() @Matches(/^pk_(live|test)_/, { message: '公開可能キーは pk_live_ または pk_test_ で始まる必要があります' }) stripePublishableKey?: string;
   @IsOptional() @IsString() stripeSecretKey?: string;
   @IsOptional() @IsString() stripeWebhookSecret?: string;
   @IsOptional() @IsString() liffEventView?: string;
