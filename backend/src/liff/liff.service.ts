@@ -860,28 +860,41 @@ export class LiffService {
           ? `${frontendUrl}/pay/${reservation.id}`
           : null;
       try {
-        await this.lineMessaging.sendReservationConfirm(
-          token,
-          lineUserId,
-          event.title,
-          event.heldAt,
-          event.location,
-          event.price,
-          event.description,
-          event.reservationMessageTemplate ??
-            tenant?.reservationMessageTemplate,
-          {
-            endAt: event.endAt,
-            locationUrl: event.locationUrl,
-            priceMale: event.priceMale,
-            priceFemale: event.priceFemale,
-            descriptionMale: event.descriptionMale,
-            descriptionFemale: event.descriptionFemale,
-            maleDelayMinutes: event.maleDelayMinutes,
-            gender: member.gender,
-            paymentUrl,
-          },
-        );
+        const msgDetails = {
+          endAt: event.endAt,
+          locationUrl: event.locationUrl,
+          priceMale: event.priceMale,
+          priceFemale: event.priceFemale,
+          descriptionMale: event.descriptionMale,
+          descriptionFemale: event.descriptionFemale,
+          maleDelayMinutes: event.maleDelayMinutes,
+          gender: member.gender,
+          paymentUrl,
+        };
+        if (event.flexMessageEnabled) {
+          await this.lineMessaging.sendReservationConfirmFlex(
+            token,
+            lineUserId,
+            event.title,
+            event.heldAt,
+            event.location,
+            event.price,
+            msgDetails,
+          );
+        } else {
+          await this.lineMessaging.sendReservationConfirm(
+            token,
+            lineUserId,
+            event.title,
+            event.heldAt,
+            event.location,
+            event.price,
+            event.description,
+            event.reservationMessageTemplate ??
+              tenant?.reservationMessageTemplate,
+            msgDetails,
+          );
+        }
       } catch (error) {
         // 予約はすでにDBへ確定済み。LINE通知の失敗で参加者に予約失敗と
         // 誤認させたり、再送による二重操作を誘発したりしない。

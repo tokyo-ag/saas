@@ -135,6 +135,101 @@ export class LineMessagingService {
     return lines.join('\n');
   }
 
+  async sendReservationConfirmFlex(
+    accessToken: string,
+    lineUserId: string,
+    eventTitle: string,
+    heldAt: Date,
+    location: string,
+    price?: number,
+    details: EventMessageDetails = {},
+  ): Promise<void> {
+    const dateStr = this.formatDate(heldAt, details.endAt, details.maleDelayMinutes, details.gender);
+    const locationStr = this.formatLocation(location, details.locationUrl);
+    const priceStr = this.formatPrice(price, details.priceMale, details.priceFemale);
+
+    const bodyContents: object[] = [
+      { type: 'text', text: '日時', size: 'xs', color: '#888888' },
+      { type: 'text', text: dateStr, size: 'sm', wrap: true, margin: 'xs' },
+      { type: 'separator', margin: 'md' },
+      { type: 'text', text: '場所', size: 'xs', color: '#888888', margin: 'md' },
+      { type: 'text', text: locationStr, size: 'sm', wrap: true, margin: 'xs' },
+    ];
+    if (priceStr) {
+      bodyContents.push(
+        { type: 'separator', margin: 'md' },
+        { type: 'text', text: '参加費', size: 'xs', color: '#888888', margin: 'md' },
+        { type: 'text', text: priceStr, size: 'sm', margin: 'xs' },
+      );
+    }
+
+    const footerContents: object[] = [];
+    if (details.locationUrl) {
+      footerContents.push({
+        type: 'button',
+        action: { type: 'uri', label: '地図を見る', uri: details.locationUrl },
+        style: 'link',
+        height: 'sm',
+      });
+    }
+    if (details.paymentUrl) {
+      footerContents.push({
+        type: 'button',
+        action: { type: 'uri', label: '事前決済はこちら', uri: details.paymentUrl },
+        style: 'primary',
+        color: '#06C755',
+        height: 'sm',
+      });
+    }
+
+    const bubble: Record<string, unknown> = {
+      type: 'bubble',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#06C755',
+        paddingAll: 'lg',
+        contents: [
+          { type: 'text', text: 'ご予約ありがとうございます！', color: '#ffffff', size: 'xs' },
+          { type: 'text', text: eventTitle, color: '#ffffff', size: 'md', weight: 'bold', wrap: true, margin: 'xs' },
+        ],
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: 'lg',
+        contents: bodyContents,
+      },
+    };
+    if (footerContents.length > 0) {
+      bubble.footer = {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: 'lg',
+        spacing: 'sm',
+        contents: footerContents,
+      };
+    }
+
+    if (!accessToken || !lineUserId) {
+      this.logger.log(`[DEV] LINE未設定のため送信スキップ(Flex) → to: ${lineUserId || '(不明)'}`);
+      return;
+    }
+    try {
+      const client = this.getClient(accessToken);
+      await client.pushMessage({
+        to: lineUserId,
+        messages: [{ type: 'flex', altText: `【${eventTitle}】ご予約ありがとうございます！`, contents: bubble } as never],
+      });
+      this.logger.log(`LINE flex push sent → to: ${lineUserId}`);
+    } catch (err) {
+      const detail = err && typeof err === 'object' && 'body' in err
+        ? JSON.stringify((err as { body: unknown }).body)
+        : String(err);
+      this.logger.error(`LINE flex push failed to ${lineUserId}: ${err} | body: ${detail}`);
+    }
+  }
+
   async sendWaitlistRegistered(
     accessToken: string,
     lineUserId: string,
