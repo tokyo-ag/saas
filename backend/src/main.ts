@@ -23,13 +23,6 @@ const VERCEL_PREVIEW_ORIGIN_PATTERN =
   /^https:\/\/comiu(?:-[a-z0-9-]+)?-ktgw-s-projects\.vercel\.app$/;
 
 async function bootstrap() {
-  const billingKey = process.env.STRIPE_BILLING_SECRET_KEY ?? '';
-  if (billingKey.startsWith('sk_test_') && process.env.NODE_ENV === 'production') {
-    throw new Error(
-      '[FATAL] STRIPE_BILLING_SECRET_KEY がテストキーです。本番環境では sk_live_ キーを設定してください。',
-    );
-  }
-
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true,
   });
