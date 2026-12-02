@@ -1086,18 +1086,31 @@ export class TenantService {
       );
 
     const tenant = await this.findOne(tenantId);
+
+    // 有効なサブスクリプションが存在する場合は二重契約を防止
+    if (tenant.stripeSubscriptionId) {
+      throw new ConflictException(
+        'すでに有料プランが有効です。プランを変更する場合は現在のサブスクリプションをキャンセル後に再度お申し込みください。',
+      );
+    }
+
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
 
     const stripe = new Stripe(secretKey, { apiVersion: '2026-04-22.dahlia' });
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      line_items: [{ price: priceId, quantity: 1 }],
-      customer: tenant.stripeCustomerId ?? undefined,
-      success_url: `${frontendUrl}/admin/settings/plan?success=true`,
-      cancel_url: `${frontendUrl}/admin/settings/plan`,
-      metadata: { tenantId, plan },
-      subscription_data: { metadata: { tenantId, plan } },
-    });
+    const today = new Date().toISOString().slice(0, 10);
+    const idempotencyKey = `billing_checkout_${tenantId}_${plan}_${today}`;
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: 'subscription',
+        line_items: [{ price: priceId, quantity: 1 }],
+        customer: tenant.stripeCustomerId ?? undefined,
+        success_url: `${frontendUrl}/admin/settings/plan?success=true`,
+        cancel_url: `${frontendUrl}/admin/settings/plan`,
+        metadata: { tenantId, plan },
+        subscription_data: { metadata: { tenantId, plan } },
+      },
+      { idempotencyKey },
+    );
 
     return { url: session.url };
   }

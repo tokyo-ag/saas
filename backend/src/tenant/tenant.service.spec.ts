@@ -18,6 +18,7 @@ describe('TenantService billing checkout', () => {
     code: '12345678',
     plan: 'pro',
     stripeCustomerId: 'cus_test_123',
+    stripeSubscriptionId: null,
     lineChannelSecret: null,
     lineChannelAccessToken: null,
     stripeSecretKey: null,
@@ -71,6 +72,23 @@ describe('TenantService billing checkout', () => {
         metadata: { tenantId: 'tenant-1', plan: 'pro' },
       },
     });
+  });
+
+  it('throws ConflictException when subscription already exists', async () => {
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          ...tenant,
+          stripeSubscriptionId: 'sub_existing_123',
+        }),
+      },
+    };
+    const service = new TenantService(prisma as never, {} as never);
+
+    await expect(
+      service.createBillingCheckout('tenant-1', 'pro'),
+    ).rejects.toThrow('すでに有料プランが有効です');
+    expect(mockCheckoutSessionsCreate).not.toHaveBeenCalled();
   });
 });
 
