@@ -17,7 +17,6 @@ describe('PublicController', () => {
     { buildForEvents: jest.fn().mockResolvedValue(new Map()) } as never,
     {} as never,
     {} as never,
-    {} as never,
   );
 
   beforeEach(() => {

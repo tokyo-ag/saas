@@ -187,10 +187,6 @@ export class LiffService {
       tenant?.eventSocialProofSettings,
       socialProofInputs,
     );
-    // コラボ合算後の予約数をeventIdで引けるようにする
-    const combinedCountByEventId = new Map(
-      socialProofInputs.map((s) => [s.id, s.reservations.length]),
-    );
 
     return events.map((e) => ({
       id: e.id,
@@ -208,7 +204,7 @@ export class LiffService {
       priceMale: e.priceMale,
       priceFemale: e.priceFemale,
       paymentRequired: e.paymentRequired,
-      reservedCount: combinedCountByEventId.get(e.id) ?? e.reservations.length,
+      reservedCount: e.reservations.length,
       socialProof: socialProofByEvent.get(e.id) ?? null,
       imageUrl: e.imageUrl,
       iconUrl: e.iconUrl,
@@ -329,23 +325,12 @@ export class LiffService {
     tenantId = await this.resolveTenantId(tenantId);
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, tenantId },
-      include: { collabLink: { select: { collabGroupId: true } } },
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    // コラボグループに属する場合は全イベントIDを収集して合算する
-    let countEventIds = [eventId];
-    if (event.collabLink) {
-      const groupLinks = await this.prisma.collabEventLink.findMany({
-        where: { collabGroupId: event.collabLink.collabGroupId },
-        select: { eventId: true },
-      });
-      countEventIds = groupLinks.map((l) => l.eventId);
-    }
-
     const reservations = await this.prisma.reservation.findMany({
       where: {
-        eventId: { in: countEventIds },
+        eventId,
         status: { in: ['reserved', 'attended', 'waiting_payment'] },
       },
       select: { member: { select: { gender: true } } },
@@ -609,7 +594,7 @@ export class LiffService {
     if (member.blockedAt)
       throw new ForbiddenException('この団体から利用制限されています');
 
-    const basePrice =
+    const effectivePrice =
       event.priceMale != null && event.priceFemale != null
         ? member.gender === '男性'
           ? event.priceMale
@@ -617,12 +602,6 @@ export class LiffService {
             ? event.priceFemale
             : Math.max(event.priceMale, event.priceFemale)
         : event.price;
-    // prepay タイミングかつ advancePrice が設定されている場合は割引価格を使用
-    const effectivePrice =
-      (event as { advancePrice?: number | null }).advancePrice != null &&
-      (event.paymentTiming === 'prepay')
-        ? (event as { advancePrice: number }).advancePrice
-        : basePrice;
 
     // イベント単位で定員判定と保存を直列化し、空いた枠は予約操作の先着順で確定する。
     const slotReservation = await this.prisma
@@ -852,49 +831,28 @@ export class LiffService {
     // LINE通知
     if (event.notifyOnReserve && status === ReservationStatus.reserved) {
       const token = tenant?.lineChannelAccessToken ?? '';
-      const advancePrice = (event as { advancePrice?: number | null }).advancePrice;
-      const paymentTiming = event.paymentTiming;
-      const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
-      const paymentUrl =
-        advancePrice != null && paymentTiming === 'prepay'
-          ? `${frontendUrl}/pay/${reservation.id}`
-          : null;
       try {
-        const msgDetails = {
-          endAt: event.endAt,
-          locationUrl: event.locationUrl,
-          priceMale: event.priceMale,
-          priceFemale: event.priceFemale,
-          descriptionMale: event.descriptionMale,
-          descriptionFemale: event.descriptionFemale,
-          maleDelayMinutes: event.maleDelayMinutes,
-          gender: member.gender,
-          paymentUrl,
-        };
-        if (event.flexMessageEnabled) {
-          await this.lineMessaging.sendReservationConfirmFlex(
-            token,
-            lineUserId,
-            event.title,
-            event.heldAt,
-            event.location,
-            event.price,
-            msgDetails,
-          );
-        } else {
-          await this.lineMessaging.sendReservationConfirm(
-            token,
-            lineUserId,
-            event.title,
-            event.heldAt,
-            event.location,
-            event.price,
-            event.description,
-            event.reservationMessageTemplate ??
-              tenant?.reservationMessageTemplate,
-            msgDetails,
-          );
-        }
+        await this.lineMessaging.sendReservationConfirm(
+          token,
+          lineUserId,
+          event.title,
+          event.heldAt,
+          event.location,
+          event.price,
+          event.description,
+          event.reservationMessageTemplate ??
+            tenant?.reservationMessageTemplate,
+          {
+            endAt: event.endAt,
+            locationUrl: event.locationUrl,
+            priceMale: event.priceMale,
+            priceFemale: event.priceFemale,
+            descriptionMale: event.descriptionMale,
+            descriptionFemale: event.descriptionFemale,
+            maleDelayMinutes: event.maleDelayMinutes,
+            gender: member.gender,
+          },
+        );
       } catch (error) {
         // 予約はすでにDBへ確定済み。LINE通知の失敗で参加者に予約失敗と
         // 誤認させたり、再送による二重操作を誘発したりしない。

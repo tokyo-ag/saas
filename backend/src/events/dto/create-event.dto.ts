@@ -124,14 +124,6 @@ export class CreateEventDto {
   )
   priceFemale?: number | null;
 
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
-  )
-  advancePrice?: number | null;
-
   @IsBoolean()
   @Transform(({ value }) => Boolean(value))
   paymentRequired: boolean;
@@ -143,11 +135,6 @@ export class CreateEventDto {
   @IsBoolean()
   @Transform(({ value }) => Boolean(value))
   notifyOnReserve: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ value }) => Boolean(value))
-  flexMessageEnabled?: boolean;
 
   @IsOptional()
   @IsString()

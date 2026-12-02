@@ -7,13 +7,11 @@ import {
   Query,
   Body,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { BlogService } from '../blog/blog.service';
-import { StripeService } from '../stripe/stripe.service';
 import {
   EventSocialProofService,
   normalizeEventSocialProofSettings,
@@ -33,10 +31,6 @@ class UpdateRosterApprovalDto {
 
 
 class AssignCollabTenantDto {
-  @IsString() tenantId: string;
-}
-
-class AssignStaffViewTenantDto {
   @IsString() tenantId: string;
 }
 
@@ -123,7 +117,6 @@ export class PublicController {
     private readonly eventSocialProofService: EventSocialProofService,
     private readonly collabService: CollabService,
     private readonly reservationsService: ReservationsService,
-    private readonly stripeService: StripeService,
   ) {}
 
   private firstMarkdownImage(body: string | null | undefined) {
@@ -368,48 +361,22 @@ export class PublicController {
           where: { status: { not: 'cancelled' } },
           select: { status: true, member: { select: { gender: true } } },
         },
-        collabLink: {
-          include: {
-            collabGroup: {
-              include: {
-                eventLinks: {
-                  include: {
-                    event: {
-                      include: {
-                        reservations: {
-                          where: { status: { not: 'cancelled' } },
-                          select: { status: true, member: { select: { gender: true } } },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
       },
       orderBy: { heldAt: 'asc' },
     });
 
     return {
       tenantName: tenant.name ?? tenant.lineDisplayName,
-      events: events.map((e) => {
-        const allReservations = e.collabLink
-          ? e.collabLink.collabGroup.eventLinks.flatMap((l) => l.event.reservations)
-          : e.reservations;
-        return {
-          id: e.id,
-          title: e.title,
-          status: e.status,
-          heldAt: e.heldAt,
-          location: e.location,
-          locationHint: e.locationHint,
-          capacity: e.capacity,
-          isCollab: !!e.collabLink,
-          ...this.genderSummary(allReservations),
-        };
-      }),
+      events: events.map((e) => ({
+        id: e.id,
+        title: e.title,
+        status: e.status,
+        heldAt: e.heldAt,
+        location: e.location,
+        locationHint: e.locationHint,
+        capacity: e.capacity,
+        ...this.genderSummary(e.reservations),
+      })),
     };
   }
 
@@ -433,44 +400,11 @@ export class PublicController {
         status: { not: 'draft' },
         OR: [{ endAt: { gte: now } }, { endAt: null, heldAt: { gte: fourHoursAgo } }],
       },
-      include: { collabLink: { select: { collabGroupId: true } } },
     });
     if (!event) throw new NotFoundException('イベントが見つかりません');
 
-    // コラボイベントなら同グループ全イベントの予約を合算する
-    let eventIds = [event.id];
-    // eventId → tenantName のマップ（コラボ時の団体別表示用）
-    const tenantNameByEventId = new Map<string, string>([[event.id, tenant.id]]);
-    let collabTenants: { tenantId: string; tenantName: string }[] = [];
-
-    if (event.collabLink) {
-      const groupLinks = await this.prisma.collabEventLink.findMany({
-        where: { collabGroupId: event.collabLink.collabGroupId },
-        select: {
-          eventId: true,
-          event: {
-            select: {
-              tenantId: true,
-              tenant: { select: { id: true, name: true, lineDisplayName: true } },
-            },
-          },
-        },
-      });
-      eventIds = groupLinks.map((l) => l.eventId);
-      const seenTenants = new Map<string, string>();
-      for (const l of groupLinks) {
-        const name = l.event.tenant.lineDisplayName ?? l.event.tenant.name ?? l.event.tenantId;
-        tenantNameByEventId.set(l.eventId, l.event.tenantId);
-        seenTenants.set(l.event.tenantId, name);
-      }
-      collabTenants = [...seenTenants.entries()].map(([tenantId, tenantName]) => ({ tenantId, tenantName }));
-    }
-
-    const collabGroupId = event.collabLink?.collabGroupId ?? null;
-
-    // 重複判定に必要なフィールドも取得する
     const reservations = await this.prisma.reservation.findMany({
-      where: { eventId: { in: eventIds }, status: { not: 'cancelled' } },
+      where: { eventId: event.id, status: { not: 'cancelled' } },
       include: {
         member: {
           select: {
@@ -481,58 +415,31 @@ export class PublicController {
             comment: true,
             customAnswers: true,
             linePictureUrl: true,
-            lineUserId: true,
-            lineDisplayName: true,
           },
         },
       },
       orderBy: [{ status: 'asc' }, { reservedAt: 'asc' }],
     });
-
-    // コラボ名簿と同じロジックで重複を検出する
-    const normalize = (v?: string | null) =>
-      (v ?? '').normalize('NFKC').replace(/[\s　]+/g, '').toLowerCase();
-    const identityKeys = (r: typeof reservations[number]) => {
-      const keys: string[] = [];
-      if (r.member.lineUserId) keys.push(`line:${r.member.lineUserId}`);
-      if (r.member.linePictureUrl) keys.push(`pic:${r.member.linePictureUrl}`);
-      const dn = normalize(r.member.lineDisplayName);
-      const nm = normalize(r.member.name);
-      const gd = normalize(r.member.gender);
-      if (dn && nm && gd) keys.push(`profile:${dn}:${nm}:${gd}`);
-      return keys;
-    };
-    const byKey = new Map<string, string[]>();
-    for (const r of reservations) {
-      for (const key of identityKeys(r)) {
-        const list = byKey.get(key) ?? [];
-        list.push(r.id);
-        byKey.set(key, list);
-      }
-    }
-    const autoDupIds = new Set<string>();
-    for (const ids of byKey.values()) {
-      if (ids.length > 1) ids.forEach((id) => autoDupIds.add(id));
-    }
-
-    // 手動振り分け overrides（collabグループがある場合のみ）
-    const overrides = collabGroupId
-      ? await this.prisma.collabDuplicateOverride.findMany({
-          where: { collabGroupId },
-          select: { reservationId: true, assignedTenantId: true, isDuplicate: true },
-        })
-      : [];
-    const overrideById = new Map(overrides.map((o) => [o.reservationId, o]));
-
     const customQuestions =
       (tenant.customProfileQuestions as
         | { id: string; label: string }[]
         | null) ?? [];
 
-    const mappedReservations = reservations.map((r) => {
-      const override = overrideById.get(r.id) ?? null;
-      const assignedTenantId = override?.assignedTenantId ?? tenantNameByEventId.get(r.eventId) ?? null;
-      return {
+    return {
+      event: {
+        title: event.title,
+        heldAt: event.heldAt,
+        endAt: event.endAt,
+        location: event.location,
+        locationHint: event.locationHint,
+        capacity: event.capacity,
+        capacityMale: event.capacityMale,
+        capacityFemale: event.capacityFemale,
+        levelEnabled: event.levelEnabled,
+        status: event.status,
+      },
+      summary: this.genderSummary(reservations),
+      reservations: reservations.map((r) => ({
         id: r.id,
         name: r.member.name,
         grade: r.member.grade,
@@ -547,69 +454,8 @@ export class PublicController {
         status: r.status,
         waitlistOrder: r.waitlistOrder,
         reservedAt: r.reservedAt,
-        tenantId: assignedTenantId,
-        isDuplicate: override?.isDuplicate ?? autoDupIds.has(r.id),
-      };
-    });
-
-    const duplicateCount = mappedReservations.filter((r) => r.isDuplicate).length;
-
-    return {
-      event: {
-        title: event.title,
-        heldAt: event.heldAt,
-        endAt: event.endAt,
-        location: event.location,
-        locationHint: event.locationHint,
-        capacity: event.capacity,
-        capacityMale: event.capacityMale,
-        capacityFemale: event.capacityFemale,
-        levelEnabled: event.levelEnabled,
-        status: event.status,
-        isCollab: !!event.collabLink,
-        collabTenants,
-        collabGroupId,
-      },
-      summary: { ...this.genderSummary(reservations), duplicateCount },
-      reservations: mappedReservations,
+      })),
     };
-  }
-
-  @Patch('staff-view/:token/events/:eventId/reservations/:reservationId/assign-tenant')
-  async assignStaffViewReservationTenant(
-    @Param('token') token: string,
-    @Param('eventId') eventId: string,
-    @Param('reservationId') reservationId: string,
-    @Body() body: AssignStaffViewTenantDto,
-  ) {
-    const tenant = await this.prisma.tenant.findFirst({
-      where: { staffViewToken: token, staffViewEnabled: true },
-      select: { id: true },
-    });
-    if (!tenant) throw new NotFoundException('リンクが見つかりません');
-
-    const event = await this.prisma.event.findFirst({
-      where: { id: eventId, tenantId: tenant.id },
-      include: { collabLink: { select: { collabGroupId: true } } },
-    });
-    if (!event?.collabLink) throw new NotFoundException('コラボグループが見つかりません');
-
-    const { collabGroupId } = event.collabLink;
-    const groupLinks = await this.prisma.collabEventLink.findMany({
-      where: { collabGroupId },
-      select: { event: { select: { tenantId: true } } },
-    });
-    const validTenantIds = new Set(groupLinks.map((l) => l.event.tenantId));
-    if (!validTenantIds.has(body.tenantId)) {
-      throw new NotFoundException('振り分け先の団体が見つかりません');
-    }
-
-    await this.prisma.collabDuplicateOverride.upsert({
-      where: { reservationId },
-      create: { collabGroupId, reservationId, isDuplicate: false, assignedTenantId: body.tenantId },
-      update: { isDuplicate: false, assignedTenantId: body.tenantId },
-    });
-    return { reservationId, tenantId: body.tenantId };
   }
 
   @Patch('staff-view/:token/events/:eventId/reservations/:reservationId/status')
@@ -1572,109 +1418,5 @@ export class PublicController {
     if (tags.length === 0) return [];
     const limit = Math.min(parseInt(limitParam ?? '10', 10) || 10, 30);
     return this.blogService.listByTags(tags, limit);
-  }
-
-  // ---- COMIU PAY (事前決済) ----
-
-  @Get('pay/:reservationId')
-  async getPayInfo(@Param('reservationId') reservationId: string) {
-    const uuidRe =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRe.test(reservationId)) throw new NotFoundException();
-
-    const reservation = await this.prisma.reservation.findUnique({
-      where: { id: reservationId },
-      include: {
-        event: { select: { title: true, heldAt: true, advancePrice: true, price: true } },
-      },
-    });
-    if (!reservation || reservation.status === ReservationStatus.cancelled) {
-      throw new NotFoundException('予約が見つかりません');
-    }
-
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: reservation.tenantId },
-      select: { name: true, iconUrl: true },
-    });
-
-    return {
-      reservationId: reservation.id,
-      status: reservation.status,
-      paidAt: reservation.paidAt,
-      eventTitle: reservation.event.title,
-      heldAt: reservation.event.heldAt,
-      amount: reservation.event.advancePrice ?? reservation.event.price,
-      tenantName: tenant?.name ?? '',
-      tenantIconUrl: tenant?.iconUrl ?? null,
-    };
-  }
-
-  @Post('pay/checkout/:reservationId')
-  async createPayCheckout(@Param('reservationId') reservationId: string) {
-    const uuidRe =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRe.test(reservationId)) throw new NotFoundException();
-
-    const reservation = await this.prisma.reservation.findUnique({
-      where: { id: reservationId },
-      include: {
-        event: { select: { title: true, advancePrice: true, price: true } },
-      },
-    });
-    if (
-      !reservation ||
-      reservation.status === ReservationStatus.cancelled ||
-      reservation.paidAt
-    ) {
-      throw new BadRequestException('この予約は決済できません');
-    }
-
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: reservation.tenantId },
-      select: { stripeSecretKey: true, stripeAccountId: true, paymentMode: true, stripePlatformFeeRate: true } as never,
-    }) as any;
-    if (!tenant) throw new BadRequestException('テナントが見つかりません');
-
-    const amount = reservation.event.advancePrice ?? reservation.event.price;
-    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
-
-    let session: { url: string | null; id: string };
-
-    if (tenant.paymentMode === 'connect' && tenant.stripeAccountId) {
-      session = await this.stripeService.createConnectCheckoutSession({
-        connectedAccountId: tenant.stripeAccountId,
-        platformFeeRate: Number(tenant.stripePlatformFeeRate ?? 0.05),
-        eventTitle: reservation.event.title,
-        price: amount,
-        reservationId: reservation.id,
-        tenantId: reservation.tenantId,
-        successUrl: `${frontendUrl}/pay/${reservation.id}/complete`,
-        cancelUrl: `${frontendUrl}/pay/${reservation.id}`,
-      });
-    } else if (tenant.paymentMode === 'tenant_key' && tenant.stripeSecretKey) {
-      session = await this.stripeService.createCheckoutSession(
-        tenant.stripeSecretKey,
-        {
-          eventTitle: reservation.event.title,
-          price: amount,
-          reservationId: reservation.id,
-          tenantId: reservation.tenantId,
-          successUrl: `${frontendUrl}/pay/${reservation.id}/complete`,
-          cancelUrl: `${frontendUrl}/pay/${reservation.id}`,
-        },
-      );
-    } else {
-      throw new BadRequestException('Stripe設定が未完了です');
-    }
-    if (!session.url) {
-      throw new BadRequestException('Stripe checkout URL が取得できませんでした');
-    }
-
-    await this.prisma.reservation.update({
-      where: { id: reservation.id },
-      data: { stripeCheckoutSessionId: session.id } as never,
-    });
-
-    return { url: session.url };
   }
 }

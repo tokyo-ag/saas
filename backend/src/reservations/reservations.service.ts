@@ -80,41 +80,27 @@ export class ReservationsService {
         reservation.status === ReservationStatus.waitlisted) &&
       status === ReservationStatus.reserved
     ) {
-      const token = tenant?.lineChannelAccessToken ?? '';
-      const msgDetails = {
-        endAt: reservation.event.endAt,
-        locationUrl: reservation.event.locationUrl,
-        priceMale: reservation.event.priceMale,
-        priceFemale: reservation.event.priceFemale,
-        descriptionMale: reservation.event.descriptionMale,
-        descriptionFemale: reservation.event.descriptionFemale,
-        maleDelayMinutes: reservation.event.maleDelayMinutes,
-        gender: reservation.member.gender,
-      };
-      if (reservation.event.flexMessageEnabled) {
-        await this.lineMessaging.sendReservationConfirmFlex(
-          token,
-          reservation.member.lineUserId,
-          reservation.event.title,
-          reservation.event.heldAt,
-          reservation.event.location,
-          reservation.event.price,
-          msgDetails,
-        );
-      } else {
-        await this.lineMessaging.sendReservationConfirm(
-          token,
-          reservation.member.lineUserId,
-          reservation.event.title,
-          reservation.event.heldAt,
-          reservation.event.location,
-          reservation.event.price,
-          reservation.event.description,
-          reservation.event.reservationMessageTemplate ??
-            tenant?.reservationMessageTemplate,
-          msgDetails,
-        );
-      }
+      await this.lineMessaging.sendReservationConfirm(
+        tenant?.lineChannelAccessToken ?? '',
+        reservation.member.lineUserId,
+        reservation.event.title,
+        reservation.event.heldAt,
+        reservation.event.location,
+        reservation.event.price,
+        reservation.event.description,
+        reservation.event.reservationMessageTemplate ??
+          tenant?.reservationMessageTemplate,
+        {
+          endAt: reservation.event.endAt,
+          locationUrl: reservation.event.locationUrl,
+          priceMale: reservation.event.priceMale,
+          priceFemale: reservation.event.priceFemale,
+          descriptionMale: reservation.event.descriptionMale,
+          descriptionFemale: reservation.event.descriptionFemale,
+          maleDelayMinutes: reservation.event.maleDelayMinutes,
+          gender: reservation.member.gender,
+        },
+      );
     } else if (
       reservation.status === ReservationStatus.pending_approval &&
       status === ReservationStatus.cancelled
