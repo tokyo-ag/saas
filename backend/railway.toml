@@ -1,2 +1,2 @@
 [deploy]
-startCommand = "npx prisma migrate deploy && node dist/main"
+startCommand = '/bin/sh -c "npx prisma migrate deploy && exec node dist/main.js"'
