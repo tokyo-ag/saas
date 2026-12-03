@@ -418,6 +418,7 @@ export const api = {
       payoutsEnabled: boolean;
       detailsSubmitted: boolean;
       requirementsDue: string[];
+      displayName?: string | null;
       paymentMode: string;
       accountId?: string;
     }>('/stripe-connect/status'),

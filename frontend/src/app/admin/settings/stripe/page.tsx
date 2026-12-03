@@ -11,6 +11,7 @@ type ConnectStatus = {
   payoutsEnabled: boolean;
   detailsSubmitted: boolean;
   requirementsDue: string[];
+  displayName?: string | null;
   paymentMode: string;
   accountId?: string;
 };
@@ -27,32 +28,65 @@ function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
 function ConnectSection() {
   const [status, setStatus] = useState<ConnectStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
+  function loadStatus() {
+    setLoading(true);
+    setFetchError(false);
     api.tenant.connectStatus()
       .then(setStatus)
-      .catch(() => setError('連携状態の取得に失敗しました'))
+      .catch(() => setFetchError(true))
       .finally(() => setLoading(false));
-  }, []);
+  }
+
+  useEffect(() => { loadStatus(); }, []);
 
   async function handleConnect() {
     setStarting(true);
-    setError('');
+    setActionError('');
     try {
       const { url } = await api.tenant.connectOnboard();
       window.location.href = url;
     } catch {
-      setError('Stripe連携の開始に失敗しました。しばらく経ってから再試行してください。');
+      setActionError('Stripe連携の開始に失敗しました。しばらく経ってから再試行してください。');
       setStarting(false);
     }
+  }
+
+  function handleRefresh() {
+    setRefreshing(true);
+    api.tenant.connectStatus()
+      .then(setStatus)
+      .catch(() => setFetchError(true))
+      .finally(() => setRefreshing(false));
   }
 
   if (loading) {
     return (
       <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
         <div className="text-sm text-gray-400">読み込み中...</div>
+      </section>
+    );
+  }
+
+  // Stripe API 取得失敗（未連携と誤認させない）
+  if (fetchError) {
+    return (
+      <section className="rounded-xl border border-orange-200 bg-orange-50 p-4 shadow-sm md:p-6">
+        <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+        <p className="mb-3 text-sm text-orange-700">
+          連携状態の取得に失敗しました。Stripe側の一時的な問題の可能性があります。
+        </p>
+        <button
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="rounded-lg border border-orange-300 bg-white px-4 py-2 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50"
+        >
+          {refreshing ? '確認中...' : '再確認する'}
+        </button>
       </section>
     );
   }
@@ -64,13 +98,13 @@ function ConnectSection() {
         <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
         <p className="mb-4 text-xs text-gray-500 leading-relaxed">
           参加者からの事前決済を受け取るには、Stripeアカウントとの連携が必要です。
-          Stripeアカウントをお持ちでない方は連携手続き中に新規作成できます。
+          既存のStripeアカウントをお持ちの方も、新規の方も利用できます。
         </p>
         <div className="mb-4 flex items-center gap-2 text-sm text-gray-500">
           <span className="h-2 w-2 rounded-full bg-gray-300 inline-block" />
           未連携
         </div>
-        {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+        {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
         <button
           onClick={handleConnect}
           disabled={starting}
@@ -87,14 +121,19 @@ function ConnectSection() {
     return (
       <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm md:p-6">
         <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
-        <div className="mb-3 flex items-center gap-2 text-sm text-amber-700">
-          <span className="h-2 w-2 rounded-full bg-amber-400 inline-block" />
-          手続き中（Stripe登録が未完了です）
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-amber-700">
+            <span className="h-2 w-2 rounded-full bg-amber-400 inline-block" />
+            手続き中
+          </div>
+          <button onClick={handleRefresh} disabled={refreshing} className="text-xs text-amber-600 hover:underline disabled:opacity-50">
+            {refreshing ? '確認中...' : '状態を更新'}
+          </button>
         </div>
         <p className="mb-4 text-xs text-amber-700 leading-relaxed">
           Stripeアカウントの登録手続きが完了していません。以下から続きを行ってください。
         </p>
-        {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+        {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
         <button
           onClick={handleConnect}
           disabled={starting}
@@ -111,19 +150,26 @@ function ConnectSection() {
     return (
       <section className="rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm md:p-6">
         <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
-        <div className="mb-3 flex items-center gap-2 text-sm text-red-700">
-          <span className="h-2 w-2 rounded-full bg-red-500 inline-block" />
-          要対応（追加情報の提出が必要です）
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-red-700">
+            <span className="h-2 w-2 rounded-full bg-red-500 inline-block" />
+            要対応（追加情報の提出が必要です）
+          </div>
+          <button onClick={handleRefresh} disabled={refreshing} className="text-xs text-red-600 hover:underline disabled:opacity-50">
+            {refreshing ? '確認中...' : '状態を更新'}
+          </button>
         </div>
+        {status.displayName && (
+          <p className="mb-2 text-xs text-gray-600">連携先: <span className="font-medium">{status.displayName}</span></p>
+        )}
         <p className="mb-3 text-xs text-red-700 leading-relaxed">
           Stripeから追加の情報提出が求められています。対応しないと決済・入金が停止されます。
         </p>
-        <div className="mb-4 space-y-1">
+        <div className="mb-4 flex flex-col gap-1">
           <StatusBadge ok={status.chargesEnabled} label={`決済受付: ${status.chargesEnabled ? '有効' : '停止中'}`} />
-          <div />
           <StatusBadge ok={status.payoutsEnabled} label={`入金: ${status.payoutsEnabled ? '有効' : '停止中'}`} />
         </div>
-        {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+        {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
         <button
           onClick={handleConnect}
           disabled={starting}
@@ -135,22 +181,35 @@ function ConnectSection() {
     );
   }
 
-  // 連携済み
+  // 連携済み（全要件クリア）
+  const fullyEnabled = status.chargesEnabled && status.payoutsEnabled;
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
-      <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
-      <div className="mb-4 flex items-center gap-2 text-sm text-green-700">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+        <button onClick={handleRefresh} disabled={refreshing} className="text-xs text-gray-500 hover:underline disabled:opacity-50">
+          {refreshing ? '確認中...' : '状態を更新'}
+        </button>
+      </div>
+      <div className="mb-3 flex items-center gap-2 text-sm text-green-700">
         <span className="h-2 w-2 rounded-full bg-green-500 inline-block" />
         連携済み
       </div>
-      <div className="space-y-2 mb-4">
+      {status.displayName && (
+        <p className="mb-3 text-xs text-gray-600">連携先: <span className="font-medium">{status.displayName}</span></p>
+      )}
+      <div className="flex flex-col gap-1 mb-4">
         <StatusBadge ok={status.chargesEnabled} label={`決済受付: ${status.chargesEnabled ? '有効' : '停止中'}`} />
-        <div />
         <StatusBadge ok={status.payoutsEnabled} label={`入金: ${status.payoutsEnabled ? '有効' : '停止中'}`} />
       </div>
-      {(!status.chargesEnabled || !status.payoutsEnabled) && (
-        <div className="mt-3">
-          {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+      {fullyEnabled ? (
+        <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-xs text-green-800 leading-relaxed">
+          <p className="font-semibold mb-1">連携が完了しています</p>
+          <p>次のステップ: イベント作成時に「事前決済を必須にする」を有効にすると、参加者がStripe Checkoutで決済できます。決済切替の有効化は次フェーズで行います。</p>
+        </div>
+      ) : (
+        <div>
+          {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
           <button
             onClick={handleConnect}
             disabled={starting}
