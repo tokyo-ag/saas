@@ -6,6 +6,7 @@ import {
   Req,
   HttpCode,
   BadRequestException,
+  ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
@@ -180,6 +181,111 @@ export class StripeWebhookController {
     // invoice.payment_failed: Stripeが自動リトライするため即時ダウングレードしない
     // 最終的に customer.subscription.deleted / subscription.updated(canceled) が来るまで
     // 有料プランのアクセスを維持する
+
+    return { received: true };
+  }
+
+  @Post('connect')
+  @HttpCode(200)
+  async handleConnectWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers('stripe-signature') sig: string,
+  ) {
+    const webhookSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      // 環境変数未設定: 本体起動は妨げないが、このエンドポイントは受付不可として503を返す
+      this.logger.warn('[Connect] STRIPE_CONNECT_WEBHOOK_SECRET is not set');
+      throw new ServiceUnavailableException('Connect webhook not configured');
+    }
+
+    const stripe = new Stripe(process.env.STRIPE_BILLING_SECRET_KEY || '', {
+      apiVersion: '2026-04-22.dahlia',
+    });
+    let event: StripeEvent;
+    try {
+      event = stripe.webhooks.constructEvent(req.rawBody!, sig, webhookSecret);
+    } catch {
+      throw new BadRequestException(
+        'Connect webhook signature verification failed',
+      );
+    }
+
+    // Direct Charges 方式: プラットフォームWebhookに account フィールドで Connected Account を識別
+    const accountId = (event as unknown as { account?: string }).account;
+    if (!accountId) {
+      this.logger.warn('[Connect] Event has no account field — ignoring');
+      return { received: true };
+    }
+
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object as {
+        id: string;
+        payment_status?: string | null;
+        amount_total?: number | null;
+        metadata?: Record<string, string> | null;
+      };
+
+      // payment_status が paid の場合のみ成功として扱う（非同期決済の中間状態を除外）
+      if (session.payment_status !== 'paid') {
+        this.logger.log(
+          `[Connect] checkout.session.completed payment_status=${session.payment_status} — skipping`,
+        );
+        return { received: true };
+      }
+
+      // stripeAccountId でテナントの所有関係を検証
+      const tenant = await this.prisma.tenant.findFirst({
+        where: { stripeAccountId: accountId },
+        select: { id: true, name: true },
+      });
+      if (!tenant) {
+        this.logger.warn(`[Connect] Unknown accountId=${accountId} — ignoring`);
+        return { received: true };
+      }
+
+      // DBスキーマ変更禁止のため現段階はログ記録のみ
+      // payments テーブル追加後、ここで決済レコードを永続化する
+      this.logger.log(
+        `[Connect] Payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
+      );
+    }
+
+    if (event.type === 'checkout.session.async_payment_succeeded') {
+      const session = event.data.object as {
+        id: string;
+        payment_status?: string | null;
+        amount_total?: number | null;
+      };
+      // 非同期決済でも payment_status が paid の場合のみ成功として扱う
+      if (session.payment_status !== 'paid') {
+        this.logger.log(
+          `[Connect] async_payment_succeeded with payment_status=${session.payment_status} — skipping`,
+        );
+        return { received: true };
+      }
+      const tenant = await this.prisma.tenant.findFirst({
+        where: { stripeAccountId: accountId },
+        select: { id: true, name: true },
+      });
+      if (!tenant) {
+        this.logger.warn(`[Connect] Unknown accountId=${accountId} — ignoring`);
+        return { received: true };
+      }
+      this.logger.log(
+        `[Connect] Async payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
+      );
+    }
+
+    if (event.type === 'checkout.session.async_payment_failed') {
+      const session = event.data.object as { id: string };
+      const tenant = await this.prisma.tenant.findFirst({
+        where: { stripeAccountId: accountId },
+        select: { id: true },
+      });
+      this.logger.warn(
+        `[Connect] Async payment failed: tenant=${tenant?.id ?? 'unknown'} session=${session.id}`,
+      );
+    }
 
     return { received: true };
   }

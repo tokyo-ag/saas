@@ -255,3 +255,128 @@ describe('StripeWebhookController billing webhook', () => {
     });
   });
 });
+
+describe('StripeWebhookController Connect webhook', () => {
+  const env = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = {
+      ...env,
+      STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_connect_test',
+      STRIPE_BILLING_SECRET_KEY: 'sk_test_billing',
+    };
+  });
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  it('throws ServiceUnavailableException (503) when STRIPE_CONNECT_WEBHOOK_SECRET is not set', async () => {
+    delete process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+    const ctrl = makeCtrl({ tenant: { findFirst: jest.fn() } });
+    await expect(
+      ctrl.handleConnectWebhook({ rawBody: Buffer.from('{}') } as never, 'sig'),
+    ).rejects.toThrow('Connect webhook not configured');
+    expect(mockConstructEvent).not.toHaveBeenCalled();
+  });
+
+  it('throws BadRequestException on invalid signature', async () => {
+    mockConstructEvent.mockImplementation(() => { throw new Error('invalid sig'); });
+    const ctrl = makeCtrl({ tenant: { findFirst: jest.fn() } });
+    await expect(
+      ctrl.handleConnectWebhook({ rawBody: Buffer.from('{}') } as never, 'bad_sig'),
+    ).rejects.toThrow('Connect webhook signature verification failed');
+  });
+
+  it('ignores event with no account field', async () => {
+    const findFirst = jest.fn();
+    const ctrl = makeCtrl({ tenant: { findFirst } });
+    const req = withEvent({ type: 'checkout.session.completed', data: { object: {} } });
+    // account フィールドなし
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+    expect(result).toEqual({ received: true });
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('ignores checkout.session.completed when payment_status is not paid', async () => {
+    const findFirst = jest.fn();
+    const ctrl = makeCtrl({ tenant: { findFirst } });
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: { object: { id: 'cs_test', payment_status: 'unpaid', amount_total: 1000 } },
+    });
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('logs payment success when tenant owns the Connect account', async () => {
+    const findFirst = jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'Club A' });
+    const ctrl = makeCtrl({ tenant: { findFirst } });
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: { object: { id: 'cs_test', payment_status: 'paid', amount_total: 1500 } },
+    });
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+    expect(result).toEqual({ received: true });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { stripeAccountId: 'acct_connect_123' },
+      select: { id: true, name: true },
+    });
+  });
+
+  it('ignores checkout.session.completed for unknown accountId', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const ctrl = makeCtrl({ tenant: { findFirst } });
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_unknown',
+      data: { object: { id: 'cs_test', payment_status: 'paid', amount_total: 1500 } },
+    });
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+    expect(result).toEqual({ received: true });
+  });
+
+  it('skips async_payment_succeeded when payment_status is not paid', async () => {
+    const findFirst = jest.fn();
+    const ctrl = makeCtrl({ tenant: { findFirst } });
+    const req = withEvent({
+      type: 'checkout.session.async_payment_succeeded',
+      account: 'acct_connect_123',
+      data: { object: { id: 'cs_async', payment_status: 'no_payment_required', amount_total: 2000 } },
+    });
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+    expect(result).toEqual({ received: true });
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('logs async_payment_succeeded and verifies tenant ownership when payment_status is paid', async () => {
+    const findFirst = jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'Club A' });
+    const ctrl = makeCtrl({ tenant: { findFirst } });
+    const req = withEvent({
+      type: 'checkout.session.async_payment_succeeded',
+      account: 'acct_connect_123',
+      data: { object: { id: 'cs_async', payment_status: 'paid', amount_total: 2000 } },
+    });
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+    expect(result).toEqual({ received: true });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { stripeAccountId: 'acct_connect_123' },
+      select: { id: true, name: true },
+    });
+  });
+
+  it('logs async_payment_failed with warn', async () => {
+    const findFirst = jest.fn().mockResolvedValue({ id: 'tenant-1' });
+    const ctrl = makeCtrl({ tenant: { findFirst } });
+    const req = withEvent({
+      type: 'checkout.session.async_payment_failed',
+      account: 'acct_connect_123',
+      data: { object: { id: 'cs_failed' } },
+    });
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+    expect(result).toEqual({ received: true });
+  });
+});
