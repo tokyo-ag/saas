@@ -645,6 +645,7 @@ export interface Event {
   paymentTiming?: string;
   notifyOnReserve: boolean;
   flexMessageEnabled: boolean;
+  followFlexEnabled: boolean;
   reservationMessageTemplate?: string | null;
   remindEnabled: boolean;
   remindAt?: string;
@@ -698,6 +699,7 @@ export interface EventInput {
   paymentTiming?: string;
   notifyOnReserve?: boolean;
   flexMessageEnabled?: boolean;
+  followFlexEnabled?: boolean;
   reservationMessageTemplate?: string | null;
   remindEnabled?: boolean;
   remindAt?: string | null;

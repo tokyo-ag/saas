@@ -95,7 +95,7 @@ export class ReservationsService {
         maleDelayMinutes: reservation.event.maleDelayMinutes,
         gender: reservation.member.gender,
         imageUrl: reservation.event.imageUrl,
-        liffEventUrl: `${frontendUrl}/liff/${reservation.event.tenantId}/events/${reservation.event.id}`,
+        liffEventUrl: `${frontendUrl}/e/${tenant?.code ?? reservation.event.tenantId}/${reservation.event.id}`,
       };
       this.logger.log(
         `LINE通知分岐(承認) reservationId=${reservation.id} flexEnabled=${reservation.event.flexMessageEnabled} isFone=${isFone} imageUrl=${reservation.event.imageUrl ?? 'none'}`,

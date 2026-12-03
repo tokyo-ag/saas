@@ -896,7 +896,7 @@ export class LiffService {
         maleDelayMinutes: event.maleDelayMinutes,
         gender: member.gender,
         imageUrl: event.imageUrl,
-        liffEventUrl: `${frontendUrl}/liff/${tenantId}/events/${event.id}`,
+        liffEventUrl: `${frontendUrl}/e/${tenant?.code ?? tenantId}/${event.id}`,
       };
       this.logger.log(
         `LINE通知分岐 reservationId=${reservation.id} flexEnabled=${event.flexMessageEnabled} isFone=${isFone} imageUrl=${event.imageUrl ?? 'none'}`,

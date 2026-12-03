@@ -270,3 +270,65 @@ describe('LineMessagingService.sendReservationConfirmFlex', () => {
     ).rejects.toThrow('LINE API error');
   });
 });
+
+describe('LineMessagingService.sendFollowGreetingFlex', () => {
+  it('Flex bubble を pushMessage で送信する', async () => {
+    const service = new LineMessagingService();
+    const clientSpy = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await service.sendFollowGreetingFlex(
+      'token', 'U123', '放課後ばすけ', 'バスケ交流会',
+      new Date('2026-07-23T08:00:00.000Z'), '渋谷', 1000,
+      { liffEventUrl: 'https://comiu.link/e/45801967/event-1' },
+    );
+
+    expect(clientSpy).toHaveBeenCalledTimes(1);
+    const [payload] = clientSpy.mock.calls[0];
+    expect(payload.to).toBe('U123');
+    const msg = payload.messages[0];
+    expect(msg.type).toBe('flex');
+    expect(msg.altText).toContain('放課後ばすけ');
+    expect(msg.contents.type).toBe('bubble');
+    expect(msg.contents.header).toBeDefined();
+    const headerText = JSON.stringify(msg.contents.header);
+    expect(headerText).toContain('放課後ばすけ');
+  });
+
+  it('決済URLを含まない', async () => {
+    const service = new LineMessagingService();
+    const clientSpy = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await service.sendFollowGreetingFlex(
+      'token', 'U123', 'テスト団体', 'イベント',
+      new Date(), '渋谷', 1000,
+      { liffEventUrl: 'https://comiu.link/e/x/y' },
+    );
+
+    const [{ messages }] = clientSpy.mock.calls[0];
+    const msgStr = JSON.stringify(messages[0]);
+    expect(msgStr).not.toContain('paymentUrl');
+    expect(msgStr).not.toContain('決済');
+  });
+});
+
+describe('LineMessagingService toAbsoluteImageUrl', () => {
+  it('相対パスを絶対URLに変換する', () => {
+    const service = new LineMessagingService();
+    const result = (service as never)['toAbsoluteImageUrl']('/uploads/abc.jpg');
+    expect(result).toBe('https://comiu.up.railway.app/uploads/abc.jpg');
+  });
+
+  it('https://で始まるURLはそのまま返す', () => {
+    const service = new LineMessagingService();
+    const result = (service as never)['toAbsoluteImageUrl']('https://example.com/img.jpg');
+    expect(result).toBe('https://example.com/img.jpg');
+  });
+
+  it('nullはnullを返す', () => {
+    const service = new LineMessagingService();
+    const result = (service as never)['toAbsoluteImageUrl'](null);
+    expect(result).toBeNull();
+  });
+});

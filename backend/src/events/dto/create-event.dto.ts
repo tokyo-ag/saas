@@ -150,6 +150,11 @@ export class CreateEventDto {
   flexMessageEnabled?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => Boolean(value))
+  followFlexEnabled?: boolean;
+
+  @IsOptional()
   @IsString()
   reservationMessageTemplate?: string | null;
 

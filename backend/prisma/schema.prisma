@@ -310,6 +310,7 @@ model Event {
   paymentTiming              String      @default("onsite") @map("payment_timing")
   notifyOnReserve            Boolean     @default(true) @map("notify_on_reserve")
   flexMessageEnabled         Boolean     @default(false) @map("flex_message_enabled")
+  followFlexEnabled          Boolean     @default(false) @map("follow_flex_enabled")
   reservationMessageTemplate String?     @map("reservation_message_template") @db.Text
   remindEnabled              Boolean     @default(false) @map("remind_enabled")
   remindAt                   DateTime?   @map("remind_at")
@@ -439,18 +440,18 @@ model TenantReview {
 }
 
 model Reservation {
-  id                    String            @id @default(uuid())
-  tenantId              String            @map("tenant_id")
-  eventId               String            @map("event_id")
-  memberId              String            @map("member_id")
-  status                ReservationStatus @default(reserved)
-  waitlistOrder         Int?              @map("waitlist_order")
+  id                      String            @id @default(uuid())
+  tenantId                String            @map("tenant_id")
+  eventId                 String            @map("event_id")
+  memberId                String            @map("member_id")
+  status                  ReservationStatus @default(reserved)
+  waitlistOrder           Int?              @map("waitlist_order")
   stripePaymentIntentId   String?           @map("stripe_payment_intent_id") @db.VarChar(100)
   stripeCheckoutSessionId String?           @map("stripe_checkout_session_id") @db.VarChar(100)
   paidAt                  DateTime?         @map("paid_at")
-  reservedAt            DateTime          @default(now()) @map("reserved_at")
-  referrer              String?           @db.VarChar(100)
-  staffNote             String?           @map("staff_note") @db.Text
+  reservedAt              DateTime          @default(now()) @map("reserved_at")
+  referrer                String?           @db.VarChar(100)
+  staffNote               String?           @map("staff_note") @db.Text
 
   event  Event  @relation(fields: [eventId], references: [id])
   member Member @relation(fields: [memberId], references: [id])

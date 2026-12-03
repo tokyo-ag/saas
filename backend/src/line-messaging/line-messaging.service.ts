@@ -13,6 +13,7 @@ type EventMessageDetails = {
   gender?: string | null;
   includeDescriptionByDefault?: boolean;
   imageUrl?: string | null;
+  tenantName?: string | null;
   liffEventUrl?: string | null;
 };
 
@@ -205,10 +206,11 @@ export class LineMessagingService {
       },
     };
 
-    if (details.imageUrl) {
+    const absoluteImageUrl = this.toAbsoluteImageUrl(details.imageUrl);
+    if (absoluteImageUrl) {
       bubble['hero'] = {
         type: 'image',
-        url: details.imageUrl,
+        url: absoluteImageUrl,
         size: 'full',
         aspectRatio: '20:13',
         aspectMode: 'cover',
@@ -238,6 +240,118 @@ export class LineMessagingService {
           ? JSON.stringify((err as { body: unknown }).body)
           : String(err);
       this.logger.error(`LINE Flex push failed to ${lineUserId}: ${err} | body: ${detail}`);
+      throw err;
+    }
+  }
+
+  async sendFollowGreetingFlex(
+    accessToken: string,
+    lineUserId: string,
+    tenantName: string,
+    eventTitle: string,
+    heldAt: Date,
+    location: string,
+    price?: number,
+    details: EventMessageDetails = {},
+  ): Promise<void> {
+    if (!accessToken || !lineUserId) {
+      this.logger.log(
+        `[DEV] LINE未設定のため送信スキップ(FollowFlex) → to: ${lineUserId || '(不明)'}`,
+      );
+      return;
+    }
+    const dateStr = this.formatDate(heldAt, details.endAt, details.maleDelayMinutes);
+    const priceStr = this.formatPrice(price, details.priceMale, details.priceFemale);
+    const absoluteImageUrl = this.toAbsoluteImageUrl(details.imageUrl);
+
+    const bodyContents: object[] = [
+      { type: 'text', text: eventTitle, size: 'md', weight: 'bold', wrap: true, color: '#333333' },
+      { type: 'separator', margin: 'md' },
+      { type: 'text', text: '日時', size: 'xs', color: '#888888', margin: 'md' },
+      { type: 'text', text: dateStr, size: 'sm', wrap: true, margin: 'xs' },
+      { type: 'separator', margin: 'md' },
+      { type: 'text', text: '場所', size: 'xs', color: '#888888', margin: 'md' },
+      { type: 'text', text: location, size: 'sm', wrap: true, margin: 'xs' },
+    ];
+    if (priceStr) {
+      bodyContents.push(
+        { type: 'separator', margin: 'md' },
+        { type: 'text', text: '参加費', size: 'xs', color: '#888888', margin: 'md' },
+        { type: 'text', text: priceStr, size: 'sm', wrap: true, margin: 'xs' },
+      );
+    }
+
+    const footerContents: object[] = [];
+    if (details.liffEventUrl) {
+      footerContents.push({
+        type: 'button',
+        action: { type: 'uri', label: 'イベント詳細を見る', uri: details.liffEventUrl },
+        style: 'primary',
+        color: '#06C755',
+        height: 'sm',
+      });
+    }
+    if (details.locationUrl?.trim()) {
+      footerContents.push({
+        type: 'button',
+        action: { type: 'uri', label: '地図を見る', uri: details.locationUrl.trim() },
+        style: 'link',
+        height: 'sm',
+      });
+    }
+
+    const bubble: Record<string, unknown> = {
+      type: 'bubble',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#06C755',
+        paddingAll: 'lg',
+        contents: [
+          { type: 'text', text: `ようこそ ${tenantName} へ！`, color: '#ffffff', size: 'xs' },
+          { type: 'text', text: '近日開催のイベントをご紹介します', color: '#ffffff', size: 'sm', wrap: true, margin: 'xs' },
+        ],
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: 'lg',
+        contents: bodyContents,
+      },
+    };
+
+    if (absoluteImageUrl) {
+      bubble['hero'] = {
+        type: 'image',
+        url: absoluteImageUrl,
+        size: 'full',
+        aspectRatio: '20:13',
+        aspectMode: 'cover',
+      };
+    }
+    if (footerContents.length > 0) {
+      bubble['footer'] = {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: 'lg',
+        spacing: 'sm',
+        contents: footerContents,
+      };
+    }
+
+    try {
+      const client = this.getClient(accessToken);
+      await client.pushMessage({
+        to: lineUserId,
+        messages: [{ type: 'flex', altText: `【${tenantName}】近日開催のイベントをご紹介します`, contents: bubble as unknown as line.messagingApi.FlexBubble }],
+      });
+      this.logger.log(`LINE Follow Flex push sent → to: ${lineUserId}`);
+    } catch (err) {
+      const detail =
+        err && typeof err === 'object' && 'body' in err
+          ? JSON.stringify((err as { body: unknown }).body)
+          : String(err);
+      this.logger.error(`LINE Follow Flex push failed to ${lineUserId}: ${err} | body: ${detail}`);
       throw err;
     }
   }
@@ -447,6 +561,14 @@ export class LineMessagingService {
     }
     const startTime = this.formatTime(heldAt);
     return `${day}${startTime}${endTime ? `~${endTime}` : ''}`;
+  }
+
+  private toAbsoluteImageUrl(url?: string | null): string | null {
+    if (!url) return null;
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    // 相対パス（/uploads/xxx）→ バックエンドの絶対URLに変換
+    // LINE はサーバー側から画像を取得するため絶対 HTTPS URL が必要
+    return `https://comiu.up.railway.app${url}`;
   }
 
   private formatPrice(

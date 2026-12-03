@@ -35,6 +35,7 @@ type EventFormData = {
   paymentTiming: 'onsite' | 'prepay' | 'both';
   notifyOnReserve: boolean;
   flexMessageEnabled: boolean;
+  followFlexEnabled: boolean;
   reservationMessageTemplate: string;
   remindEnabled: boolean;
   remindPreset: 'prev18' | 'day9' | 'custom';
@@ -421,6 +422,7 @@ export default function EventForm({
     paymentTiming: (initial?.paymentTiming ?? 'onsite') as 'onsite' | 'prepay' | 'both',
     notifyOnReserve: initial?.notifyOnReserve ?? true,
     flexMessageEnabled: initial?.flexMessageEnabled ?? false,
+    followFlexEnabled: initial?.followFlexEnabled ?? false,
     reservationMessageTemplate: initial?.reservationMessageTemplate ?? '',
     remindEnabled: initial?.remindEnabled ?? true,
     remindPreset: inferRemindPreset(initial?.remindAt, initial?.heldAt),
@@ -747,6 +749,7 @@ export default function EventForm({
       paymentTiming: form.paymentTiming,
       notifyOnReserve: form.notifyOnReserve,
       flexMessageEnabled: form.flexMessageEnabled,
+      followFlexEnabled: form.followFlexEnabled,
       reservationMessageTemplate: form.reservationMessageTemplate || null,
       remindEnabled: form.remindEnabled,
       remindAt,
@@ -1291,12 +1294,21 @@ export default function EventForm({
             <>
               <p className="text-xs text-gray-400">送信文面は右側の「予約時リマインド」で編集・確認できます。</p>
               {isFone && (
-                <div className="flex items-center gap-2 pt-1">
-                  <Check
-                    label="Flex Message（リッチ通知）"
-                    checked={form.flexMessageEnabled}
-                    onChange={(checked) => set('flexMessageEnabled', checked)}
-                  />
+                <div className="flex flex-col gap-2 pt-1">
+                  <div className="flex items-center gap-2">
+                    <Check
+                      label="予約完了カード通知（Flex Message）"
+                      checked={form.flexMessageEnabled}
+                      onChange={(checked) => set('flexMessageEnabled', checked)}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check
+                      label="友だち追加カードに表示（Flex Message）"
+                      checked={form.followFlexEnabled}
+                      onChange={(checked) => set('followFlexEnabled', checked)}
+                    />
+                  </div>
                 </div>
               )}
             </>
