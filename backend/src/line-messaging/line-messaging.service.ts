@@ -170,11 +170,11 @@ export class LineMessagingService {
     }
     const descText = details.description?.trim();
     if (descText) {
-      const truncated = descText.length > 300 ? `${descText.slice(0, 300)}…` : descText;
+      const truncated = descText.length > 2000 ? `${descText.slice(0, 2000)}…` : descText;
       bodyContents.push(
         { type: 'separator', margin: 'md' },
         { type: 'text', text: '詳細', size: 'xs', color: '#888888', margin: 'md' },
-        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs', maxLines: 8 },
+        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs' },
       );
     }
 
@@ -301,11 +301,11 @@ export class LineMessagingService {
     }
     const followDescText = details.description?.trim();
     if (followDescText) {
-      const truncated = followDescText.length > 300 ? `${followDescText.slice(0, 300)}…` : followDescText;
+      const truncated = followDescText.length > 2000 ? `${followDescText.slice(0, 2000)}…` : followDescText;
       bodyContents.push(
         { type: 'separator', margin: 'md' },
         { type: 'text', text: '詳細', size: 'xs', color: '#888888', margin: 'md' },
-        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs', maxLines: 8 },
+        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs' },
       );
     }
 
