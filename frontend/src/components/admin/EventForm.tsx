@@ -389,6 +389,7 @@ export default function EventForm({
   const [tokyoExpanded, setTokyoExpanded] = useState(false);
   const [tamaExpanded, setTamaExpanded] = useState(false);
   const isLineConfigured = !!tenant?.lineConfigured;
+  const isFone = tenant?.code === '45801967';
   const initialHeldAt = toLocalDatetimeValue(initial?.heldAt);
   const initialEndAt = initial?.endAt
     ? sameDayDatetime(initialHeldAt, timeFromLocalDatetime(toLocalDatetimeValue(initial.endAt)))
@@ -1289,13 +1290,15 @@ export default function EventForm({
           {form.notifyOnReserve && (
             <>
               <p className="text-xs text-gray-400">送信文面は右側の「予約時リマインド」で編集・確認できます。</p>
-              <div className="flex items-center gap-2 pt-1">
-                <Check
-                  label="Flex Message（リッチ通知）"
-                  checked={form.flexMessageEnabled}
-                  onChange={(checked) => set('flexMessageEnabled', checked)}
-                />
-              </div>
+              {isFone && (
+                <div className="flex items-center gap-2 pt-1">
+                  <Check
+                    label="Flex Message（リッチ通知）"
+                    checked={form.flexMessageEnabled}
+                    onChange={(checked) => set('flexMessageEnabled', checked)}
+                  />
+                </div>
+              )}
             </>
           )}
         </div>

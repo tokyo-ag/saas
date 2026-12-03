@@ -178,3 +178,101 @@ describe('ReservationsService identity invariants', () => {
     expect(lineMessaging.sendWaitlistPromoted).not.toHaveBeenCalled();
   });
 });
+
+describe('ReservationsService Flex Message routing', () => {
+  function makeReservation(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'res-1',
+      tenantId: 'tenant-1',
+      eventId: 'event-1',
+      status: ReservationStatus.pending_approval,
+      member: { name: '田中', lineUserId: 'line-1', gender: '女性' },
+      event: {
+        id: 'event-1',
+        tenantId: 'tenant-1',
+        title: '交流会',
+        heldAt: new Date('2026-10-20T10:00:00Z'),
+        endAt: null,
+        location: '会場',
+        locationUrl: null,
+        price: 1000,
+        priceMale: null,
+        priceFemale: null,
+        imageUrl: null,
+        description: null,
+        descriptionMale: null,
+        descriptionFemale: null,
+        maleDelayMinutes: null,
+        reservationMessageTemplate: null,
+        flexMessageEnabled: false,
+        capacity: null,
+        capacityMale: null,
+        capacityFemale: null,
+        bellGenderRatioAuto: false,
+        ...overrides,
+      },
+    };
+  }
+
+  function makePrisma(reservation: ReturnType<typeof makeReservation>, tenantCode: string | null) {
+    return {
+      reservation: {
+        findFirst: jest.fn().mockResolvedValue(reservation),
+        update: jest.fn().mockResolvedValue({ ...reservation, status: ReservationStatus.reserved }),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          lineChannelAccessToken: 'token',
+          reservationMessageTemplate: null,
+          code: tenantCode,
+        }),
+      },
+    };
+  }
+
+  it('sends Flex message when FONE tenant and flexMessageEnabled is true', async () => {
+    const reservation = makeReservation({ flexMessageEnabled: true });
+    const prisma = makePrisma(reservation, '45801967');
+    const lineMessaging = {
+      sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
+      sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new ReservationsService(prisma as never, lineMessaging as never);
+
+    await service.updateStatus('tenant-1', 'res-1', ReservationStatus.reserved);
+
+    expect(lineMessaging.sendReservationConfirmFlex).toHaveBeenCalledTimes(1);
+    expect(lineMessaging.sendReservationConfirm).not.toHaveBeenCalled();
+  });
+
+  it('sends text message when FONE tenant and flexMessageEnabled is false', async () => {
+    const reservation = makeReservation({ flexMessageEnabled: false });
+    const prisma = makePrisma(reservation, '45801967');
+    const lineMessaging = {
+      sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
+      sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new ReservationsService(prisma as never, lineMessaging as never);
+
+    await service.updateStatus('tenant-1', 'res-1', ReservationStatus.reserved);
+
+    expect(lineMessaging.sendReservationConfirm).toHaveBeenCalledTimes(1);
+    expect(lineMessaging.sendReservationConfirmFlex).not.toHaveBeenCalled();
+  });
+
+  it('sends text message when non-FONE tenant even if flexMessageEnabled is true', async () => {
+    const reservation = makeReservation({ flexMessageEnabled: true });
+    const prisma = makePrisma(reservation, '18285255');
+    const lineMessaging = {
+      sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
+      sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new ReservationsService(prisma as never, lineMessaging as never);
+
+    await service.updateStatus('tenant-1', 'res-1', ReservationStatus.reserved);
+
+    expect(lineMessaging.sendReservationConfirm).toHaveBeenCalledTimes(1);
+    expect(lineMessaging.sendReservationConfirmFlex).not.toHaveBeenCalled();
+  });
+});

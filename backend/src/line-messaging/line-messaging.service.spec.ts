@@ -105,3 +105,168 @@ describe('LineMessagingService event templates', () => {
     );
   });
 });
+
+describe('LineMessagingService.sendReservationConfirmFlex', () => {
+  const mockPushMessage = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mock('@line/bot-sdk', () => ({
+      messagingApi: {
+        MessagingApiClient: jest.fn().mockImplementation(() => ({
+          pushMessage: mockPushMessage,
+        })),
+      },
+    }));
+  });
+
+  it('sends a Flex bubble via pushMessage', async () => {
+    const service = new LineMessagingService();
+    const pushMessage = jest
+      .spyOn(service['getClient']('').constructor.prototype, 'pushMessage')
+      .mockResolvedValue(undefined)
+      .mockReset();
+
+    // Use internal spy approach
+    const clientSpy = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await service.sendReservationConfirmFlex(
+      'token',
+      'U123',
+      'テスト交流会',
+      new Date('2026-07-23T08:00:00.000Z'),
+      '渋谷',
+      1000,
+      { liffEventUrl: 'https://comiu.app/liff/t1/events/e1' },
+    );
+
+    expect(clientSpy).toHaveBeenCalledTimes(1);
+    const [payload] = clientSpy.mock.calls[0];
+    expect(payload.to).toBe('U123');
+    const msg = payload.messages[0];
+    expect(msg.type).toBe('flex');
+    expect(msg.altText).toContain('テスト交流会');
+    expect(msg.contents.type).toBe('bubble');
+    expect(msg.contents.header).toBeDefined();
+  });
+
+  it('includes hero block when imageUrl is provided', async () => {
+    const service = new LineMessagingService();
+    const clientSpy = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await service.sendReservationConfirmFlex(
+      'token',
+      'U123',
+      'イベント',
+      new Date('2026-07-23T08:00:00.000Z'),
+      '渋谷',
+      500,
+      { imageUrl: 'https://example.com/img.jpg' },
+    );
+
+    const [{ messages }] = clientSpy.mock.calls[0];
+    expect(messages[0].contents.hero).toMatchObject({
+      type: 'image',
+      url: 'https://example.com/img.jpg',
+      size: 'full',
+      aspectRatio: '20:13',
+      aspectMode: 'cover',
+    });
+  });
+
+  it('excludes hero block when imageUrl is not provided', async () => {
+    const service = new LineMessagingService();
+    const clientSpy = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await service.sendReservationConfirmFlex(
+      'token',
+      'U123',
+      'イベント',
+      new Date('2026-07-23T08:00:00.000Z'),
+      '渋谷',
+      500,
+      {},
+    );
+
+    const [{ messages }] = clientSpy.mock.calls[0];
+    expect(messages[0].contents.hero).toBeUndefined();
+  });
+
+  it('includes event detail button when liffEventUrl is provided', async () => {
+    const service = new LineMessagingService();
+    const clientSpy = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await service.sendReservationConfirmFlex(
+      'token',
+      'U123',
+      'イベント',
+      new Date('2026-07-23T08:00:00.000Z'),
+      '渋谷',
+      undefined,
+      { liffEventUrl: 'https://comiu.app/liff/t/events/e' },
+    );
+
+    const [{ messages }] = clientSpy.mock.calls[0];
+    const footerContents = messages[0].contents.footer?.contents ?? [];
+    const detailButton = footerContents.find(
+      (c: { action?: { uri?: string } }) => c.action?.uri === 'https://comiu.app/liff/t/events/e',
+    );
+    expect(detailButton).toBeDefined();
+  });
+
+  it('does not include payment button', async () => {
+    const service = new LineMessagingService();
+    const clientSpy = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await service.sendReservationConfirmFlex(
+      'token',
+      'U123',
+      'イベント',
+      new Date('2026-07-23T08:00:00.000Z'),
+      '渋谷',
+      1000,
+      { liffEventUrl: 'https://comiu.app/liff/t/events/e' },
+    );
+
+    const [{ messages }] = clientSpy.mock.calls[0];
+    const msgStr = JSON.stringify(messages[0]);
+    expect(msgStr).not.toContain('paymentUrl');
+    expect(msgStr).not.toContain('決済');
+  });
+
+  it('skips sending when accessToken is empty', async () => {
+    const service = new LineMessagingService();
+    const getClientSpy = jest.spyOn(service as never, 'getClient');
+
+    await service.sendReservationConfirmFlex(
+      '',
+      'U123',
+      'イベント',
+      new Date(),
+      '渋谷',
+    );
+
+    expect(getClientSpy).not.toHaveBeenCalled();
+  });
+
+  it('throws when LINE API fails so caller can catch', async () => {
+    const service = new LineMessagingService();
+    const clientSpy = jest.fn().mockRejectedValue(new Error('LINE API error'));
+    jest.spyOn(service as never, 'getClient').mockReturnValue({ pushMessage: clientSpy } as never);
+
+    await expect(
+      service.sendReservationConfirmFlex(
+        'token',
+        'U123',
+        'イベント',
+        new Date('2026-07-23T08:00:00.000Z'),
+        '渋谷',
+      ),
+    ).rejects.toThrow('LINE API error');
+  });
+});

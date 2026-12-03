@@ -80,27 +80,44 @@ export class ReservationsService {
         reservation.status === ReservationStatus.waitlisted) &&
       status === ReservationStatus.reserved
     ) {
-      await this.lineMessaging.sendReservationConfirm(
-        tenant?.lineChannelAccessToken ?? '',
-        reservation.member.lineUserId,
-        reservation.event.title,
-        reservation.event.heldAt,
-        reservation.event.location,
-        reservation.event.price,
-        reservation.event.description,
-        reservation.event.reservationMessageTemplate ??
-          tenant?.reservationMessageTemplate,
-        {
-          endAt: reservation.event.endAt,
-          locationUrl: reservation.event.locationUrl,
-          priceMale: reservation.event.priceMale,
-          priceFemale: reservation.event.priceFemale,
-          descriptionMale: reservation.event.descriptionMale,
-          descriptionFemale: reservation.event.descriptionFemale,
-          maleDelayMinutes: reservation.event.maleDelayMinutes,
-          gender: reservation.member.gender,
-        },
-      );
+      const isFone = tenant?.code === '45801967';
+      const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+      const msgDetails = {
+        endAt: reservation.event.endAt,
+        locationUrl: reservation.event.locationUrl,
+        priceMale: reservation.event.priceMale,
+        priceFemale: reservation.event.priceFemale,
+        descriptionMale: reservation.event.descriptionMale,
+        descriptionFemale: reservation.event.descriptionFemale,
+        maleDelayMinutes: reservation.event.maleDelayMinutes,
+        gender: reservation.member.gender,
+        imageUrl: reservation.event.imageUrl,
+        liffEventUrl: `${frontendUrl}/liff/${reservation.event.tenantId}/events/${reservation.event.id}`,
+      };
+      if (reservation.event.flexMessageEnabled && isFone) {
+        await this.lineMessaging.sendReservationConfirmFlex(
+          tenant?.lineChannelAccessToken ?? '',
+          reservation.member.lineUserId,
+          reservation.event.title,
+          reservation.event.heldAt,
+          reservation.event.location,
+          reservation.event.price,
+          msgDetails,
+        );
+      } else {
+        await this.lineMessaging.sendReservationConfirm(
+          tenant?.lineChannelAccessToken ?? '',
+          reservation.member.lineUserId,
+          reservation.event.title,
+          reservation.event.heldAt,
+          reservation.event.location,
+          reservation.event.price,
+          reservation.event.description,
+          reservation.event.reservationMessageTemplate ??
+            tenant?.reservationMessageTemplate,
+          msgDetails,
+        );
+      }
     } else if (
       reservation.status === ReservationStatus.pending_approval &&
       status === ReservationStatus.cancelled

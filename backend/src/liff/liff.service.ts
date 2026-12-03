@@ -884,28 +884,45 @@ export class LiffService {
     // LINE通知
     if (event.notifyOnReserve && status === ReservationStatus.reserved) {
       const token = tenant?.lineChannelAccessToken ?? '';
+      const isFone = tenant?.code === '45801967';
+      const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+      const msgDetails = {
+        endAt: event.endAt,
+        locationUrl: event.locationUrl,
+        priceMale: event.priceMale,
+        priceFemale: event.priceFemale,
+        descriptionMale: event.descriptionMale,
+        descriptionFemale: event.descriptionFemale,
+        maleDelayMinutes: event.maleDelayMinutes,
+        gender: member.gender,
+        imageUrl: event.imageUrl,
+        liffEventUrl: `${frontendUrl}/liff/${tenantId}/events/${event.id}`,
+      };
       try {
-        await this.lineMessaging.sendReservationConfirm(
-          token,
-          lineUserId,
-          event.title,
-          event.heldAt,
-          event.location,
-          event.price,
-          event.description,
-          event.reservationMessageTemplate ??
-            tenant?.reservationMessageTemplate,
-          {
-            endAt: event.endAt,
-            locationUrl: event.locationUrl,
-            priceMale: event.priceMale,
-            priceFemale: event.priceFemale,
-            descriptionMale: event.descriptionMale,
-            descriptionFemale: event.descriptionFemale,
-            maleDelayMinutes: event.maleDelayMinutes,
-            gender: member.gender,
-          },
-        );
+        if (event.flexMessageEnabled && isFone) {
+          await this.lineMessaging.sendReservationConfirmFlex(
+            token,
+            lineUserId,
+            event.title,
+            event.heldAt,
+            event.location,
+            event.price,
+            msgDetails,
+          );
+        } else {
+          await this.lineMessaging.sendReservationConfirm(
+            token,
+            lineUserId,
+            event.title,
+            event.heldAt,
+            event.location,
+            event.price,
+            event.description,
+            event.reservationMessageTemplate ??
+              tenant?.reservationMessageTemplate,
+            msgDetails,
+          );
+        }
       } catch (error) {
         // 予約はすでにDBへ確定済み。LINE通知の失敗で参加者に予約失敗と
         // 誤認させたり、再送による二重操作を誘発したりしない。

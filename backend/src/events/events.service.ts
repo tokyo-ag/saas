@@ -118,6 +118,7 @@ export class EventsService {
         price: e.price,
         paymentRequired: e.paymentRequired,
         notifyOnReserve: e.notifyOnReserve,
+        flexMessageEnabled: e.flexMessageEnabled,
         remindEnabled: e.remindEnabled,
         remindAt: e.remindAt,
         remindedAt: e.remindedAt,
@@ -337,6 +338,7 @@ export class EventsService {
         paymentRequired: dto.paymentTiming === 'prepay',
         paymentTiming: dto.paymentTiming ?? 'onsite',
         notifyOnReserve: dto.notifyOnReserve,
+        flexMessageEnabled: dto.flexMessageEnabled ?? false,
         reservationMessageTemplate: dto.reservationMessageTemplate || null,
         remindEnabled: dto.remindEnabled,
         remindAt,
@@ -483,6 +485,9 @@ export class EventsService {
         }),
         ...(dto.notifyOnReserve !== undefined && {
           notifyOnReserve: dto.notifyOnReserve,
+        }),
+        ...(dto.flexMessageEnabled !== undefined && {
+          flexMessageEnabled: dto.flexMessageEnabled,
         }),
         ...(dto.reservationMessageTemplate !== undefined && {
           reservationMessageTemplate: dto.reservationMessageTemplate || null,

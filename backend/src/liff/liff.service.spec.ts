@@ -1033,3 +1033,118 @@ describe('LiffService Connect mode checkout session', () => {
     );
   });
 });
+
+describe('LiffService Flex Message routing', () => {
+  function makeEvent(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'event-id',
+      title: '交流会',
+      status: 'open',
+      heldAt: new Date(Date.now() + 60_000),
+      endAt: null,
+      location: '池袋',
+      locationUrl: null,
+      capacity: 100,
+      capacityMale: null,
+      capacityFemale: null,
+      paymentRequired: false,
+      price: 1_000,
+      priceMale: null,
+      priceFemale: null,
+      imageUrl: null,
+      description: null,
+      descriptionMale: null,
+      descriptionFemale: null,
+      maleDelayMinutes: null,
+      reservationMessageTemplate: null,
+      levelEnabled: false,
+      notifyOnReserve: true,
+      flexMessageEnabled: false,
+      ...overrides,
+    };
+  }
+
+  function makePrisma(event: ReturnType<typeof makeEvent>, tenantCode: string | null) {
+    const member = { id: 'member-id', blockedAt: null, gender: '女性' };
+    const created = { id: 'res-id', status: ReservationStatus.reserved, waitlistOrder: null };
+    const prisma = {
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'tenant-id' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-id',
+          plan: 'standard',
+          lineChannelAccessToken: 'token',
+          requireName: false,
+          requireGrade: false,
+          requireGender: false,
+          code: tenantCode,
+        }),
+      },
+      event: { findFirst: jest.fn().mockResolvedValue(event) },
+      bannedLineUser: { findUnique: jest.fn().mockResolvedValue(null) },
+      member: {
+        findUnique: jest.fn().mockResolvedValue(member),
+        upsert: jest.fn().mockResolvedValue(member),
+      },
+      reservation: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockResolvedValue(created),
+        update: jest.fn(),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-id' }]),
+    };
+    Object.assign(prisma, {
+      $transaction: jest.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+    });
+    return prisma;
+  }
+
+  it('sends Flex message when FONE tenant and flexMessageEnabled is true', async () => {
+    const event = makeEvent({ flexMessageEnabled: true });
+    const prisma = makePrisma(event, '45801967');
+    const lineMessaging = {
+      getLineProfile: jest.fn().mockResolvedValue(null),
+      sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
+      sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never);
+
+    await service.createReservation('tenant-code', 'line-user-id', { eventId: 'event-id', name: '田中' });
+
+    expect(lineMessaging.sendReservationConfirmFlex).toHaveBeenCalledTimes(1);
+    expect(lineMessaging.sendReservationConfirm).not.toHaveBeenCalled();
+  });
+
+  it('sends text message when FONE tenant and flexMessageEnabled is false', async () => {
+    const event = makeEvent({ flexMessageEnabled: false });
+    const prisma = makePrisma(event, '45801967');
+    const lineMessaging = {
+      getLineProfile: jest.fn().mockResolvedValue(null),
+      sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
+      sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never);
+
+    await service.createReservation('tenant-code', 'line-user-id', { eventId: 'event-id', name: '田中' });
+
+    expect(lineMessaging.sendReservationConfirm).toHaveBeenCalledTimes(1);
+    expect(lineMessaging.sendReservationConfirmFlex).not.toHaveBeenCalled();
+  });
+
+  it('sends text message when non-FONE tenant even if flexMessageEnabled is true', async () => {
+    const event = makeEvent({ flexMessageEnabled: true });
+    const prisma = makePrisma(event, '18285255');
+    const lineMessaging = {
+      getLineProfile: jest.fn().mockResolvedValue(null),
+      sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
+      sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never);
+
+    await service.createReservation('tenant-code', 'line-user-id', { eventId: 'event-id', name: '田中' });
+
+    expect(lineMessaging.sendReservationConfirm).toHaveBeenCalledTimes(1);
+    expect(lineMessaging.sendReservationConfirmFlex).not.toHaveBeenCalled();
+  });
+});
