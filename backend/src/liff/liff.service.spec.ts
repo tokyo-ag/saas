@@ -2,6 +2,8 @@ import { LiffService } from './liff.service';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma, ReservationStatus } from '@prisma/client';
 
+const mockCreateCheckoutSession = jest.fn();
+
 describe('LiffService reservation message preview', () => {
   it('uses the reservation template instead of the scheduled reminder template', async () => {
     const heldAt = new Date('2026-10-30T09:00:00.000Z');
@@ -650,5 +652,191 @@ describe('LiffService identity invariants', () => {
     expect(lockSql).not.toContain('pg_advisory_xact_lock');
     expect(prisma.reservation.create).toHaveBeenCalledTimes(1);
     expect(lineMessaging.sendReservationConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LiffService effectivePrice / advancePrice', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCreateCheckoutSession.mockResolvedValue({
+      id: 'cs_test_adv',
+      url: 'https://checkout.stripe.test/advance',
+    });
+  });
+
+  function makeEvent(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'event-id',
+      title: '事前決済交流会',
+      status: 'open',
+      heldAt: new Date(Date.now() + 60_000),
+      endAt: null,
+      location: '渋谷',
+      locationUrl: null,
+      capacity: 100,
+      capacityMale: null,
+      capacityFemale: null,
+      paymentRequired: true,
+      paymentTiming: 'prepay',
+      price: 2000,
+      priceMale: null,
+      priceFemale: null,
+      advancePrice: 1500,
+      bellApprovalRequired: false,
+      levelEnabled: false,
+      notifyOnReserve: false,
+      description: null,
+      descriptionMale: null,
+      descriptionFemale: null,
+      maleDelayMinutes: null,
+      reservationMessageTemplate: null,
+      ...overrides,
+    };
+  }
+
+  function makePrisma(event: ReturnType<typeof makeEvent>) {
+    const member = { id: 'member-id', blockedAt: null, gender: '男性' };
+    const reservation = { id: 'res-id', status: ReservationStatus.waiting_payment, waitlistOrder: null };
+    const prisma = {
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'tenant-id' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-id',
+          plan: 'standard',
+          lineChannelAccessToken: 'token',
+          requireName: false,
+          requireGrade: false,
+          requireGender: false,
+          stripeSecretKey: 'sk_test_fone_123',
+        }),
+      },
+      event: { findFirst: jest.fn().mockResolvedValue(event) },
+      bannedLineUser: { findUnique: jest.fn().mockResolvedValue(null) },
+      member: {
+        findUnique: jest.fn().mockResolvedValue(member),
+        upsert: jest.fn().mockResolvedValue(member),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      reservation: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockResolvedValue(reservation),
+        update: jest.fn().mockResolvedValue(reservation),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-id' }]),
+    };
+    Object.assign(prisma, {
+      $transaction: jest.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+    });
+    return prisma;
+  }
+
+  function makeService(event: ReturnType<typeof makeEvent>) {
+    return new LiffService(
+      makePrisma(event) as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      { createCheckoutSession: mockCreateCheckoutSession } as never,
+      {} as never,
+    );
+  }
+
+  it('uses advancePrice as the checkout session price when paymentTiming is prepay', async () => {
+    const event = makeEvent({ advancePrice: 1500, price: 2000, paymentTiming: 'prepay' });
+    const service = makeService(event);
+
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+
+    expect(result.stripeCheckoutUrl).toBe('https://checkout.stripe.test/advance');
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'sk_test_fone_123',
+      expect.objectContaining({ price: 1500 }),
+    );
+  });
+
+  it('falls back to basePrice when advancePrice is null', async () => {
+    const event = makeEvent({ advancePrice: null, price: 2000, paymentTiming: 'prepay' });
+    const service = makeService(event);
+
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ price: 2000 }),
+    );
+  });
+
+  it('falls back to basePrice when paymentTiming is not prepay', async () => {
+    // paymentRequired=false (onsite) → status=reserved、Stripe session は作成されない
+    const event = makeEvent({
+      advancePrice: 1500,
+      price: 2000,
+      paymentTiming: 'onsite',
+      paymentRequired: false,
+    });
+    const service = makeService(event);
+
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+
+    // onsite は決済不要 → waiting_payment にならない → Checkout Session 未作成
+    expect(result.status).toBe(ReservationStatus.reserved);
+    expect(result.stripeCheckoutUrl).toBeUndefined();
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('results in reserved status (no payment) when advancePrice is 0', async () => {
+    // advancePrice=0 → effectivePrice=0 → paymentRequired && effectivePrice > 0 が false
+    const event = makeEvent({ advancePrice: 0, price: 2000, paymentTiming: 'prepay', paymentRequired: true });
+    const service = makeService(event);
+
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+
+    expect(result.status).toBe(ReservationStatus.reserved);
+    expect(result.stripeCheckoutUrl).toBeUndefined();
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('uses advancePrice over gender-based price for prepay events', async () => {
+    // priceMale=2000, priceFemale=1500, advancePrice=1200 → advancePrice が優先される
+    const event = makeEvent({
+      advancePrice: 1200,
+      price: null as unknown as number,
+      priceMale: 2000,
+      priceFemale: 1500,
+      paymentTiming: 'prepay',
+      paymentRequired: true,
+    });
+    const service = makeService(event);
+
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ price: 1200 }),
+    );
   });
 });

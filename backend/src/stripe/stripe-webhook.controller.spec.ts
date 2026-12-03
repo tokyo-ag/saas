@@ -1,4 +1,4 @@
-import { Plan } from '@prisma/client';
+import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeWebhookController } from './stripe-webhook.controller';
 
 const mockConstructEvent = jest.fn();
@@ -378,5 +378,181 @@ describe('StripeWebhookController Connect webhook', () => {
     });
     const result = await ctrl.handleConnectWebhook(req as never, 'sig');
     expect(result).toEqual({ received: true });
+  });
+});
+
+describe('StripeWebhookController FONE webhook', () => {
+  const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
+
+  function makeFoneCtrl(prisma: Record<string, unknown>) {
+    // FONE ハンドラは this.stripe.constructEvent() を使うため、StripeService mock を注入する
+    const stripeService = { constructEvent: mockConstructEvent };
+    return new StripeWebhookController(stripeService as never, prisma as never);
+  }
+
+  function makeFonePrisma(overrides: Partial<{ webhookSecret: string | null }> = {}) {
+    return {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-fone',
+          stripeWebhookSecret: overrides.webhookSecret !== undefined
+            ? overrides.webhookSecret
+            : 'whsec_fone_test',
+        }),
+      },
+      reservation: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('confirms reservation on checkout.session.completed with valid reservationId', async () => {
+    const prisma = makeFonePrisma();
+    const ctrl = makeFoneCtrl(prisma);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      data: {
+        object: { id: 'cs_fone', metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test_123' },
+      },
+    });
+
+    const result = await ctrl.handleWebhook('tenant-fone', req as never, 'sig');
+
+    expect(result).toEqual({ received: true });
+    expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: VALID_UUID,
+        tenantId: 'tenant-fone',
+        status: ReservationStatus.waiting_payment,
+      },
+      data: {
+        status: ReservationStatus.reserved,
+        paidAt: expect.any(Date),
+        stripePaymentIntentId: 'pi_test_123',
+      },
+    });
+  });
+
+  it('releases reservation slot on checkout.session.expired', async () => {
+    const prisma = makeFonePrisma();
+    const ctrl = makeFoneCtrl(prisma);
+    const req = withEvent({
+      type: 'checkout.session.expired',
+      data: { object: { metadata: { reservationId: VALID_UUID } } },
+    });
+
+    await ctrl.handleWebhook('tenant-fone', req as never, 'sig');
+
+    expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: VALID_UUID,
+        tenantId: 'tenant-fone',
+        status: ReservationStatus.waiting_payment,
+      },
+      data: { status: ReservationStatus.cancelled },
+    });
+  });
+
+  it('throws BadRequestException when webhook is not configured for tenant', async () => {
+    const prisma = {
+      tenant: { findUnique: jest.fn().mockResolvedValue(null) },
+      reservation: { updateMany: jest.fn() },
+    };
+    const ctrl = makeFoneCtrl(prisma);
+
+    await expect(
+      ctrl.handleWebhook('tenant-unknown', { rawBody: Buffer.from('{}') } as never, 'sig'),
+    ).rejects.toThrow('Webhook not configured');
+
+    expect(mockConstructEvent).not.toHaveBeenCalled();
+    expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('throws BadRequestException on invalid signature', async () => {
+    mockConstructEvent.mockImplementationOnce(() => { throw new Error('invalid sig'); });
+    const prisma = makeFonePrisma();
+    const ctrl = makeFoneCtrl(prisma);
+
+    await expect(
+      ctrl.handleWebhook('tenant-fone', { rawBody: Buffer.from('{}') } as never, 'bad_sig'),
+    ).rejects.toThrow('Webhook signature verification failed');
+
+    expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('prevents double processing via waiting_payment status guard', async () => {
+    // 初回は count=1 (確定)、2回目は count=0 (すでに reserved なのでマッチせず)
+    const updateMany = jest.fn()
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-fone',
+          stripeWebhookSecret: 'whsec_fone_test',
+        }),
+      },
+      reservation: { updateMany },
+    };
+    const ctrl = makeFoneCtrl(prisma);
+    const event = {
+      type: 'checkout.session.completed',
+      data: { object: { metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+    };
+
+    await ctrl.handleWebhook('tenant-fone', withEvent(event) as never, 'sig');
+    await ctrl.handleWebhook('tenant-fone', withEvent(event) as never, 'sig');
+
+    expect(updateMany).toHaveBeenCalledTimes(2);
+    for (const call of updateMany.mock.calls) {
+      // where に status: waiting_payment が含まれるため、確定済み予約を上書きしない
+      expect(call[0].where.status).toBe(ReservationStatus.waiting_payment);
+    }
+  });
+
+  it('enforces tenantId constraint to prevent cross-tenant reservation updates', async () => {
+    // tenant-b のWebhookに tenant-a の reservationId が含まれていても、
+    // updateMany の where に tenantId: 'tenant-b' が入るため更新されない
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-b',
+          stripeWebhookSecret: 'whsec_b_test',
+        }),
+      },
+      reservation: { updateMany },
+    };
+    const ctrl = makeFoneCtrl(prisma);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      data: { object: { metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+    });
+
+    await ctrl.handleWebhook('tenant-b', req as never, 'sig');
+
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: 'tenant-b' }),
+      }),
+    );
+  });
+
+  it('ignores checkout.session.completed with invalid reservationId (non-UUID)', async () => {
+    const prisma = makeFonePrisma();
+    const ctrl = makeFoneCtrl(prisma);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      data: { object: { metadata: { reservationId: 'not-a-valid-uuid' }, payment_intent: 'pi_test' } },
+    });
+
+    const result = await ctrl.handleWebhook('tenant-fone', req as never, 'sig');
+
+    expect(result).toEqual({ received: true });
+    expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
   });
 });
