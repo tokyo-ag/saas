@@ -30,6 +30,7 @@ function ConnectSection() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [oauthStarting, setOauthStarting] = useState(false);
   const [actionError, setActionError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -53,6 +54,18 @@ function ConnectSection() {
     } catch {
       setActionError('Stripe連携の開始に失敗しました。しばらく経ってから再試行してください。');
       setStarting(false);
+    }
+  }
+
+  async function handleOAuthConnect() {
+    setOauthStarting(true);
+    setActionError('');
+    try {
+      const { url } = await api.tenant.connectOAuthUrl();
+      window.location.href = url;
+    } catch {
+      setActionError('既存アカウント連携の開始に失敗しました。しばらく経ってから再試行してください。');
+      setOauthStarting(false);
     }
   }
 
@@ -105,13 +118,22 @@ function ConnectSection() {
           未連携
         </div>
         {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
-        <button
-          onClick={handleConnect}
-          disabled={starting}
-          className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
-        >
-          {starting ? '処理中...' : 'Stripe Connectで連携する'}
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            onClick={handleConnect}
+            disabled={starting || oauthStarting}
+            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+          >
+            {starting ? '処理中...' : '新規でStripe登録して連携する'}
+          </button>
+          <button
+            onClick={handleOAuthConnect}
+            disabled={starting || oauthStarting}
+            className="rounded-lg border border-[#635BFF] px-4 py-2 text-sm font-medium text-[#635BFF] hover:bg-purple-50 disabled:opacity-50"
+          >
+            {oauthStarting ? '処理中...' : '既存のStripeアカウントで連携する'}
+          </button>
+        </div>
       </section>
     );
   }

@@ -142,4 +142,28 @@ export class StripeService {
     const stripe = new Stripe('dummy', { apiVersion: '2026-04-22.dahlia' });
     return stripe.webhooks.constructEvent(payload, signature, webhookSecret);
   }
+
+  buildOAuthAuthorizeUrl(state: string, redirectUri: string): string {
+    const clientId = process.env.STRIPE_CONNECT_CLIENT_ID;
+    if (!clientId) throw new Error('STRIPE_CONNECT_CLIENT_ID が未設定です');
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      scope: 'read_write',
+      state,
+      redirect_uri: redirectUri,
+      'stripe_user[country]': 'JP',
+    });
+    return `https://connect.stripe.com/oauth/authorize?${params.toString()}`;
+  }
+
+  async exchangeOAuthCode(code: string): Promise<string> {
+    const stripe = this.getPlatformClient();
+    const response = await stripe.oauth.token({
+      grant_type: 'authorization_code',
+      code,
+    });
+    if (!response.stripe_user_id) throw new Error('stripe_user_id が取得できませんでした');
+    return response.stripe_user_id;
+  }
 }

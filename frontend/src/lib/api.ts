@@ -412,6 +412,7 @@ export const api = {
         body: JSON.stringify(data),
       }),
     connectOnboard: () => request<{ url: string }>('/stripe-connect/onboard', { method: 'POST' }),
+    connectOAuthUrl: () => request<{ url: string }>('/stripe-connect/oauth-url'),
     connectStatus: () => request<{
       connected: boolean;
       chargesEnabled: boolean;

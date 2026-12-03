@@ -1,4 +1,6 @@
-import { Controller, Post, Get, UseGuards, Req, BadRequestException, ConflictException, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Controller, Post, Get, UseGuards, Req, Res, Query, BadRequestException, ConflictException, InternalServerErrorException, Logger } from '@nestjs/common';
+import { createHmac, randomBytes } from 'crypto';
+import type { Response } from 'express';
 import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminGuard } from '../auth/admin.guard';
@@ -110,6 +112,100 @@ export class StripeConnectController {
       paymentMode: tenant.paymentMode,
       accountId: tenant.stripeAccountId,
     };
+  }
+
+  // ─── Standard Connect OAuth（既存Stripeアカウント連携） ─────────────────────
+
+  private signState(tenantId: string): string {
+    const secret = process.env.STRIPE_BILLING_SECRET_KEY ?? 'dev-secret';
+    const nonce = randomBytes(16).toString('hex');
+    const exp = Date.now() + 10 * 60 * 1000; // 10分有効
+    const payload = `${tenantId}:${nonce}:${exp}`;
+    const sig = createHmac('sha256', secret).update(payload).digest('hex');
+    return Buffer.from(`${payload}:${sig}`).toString('base64url');
+  }
+
+  private verifyState(state: string): string {
+    const secret = process.env.STRIPE_BILLING_SECRET_KEY ?? 'dev-secret';
+    let decoded: string;
+    try {
+      decoded = Buffer.from(state, 'base64url').toString('utf8');
+    } catch {
+      throw new BadRequestException('state が不正です');
+    }
+    const parts = decoded.split(':');
+    if (parts.length !== 4) throw new BadRequestException('state の形式が不正です');
+    const [tenantId, nonce, exp, sig] = parts;
+    const payload = `${tenantId}:${nonce}:${exp}`;
+    const expected = createHmac('sha256', secret).update(payload).digest('hex');
+    if (sig !== expected) throw new BadRequestException('state の署名が不正です');
+    if (Date.now() > Number(exp)) throw new BadRequestException('state の有効期限が切れています');
+    return tenantId;
+  }
+
+  @Get('oauth-url')
+  @UseGuards(AdminGuard)
+  async getOAuthUrl(@TenantId() tenantId: string) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) throw new BadRequestException('テナントが見つかりません');
+
+    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+    const redirectUri = `${process.env.BACKEND_URL ?? frontendUrl}/stripe-connect/oauth/callback`;
+    const state = this.signState(tenantId);
+    const url = this.stripe.buildOAuthAuthorizeUrl(state, redirectUri);
+    return { url };
+  }
+
+  @Get('oauth/callback')
+  async handleOAuthCallback(
+    @Query('code') code: string,
+    @Query('state') state: string,
+    @Query('error') error: string,
+    @Res() res: Response,
+  ) {
+    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+    const returnUrl = `${frontendUrl}/admin/settings/stripe/connect/return`;
+    const errorUrl = `${frontendUrl}/admin/settings/stripe/connect/refresh?oauth_error=1`;
+
+    if (error) {
+      this.logger.warn(`OAuth callback error: ${error}`);
+      return res.redirect(errorUrl);
+    }
+
+    let tenantId: string;
+    try {
+      tenantId = this.verifyState(state);
+    } catch (err: unknown) {
+      this.logger.warn('OAuth callback: invalid state', err);
+      return res.redirect(errorUrl);
+    }
+
+    let accountId: string;
+    try {
+      accountId = await this.stripe.exchangeOAuthCode(code);
+    } catch (err: unknown) {
+      this.logger.error('OAuth code exchange failed', err);
+      return res.redirect(errorUrl);
+    }
+
+    // 重複チェック: 同じ accountId を別テナントが既に持っていないか
+    const conflict = await this.prisma.tenant.findFirst({
+      where: { stripeAccountId: accountId, NOT: { id: tenantId } },
+      select: { id: true },
+    });
+    if (conflict) {
+      this.logger.warn(`OAuth conflict: account ${accountId} already linked to another tenant`);
+      return res.redirect(`${frontendUrl}/admin/settings/stripe/connect/refresh?oauth_error=conflict`);
+    }
+
+    // paymentMode は変更しない（次フェーズで明示的に切替）
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { stripeAccountId: accountId } as never,
+    });
+    this.logger.log(`OAuth connected: tenant ${tenantId} → account ${accountId}`);
+
+    return res.redirect(returnUrl);
   }
 
   @Post('refresh')
