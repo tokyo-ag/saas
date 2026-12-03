@@ -15,6 +15,7 @@ type EventMessageDetails = {
   imageUrl?: string | null;
   tenantName?: string | null;
   liffEventUrl?: string | null;
+  liffListUrl?: string | null;
   replyToken?: string | null;
 };
 
@@ -167,6 +168,15 @@ export class LineMessagingService {
         { type: 'text', text: priceStr, size: 'sm', wrap: true, margin: 'xs' },
       );
     }
+    const descText = details.description?.trim();
+    if (descText) {
+      const truncated = descText.length > 300 ? `${descText.slice(0, 300)}…` : descText;
+      bodyContents.push(
+        { type: 'separator', margin: 'md' },
+        { type: 'text', text: '詳細', size: 'xs', color: '#888888', margin: 'md' },
+        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs', maxLines: 8 },
+      );
+    }
 
     const footerContents: object[] = [];
     if (details.liffEventUrl) {
@@ -175,6 +185,14 @@ export class LineMessagingService {
         action: { type: 'uri', label: 'イベント詳細を確認', uri: details.liffEventUrl },
         style: 'primary',
         color: '#06C755',
+        height: 'sm',
+      });
+    }
+    if (details.liffListUrl) {
+      footerContents.push({
+        type: 'button',
+        action: { type: 'uri', label: 'イベント一覧を見る', uri: details.liffListUrl },
+        style: 'link',
         height: 'sm',
       });
     }
@@ -281,6 +299,15 @@ export class LineMessagingService {
         { type: 'text', text: priceStr, size: 'sm', wrap: true, margin: 'xs' },
       );
     }
+    const followDescText = details.description?.trim();
+    if (followDescText) {
+      const truncated = followDescText.length > 300 ? `${followDescText.slice(0, 300)}…` : followDescText;
+      bodyContents.push(
+        { type: 'separator', margin: 'md' },
+        { type: 'text', text: '詳細', size: 'xs', color: '#888888', margin: 'md' },
+        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs', maxLines: 8 },
+      );
+    }
 
     const footerContents: object[] = [];
     if (details.liffEventUrl) {
@@ -289,6 +316,14 @@ export class LineMessagingService {
         action: { type: 'uri', label: 'イベント詳細を見る', uri: details.liffEventUrl },
         style: 'primary',
         color: '#06C755',
+        height: 'sm',
+      });
+    }
+    if (details.liffListUrl) {
+      footerContents.push({
+        type: 'button',
+        action: { type: 'uri', label: 'イベント一覧を見る', uri: details.liffListUrl },
+        style: 'link',
         height: 'sm',
       });
     }

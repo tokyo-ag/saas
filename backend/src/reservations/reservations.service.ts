@@ -90,12 +90,14 @@ export class ReservationsService {
         locationUrl: reservation.event.locationUrl,
         priceMale: reservation.event.priceMale,
         priceFemale: reservation.event.priceFemale,
+        description: reservation.event.description,
         descriptionMale: reservation.event.descriptionMale,
         descriptionFemale: reservation.event.descriptionFemale,
         maleDelayMinutes: reservation.event.maleDelayMinutes,
         gender: reservation.member.gender,
         imageUrl: reservation.event.imageUrl,
         liffEventUrl: `${frontendUrl}/e/${tenant?.code ?? reservation.event.tenantId}/${reservation.event.id}`,
+        liffListUrl: `${frontendUrl}/e/${tenant?.code ?? reservation.event.tenantId}`,
       };
       this.logger.log(
         `LINE通知分岐(承認) reservationId=${reservation.id} flexEnabled=${reservation.event.flexMessageEnabled} isFone=${isFone} imageUrl=${reservation.event.imageUrl ?? 'none'}`,

@@ -153,14 +153,15 @@ export default function EventDetailPage() {
     <>
     <div className="px-4 py-4 md:px-6 md:py-6">
       {event.imageUrl && (
-        <Image
-          src={imgUrl(event.imageUrl, API_URL)!}
-          alt={event.title}
-          width={1200}
-          height={1500}
-          className="mb-5 w-full rounded-xl border border-gray-200 object-cover aspect-[4/5]"
-          unoptimized
-        />
+        <div className="relative mb-5 aspect-video w-full max-h-72 overflow-hidden rounded-xl border border-gray-200">
+          <Image
+            src={imgUrl(event.imageUrl, API_URL)!}
+            alt={event.title}
+            fill
+            className="object-cover"
+            unoptimized
+          />
+        </div>
       )}
 
       <div className="mb-6 space-y-4">

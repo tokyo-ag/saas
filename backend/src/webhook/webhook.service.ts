@@ -102,7 +102,9 @@ export class WebhookService {
         priceMale: featuredEvent.priceMale,
         priceFemale: featuredEvent.priceFemale,
         imageUrl: featuredEvent.imageUrl,
+        description: featuredEvent.description,
         liffEventUrl: `${frontendUrl}/e/${tenant.code}/${featuredEvent.id}`,
+        liffListUrl: `${frontendUrl}/e/${tenant.code}`,
         replyToken,
       };
 
