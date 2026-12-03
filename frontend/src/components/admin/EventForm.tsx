@@ -1177,6 +1177,21 @@ export default function EventForm({
             </Field>
           </div>
         )}
+        {tenant?.code === '11221185' && (
+          <div className="mb-4 rounded-lg border border-purple-200 bg-purple-50 p-3">
+            <Check
+              label="BELL専用：予約を承認制にする"
+              checked={form.bellApprovalRequired}
+              onChange={(checked) => {
+                set('bellApprovalRequired', checked);
+                if (checked) set('paymentTiming', 'onsite');
+              }}
+            />
+            <p className="mt-1 text-xs leading-5 text-purple-700">
+              申込は承認待ちになり、管理画面または参加者名簿の共有リンクから承認・キャンセルできます。操作時に参加者へLINE通知を送ります（当日払いのみ）。
+            </p>
+          </div>
+        )}
         {!simplified && (
           <div>
             <p className="mb-2 text-xs text-gray-500">支払いタイミング</p>

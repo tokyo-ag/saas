@@ -85,6 +85,7 @@ describe('PublicController', () => {
           { endAt: null, heldAt: { gte: expect.any(Date) } },
         ],
       },
+      include: { collabLink: { select: { collabGroupId: true } } },
     });
   });
 });

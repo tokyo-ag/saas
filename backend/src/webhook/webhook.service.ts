@@ -81,7 +81,7 @@ export class WebhookService {
   ): Promise<void> {
     try {
       const now = new Date();
-      const featuredEvent = await this.prisma.event.findFirst({
+      const featuredEvents = await this.prisma.event.findMany({
         where: {
           tenantId: tenant.id,
           followFlexEnabled: true,
@@ -89,36 +89,37 @@ export class WebhookService {
           heldAt: { gt: now },
         },
         orderBy: { heldAt: 'asc' },
+        take: 5,
       });
-      if (!featuredEvent) {
+      if (featuredEvents.length === 0) {
         this.logger.log(`友だち追加カード: 対象イベントなし(FONE) → 送信スキップ`);
         return;
       }
 
       const frontendUrl = process.env.FRONTEND_URL ?? 'https://comiu.link';
-      const msgDetails = {
-        endAt: featuredEvent.endAt,
-        locationUrl: featuredEvent.locationUrl,
-        priceMale: featuredEvent.priceMale,
-        priceFemale: featuredEvent.priceFemale,
-        imageUrl: featuredEvent.imageUrl,
-        description: featuredEvent.description,
-        liffEventUrl: `${frontendUrl}/e/${tenant.code}/${featuredEvent.id}`,
-        liffListUrl: `${frontendUrl}/e/${tenant.code}`,
-        replyToken,
-      };
+      const eventsPayload = featuredEvents.map((e) => ({
+        title: e.title,
+        heldAt: e.heldAt,
+        location: e.location,
+        price: e.price,
+        details: {
+          endAt: e.endAt,
+          locationUrl: e.locationUrl,
+          priceMale: e.priceMale,
+          priceFemale: e.priceFemale,
+          imageUrl: e.imageUrl,
+          liffEventUrl: `${frontendUrl}/e/${tenant.code}/${e.id}`,
+        },
+      }));
 
-      await this.lineMessaging.sendFollowGreetingFlex(
+      await this.lineMessaging.sendFollowGreetingFlexCarousel(
         tenant.lineChannelAccessToken ?? '',
         lineUserId,
         tenant.name,
-        featuredEvent.title,
-        featuredEvent.heldAt,
-        featuredEvent.location,
-        featuredEvent.price,
-        msgDetails,
+        eventsPayload,
+        replyToken,
       );
-      this.logger.log(`友だち追加カード送信完了 eventId=${featuredEvent.id} to=${lineUserId}`);
+      this.logger.log(`友だち追加カード送信完了 ${featuredEvents.length}件 to=${lineUserId}`);
     } catch (err) {
       // 送信失敗がメンバー登録に影響しないよう握りつぶす
       this.logger.error(`友だち追加カード送信失敗 to=${lineUserId}: ${err}`);

@@ -168,31 +168,14 @@ export class LineMessagingService {
         { type: 'text', text: priceStr, size: 'sm', wrap: true, margin: 'xs' },
       );
     }
-    const descText = details.description?.trim();
-    if (descText) {
-      const truncated = descText.length > 2000 ? `${descText.slice(0, 2000)}…` : descText;
-      bodyContents.push(
-        { type: 'separator', margin: 'md' },
-        { type: 'text', text: '詳細', size: 'xs', color: '#888888', margin: 'md' },
-        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs' },
-      );
-    }
 
     const footerContents: object[] = [];
     if (details.liffEventUrl) {
       footerContents.push({
         type: 'button',
-        action: { type: 'uri', label: 'イベント詳細を確認', uri: details.liffEventUrl },
+        action: { type: 'uri', label: '詳細を確認する', uri: details.liffEventUrl },
         style: 'primary',
         color: '#06C755',
-        height: 'sm',
-      });
-    }
-    if (details.liffListUrl) {
-      footerContents.push({
-        type: 'button',
-        action: { type: 'uri', label: 'イベント一覧を見る', uri: details.liffListUrl },
-        style: 'link',
         height: 'sm',
       });
     }
@@ -279,6 +262,82 @@ export class LineMessagingService {
       );
       return;
     }
+    const bubble = this.buildFollowGreetingBubble(tenantName, eventTitle, heldAt, location, price, details);
+
+    const flexMessage = { type: 'flex' as const, altText: `【${tenantName}】近日開催のイベントをご紹介します`, contents: bubble as unknown as line.messagingApi.FlexBubble };
+    try {
+      const client = this.getClient(accessToken);
+      if (details.replyToken) {
+        await client.replyMessage({ replyToken: details.replyToken, messages: [flexMessage] });
+        this.logger.log(`LINE Follow Flex reply sent → to: ${lineUserId}`);
+      } else {
+        await client.pushMessage({ to: lineUserId, messages: [flexMessage] });
+        this.logger.log(`LINE Follow Flex push sent → to: ${lineUserId}`);
+      }
+    } catch (err) {
+      const detail =
+        err && typeof err === 'object' && 'body' in err
+          ? JSON.stringify((err as { body: unknown }).body)
+          : String(err);
+      this.logger.error(`LINE Follow Flex failed to ${lineUserId}: ${err} | body: ${detail}`);
+      throw err;
+    }
+  }
+
+  async sendFollowGreetingFlexCarousel(
+    accessToken: string,
+    lineUserId: string,
+    tenantName: string,
+    events: Array<{
+      title: string;
+      heldAt: Date;
+      location: string;
+      price?: number;
+      details?: EventMessageDetails;
+    }>,
+    replyToken?: string,
+  ): Promise<void> {
+    if (!accessToken || !lineUserId) {
+      this.logger.log(
+        `[DEV] LINE未設定のため送信スキップ(FollowFlex) → to: ${lineUserId || '(不明)'}`,
+      );
+      return;
+    }
+    const bubbles = events.map((e) =>
+      this.buildFollowGreetingBubble(tenantName, e.title, e.heldAt, e.location, e.price, e.details ?? {}),
+    );
+    const contents =
+      bubbles.length === 1
+        ? (bubbles[0] as unknown as line.messagingApi.FlexBubble)
+        : ({ type: 'carousel', contents: bubbles } as unknown as line.messagingApi.FlexCarousel);
+    const flexMessage = { type: 'flex' as const, altText: `【${tenantName}】近日開催のイベントをご紹介します`, contents };
+    try {
+      const client = this.getClient(accessToken);
+      if (replyToken) {
+        await client.replyMessage({ replyToken, messages: [flexMessage] });
+        this.logger.log(`LINE Follow Flex reply sent (${events.length}件) → to: ${lineUserId}`);
+      } else {
+        await client.pushMessage({ to: lineUserId, messages: [flexMessage] });
+        this.logger.log(`LINE Follow Flex push sent (${events.length}件) → to: ${lineUserId}`);
+      }
+    } catch (err) {
+      const detail =
+        err && typeof err === 'object' && 'body' in err
+          ? JSON.stringify((err as { body: unknown }).body)
+          : String(err);
+      this.logger.error(`LINE Follow Flex failed to ${lineUserId}: ${err} | body: ${detail}`);
+      throw err;
+    }
+  }
+
+  private buildFollowGreetingBubble(
+    tenantName: string,
+    eventTitle: string,
+    heldAt: Date,
+    location: string,
+    price?: number,
+    details: EventMessageDetails = {},
+  ): Record<string, unknown> {
     const dateStr = this.formatDate(heldAt, details.endAt, details.maleDelayMinutes);
     const priceStr = this.formatPrice(price, details.priceMale, details.priceFemale);
     const absoluteImageUrl = this.toAbsoluteImageUrl(details.imageUrl);
@@ -299,31 +358,14 @@ export class LineMessagingService {
         { type: 'text', text: priceStr, size: 'sm', wrap: true, margin: 'xs' },
       );
     }
-    const followDescText = details.description?.trim();
-    if (followDescText) {
-      const truncated = followDescText.length > 2000 ? `${followDescText.slice(0, 2000)}…` : followDescText;
-      bodyContents.push(
-        { type: 'separator', margin: 'md' },
-        { type: 'text', text: '詳細', size: 'xs', color: '#888888', margin: 'md' },
-        { type: 'text', text: truncated, size: 'sm', wrap: true, margin: 'xs' },
-      );
-    }
 
     const footerContents: object[] = [];
     if (details.liffEventUrl) {
       footerContents.push({
         type: 'button',
-        action: { type: 'uri', label: 'イベント詳細を見る', uri: details.liffEventUrl },
+        action: { type: 'uri', label: '詳細を確認する', uri: details.liffEventUrl },
         style: 'primary',
         color: '#06C755',
-        height: 'sm',
-      });
-    }
-    if (details.liffListUrl) {
-      footerContents.push({
-        type: 'button',
-        action: { type: 'uri', label: 'イベント一覧を見る', uri: details.liffListUrl },
-        style: 'link',
         height: 'sm',
       });
     }
@@ -375,24 +417,7 @@ export class LineMessagingService {
       };
     }
 
-    const flexMessage = { type: 'flex' as const, altText: `【${tenantName}】近日開催のイベントをご紹介します`, contents: bubble as unknown as line.messagingApi.FlexBubble };
-    try {
-      const client = this.getClient(accessToken);
-      if (details.replyToken) {
-        await client.replyMessage({ replyToken: details.replyToken, messages: [flexMessage] });
-        this.logger.log(`LINE Follow Flex reply sent → to: ${lineUserId}`);
-      } else {
-        await client.pushMessage({ to: lineUserId, messages: [flexMessage] });
-        this.logger.log(`LINE Follow Flex push sent → to: ${lineUserId}`);
-      }
-    } catch (err) {
-      const detail =
-        err && typeof err === 'object' && 'body' in err
-          ? JSON.stringify((err as { body: unknown }).body)
-          : String(err);
-      this.logger.error(`LINE Follow Flex failed to ${lineUserId}: ${err} | body: ${detail}`);
-      throw err;
-    }
+    return bubble;
   }
 
   async sendWaitlistRegistered(

@@ -58,34 +58,6 @@ async function fetchEvent(eventId: string): Promise<EventDetail | null> {
   }
 }
 
-type RelatedEvent = {
-  id: string;
-  title: string;
-  heldAt: string;
-  location: string;
-  price: number;
-  priceMale?: number | null;
-  priceFemale?: number | null;
-  imageUrl?: string | null;
-  iconUrl?: string | null;
-  tenantCode?: string | null;
-};
-
-async function fetchRelatedEvents(tenantCode: string, excludeId: string): Promise<RelatedEvent[]> {
-  try {
-    const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}`, {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return [];
-    const data = await res.json() as { events?: RelatedEvent[] };
-    return (data.events ?? [])
-      .filter((e) => e.id !== excludeId)
-      .slice(0, 3);
-  } catch {
-    return [];
-  }
-}
-
 const FONT_FAMILIES: Record<string, string> = {
   mincho: '"Yu Mincho", "Hiragino Mincho ProN", serif',
   handwriting: '"Hachi Maru Pop", "Comic Sans MS", "Yu Gothic", cursive',
@@ -415,10 +387,7 @@ export default async function PublicEventPage({
   params: Promise<{ tenantCode: string; eventId: string }>;
 }) {
   const { tenantCode, eventId } = await params;
-  const [event, relatedEvents] = await Promise.all([
-    fetchEvent(eventId),
-    fetchRelatedEvents(tenantCode, eventId),
-  ]);
+  const event = await fetchEvent(eventId);
 
   if (!event || !event.tenantCode || event.tenantCode !== tenantCode) notFound();
 
@@ -503,14 +472,6 @@ export default async function PublicEventPage({
           </SmartLiffButton>
         )}
       </header>
-
-      <nav aria-label="パンくずリスト" className="px-4 py-2 flex items-center gap-1 text-xs text-gray-500 overflow-hidden">
-        <Link href="/" className="shrink-0 hover:text-[#06C755]">ホーム</Link>
-        <span className="shrink-0 mx-0.5">›</span>
-        <Link href={`/e/${event.tenantCode}`} className="shrink-0 max-w-[120px] truncate hover:text-[#06C755]">{event.tenantName}</Link>
-        <span className="shrink-0 mx-0.5">›</span>
-        <span className="truncate text-gray-700">{event.title}</span>
-      </nav>
 
       <div className="px-4 py-5 space-y-4">
         {isEnded && (
@@ -761,51 +722,6 @@ export default async function PublicEventPage({
             )}
           </div>
         </section>
-
-        {relatedEvents.length > 0 && (
-          <section className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-gray-800">同じ団体の開催予定イベント</h2>
-            <div className="space-y-3">
-              {relatedEvents.map((rel) => (
-                <Link
-                  key={rel.id}
-                  href={`/e/${rel.tenantCode ?? tenantCode}/${rel.id}`}
-                  className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 hover:bg-gray-100 transition-colors"
-                >
-                  {imgSrc(rel.imageUrl ?? rel.iconUrl) && (
-                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg">
-                      <Image
-                        src={imgSrc(rel.imageUrl ?? rel.iconUrl)!}
-                        alt=""
-                        fill
-                        className="object-cover"
-                        sizes="56px"
-                      />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-gray-900">{rel.title}</p>
-                    <p className="mt-0.5 text-xs text-gray-500">
-                      {new Date(rel.heldAt).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'Asia/Tokyo' })} · {rel.location}
-                    </p>
-                    <p className="mt-0.5 text-xs font-medium" style={{ color: accentColor }}>
-                      {rel.priceMale != null && rel.priceFemale != null
-                        ? `男性¥${rel.priceMale.toLocaleString()} / 女性¥${rel.priceFemale.toLocaleString()}`
-                        : rel.price === 0 ? '無料' : `¥${rel.price.toLocaleString()}`}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-            <Link
-              href={`/e/${tenantCode}`}
-              className="mt-3 block text-center text-sm font-medium hover:opacity-80"
-              style={{ color: accentColor }}
-            >
-              すべてのイベントを見る →
-            </Link>
-          </section>
-        )}
 
       </div>
       <PublicFooter />

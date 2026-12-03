@@ -97,7 +97,7 @@ export class CreateEventDto {
 
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => Boolean(value))
+  @Transform(({ value }) => value === undefined ? undefined : Boolean(value))
   bellApprovalRequired?: boolean;
 
   @IsEnum(EventStatusDto)
