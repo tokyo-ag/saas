@@ -898,8 +898,11 @@ export class LiffService {
         imageUrl: event.imageUrl,
         liffEventUrl: `${frontendUrl}/liff/${tenantId}/events/${event.id}`,
       };
-      try {
-        if (event.flexMessageEnabled && isFone) {
+      this.logger.log(
+        `LINE通知分岐 reservationId=${reservation.id} flexEnabled=${event.flexMessageEnabled} isFone=${isFone} imageUrl=${event.imageUrl ?? 'none'}`,
+      );
+      if (event.flexMessageEnabled && isFone) {
+        try {
           await this.lineMessaging.sendReservationConfirmFlex(
             token,
             lineUserId,
@@ -909,7 +912,33 @@ export class LiffService {
             event.price,
             msgDetails,
           );
-        } else {
+        } catch (flexError) {
+          // Flex送信失敗時はテキスト通知にフォールバック
+          this.logger.warn(
+            `Flex送信失敗 reservationId=${reservation.id}、テキスト通知にフォールバック: ${flexError instanceof Error ? flexError.message : String(flexError)}`,
+          );
+          try {
+            await this.lineMessaging.sendReservationConfirm(
+              token,
+              lineUserId,
+              event.title,
+              event.heldAt,
+              event.location,
+              event.price,
+              event.description,
+              event.reservationMessageTemplate ??
+                tenant?.reservationMessageTemplate,
+              msgDetails,
+            );
+          } catch (textError) {
+            this.logger.error(
+              `予約完了通知失敗(Flex→テキスト両方失敗) reservationId=${reservation.id}`,
+              textError instanceof Error ? textError.stack : String(textError),
+            );
+          }
+        }
+      } else {
+        try {
           await this.lineMessaging.sendReservationConfirm(
             token,
             lineUserId,
@@ -922,14 +951,14 @@ export class LiffService {
               tenant?.reservationMessageTemplate,
             msgDetails,
           );
+        } catch (error) {
+          // 予約はすでにDBへ確定済み。LINE通知の失敗で参加者に予約失敗と
+          // 誤認させたり、再送による二重操作を誘発したりしない。
+          this.logger.error(
+            `予約完了通知失敗 reservationId=${reservation.id}`,
+            error instanceof Error ? error.stack : String(error),
+          );
         }
-      } catch (error) {
-        // 予約はすでにDBへ確定済み。LINE通知の失敗で参加者に予約失敗と
-        // 誤認させたり、再送による二重操作を誘発したりしない。
-        this.logger.error(
-          `予約完了通知失敗 reservationId=${reservation.id}`,
-          error instanceof Error ? error.stack : String(error),
-        );
       }
     }
 

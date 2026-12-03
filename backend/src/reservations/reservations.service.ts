@@ -3,6 +3,7 @@ import {
   ConflictException,
   HttpException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, ReservationStatus } from '@prisma/client';
@@ -15,6 +16,8 @@ import {
 
 @Injectable()
 export class ReservationsService {
+  private readonly logger = new Logger(ReservationsService.name);
+
   constructor(
     private prisma: PrismaService,
     private lineMessaging: LineMessagingService,
@@ -94,16 +97,38 @@ export class ReservationsService {
         imageUrl: reservation.event.imageUrl,
         liffEventUrl: `${frontendUrl}/liff/${reservation.event.tenantId}/events/${reservation.event.id}`,
       };
+      this.logger.log(
+        `LINE通知分岐(承認) reservationId=${reservation.id} flexEnabled=${reservation.event.flexMessageEnabled} isFone=${isFone} imageUrl=${reservation.event.imageUrl ?? 'none'}`,
+      );
       if (reservation.event.flexMessageEnabled && isFone) {
-        await this.lineMessaging.sendReservationConfirmFlex(
-          tenant?.lineChannelAccessToken ?? '',
-          reservation.member.lineUserId,
-          reservation.event.title,
-          reservation.event.heldAt,
-          reservation.event.location,
-          reservation.event.price,
-          msgDetails,
-        );
+        try {
+          await this.lineMessaging.sendReservationConfirmFlex(
+            tenant?.lineChannelAccessToken ?? '',
+            reservation.member.lineUserId,
+            reservation.event.title,
+            reservation.event.heldAt,
+            reservation.event.location,
+            reservation.event.price,
+            msgDetails,
+          );
+        } catch (flexError) {
+          // Flex送信失敗時はテキスト通知にフォールバック
+          this.logger.warn(
+            `Flex送信失敗(承認) reservationId=${reservation.id}、テキスト通知にフォールバック: ${flexError instanceof Error ? flexError.message : String(flexError)}`,
+          );
+          await this.lineMessaging.sendReservationConfirm(
+            tenant?.lineChannelAccessToken ?? '',
+            reservation.member.lineUserId,
+            reservation.event.title,
+            reservation.event.heldAt,
+            reservation.event.location,
+            reservation.event.price,
+            reservation.event.description,
+            reservation.event.reservationMessageTemplate ??
+              tenant?.reservationMessageTemplate,
+            msgDetails,
+          );
+        }
       } else {
         await this.lineMessaging.sendReservationConfirm(
           tenant?.lineChannelAccessToken ?? '',
