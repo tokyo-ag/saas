@@ -64,6 +64,47 @@ export class StripeService {
     });
   }
 
+  async getConnectAccount(accountId: string) {
+    const stripe = this.getPlatformClient();
+    return stripe.accounts.retrieve(accountId);
+  }
+
+  async createConnectPaymentLink(
+    accountId: string,
+    opts: { label: string; amount: number; tenantId: string },
+  ) {
+    const stripe = this.getPlatformClient();
+    const product = await stripe.products.create(
+      { name: opts.label },
+      { stripeAccount: accountId },
+    );
+    const price = await stripe.prices.create(
+      { currency: 'jpy', unit_amount: opts.amount, product: product.id },
+      { stripeAccount: accountId },
+    );
+    return stripe.paymentLinks.create(
+      {
+        line_items: [{ price: price.id, quantity: 1 }],
+        metadata: { tenantId: opts.tenantId },
+      },
+      { stripeAccount: accountId },
+    );
+  }
+
+  async deactivateConnectPaymentLink(accountId: string, paymentLinkId: string) {
+    const stripe = this.getPlatformClient();
+    return stripe.paymentLinks.update(
+      paymentLinkId,
+      { active: false },
+      { stripeAccount: accountId },
+    );
+  }
+
+  async listConnectCharges(accountId: string, limit = 50) {
+    const stripe = this.getPlatformClient();
+    return stripe.charges.list({ limit }, { stripeAccount: accountId });
+  }
+
   constructEvent(webhookSecret: string, payload: Buffer, signature: string) {
     const stripe = new Stripe('dummy', { apiVersion: '2026-04-22.dahlia' });
     return stripe.webhooks.constructEvent(payload, signature, webhookSecret);

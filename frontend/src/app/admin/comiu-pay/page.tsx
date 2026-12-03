@@ -66,7 +66,8 @@ export default function ComiuPayPage() {
       setLabel('');
       setAmount('');
     } catch (err: unknown) {
-      setCreateError(err instanceof Error ? err.message : '作成に失敗しました');
+      const msg = err instanceof Error ? err.message : '作成に失敗しました';
+      setCreateError(msg);
     } finally {
       setCreating(false);
     }
@@ -84,6 +85,9 @@ export default function ComiuPayPage() {
 
   const activeLinks = links.filter((l) => l.active);
   const inactiveLinks = links.filter((l) => !l.active);
+
+  const isConnectError =
+    createError.includes('Connect未連携') || createError.includes('審査が完了');
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -139,7 +143,16 @@ export default function ComiuPayPage() {
               />
             </div>
           </div>
-          {createError && <p className="text-xs text-red-500">{createError}</p>}
+          {createError && (
+            <div className={`rounded-lg p-3 text-xs ${isConnectError ? 'border border-yellow-200 bg-yellow-50 text-yellow-800' : 'text-red-500'}`}>
+              {createError}
+              {isConnectError && (
+                <a href="/admin/settings/stripe" className="ml-1 font-medium underline">
+                  Stripe設定へ →
+                </a>
+              )}
+            </div>
+          )}
           <button
             type="submit"
             disabled={creating}
