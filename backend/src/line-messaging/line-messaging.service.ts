@@ -15,6 +15,7 @@ type EventMessageDetails = {
   imageUrl?: string | null;
   tenantName?: string | null;
   liffEventUrl?: string | null;
+  replyToken?: string | null;
 };
 
 @Injectable()
@@ -339,19 +340,22 @@ export class LineMessagingService {
       };
     }
 
+    const flexMessage = { type: 'flex' as const, altText: `【${tenantName}】近日開催のイベントをご紹介します`, contents: bubble as unknown as line.messagingApi.FlexBubble };
     try {
       const client = this.getClient(accessToken);
-      await client.pushMessage({
-        to: lineUserId,
-        messages: [{ type: 'flex', altText: `【${tenantName}】近日開催のイベントをご紹介します`, contents: bubble as unknown as line.messagingApi.FlexBubble }],
-      });
-      this.logger.log(`LINE Follow Flex push sent → to: ${lineUserId}`);
+      if (details.replyToken) {
+        await client.replyMessage({ replyToken: details.replyToken, messages: [flexMessage] });
+        this.logger.log(`LINE Follow Flex reply sent → to: ${lineUserId}`);
+      } else {
+        await client.pushMessage({ to: lineUserId, messages: [flexMessage] });
+        this.logger.log(`LINE Follow Flex push sent → to: ${lineUserId}`);
+      }
     } catch (err) {
       const detail =
         err && typeof err === 'object' && 'body' in err
           ? JSON.stringify((err as { body: unknown }).body)
           : String(err);
-      this.logger.error(`LINE Follow Flex push failed to ${lineUserId}: ${err} | body: ${detail}`);
+      this.logger.error(`LINE Follow Flex failed to ${lineUserId}: ${err} | body: ${detail}`);
       throw err;
     }
   }

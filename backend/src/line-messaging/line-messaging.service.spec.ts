@@ -311,6 +311,28 @@ describe('LineMessagingService.sendFollowGreetingFlex', () => {
     expect(msgStr).not.toContain('paymentUrl');
     expect(msgStr).not.toContain('決済');
   });
+
+  it('replyTokenがある場合はreplyMessageを使用する', async () => {
+    const service = new LineMessagingService();
+    const replyMessageSpy = jest.fn().mockResolvedValue(undefined);
+    const pushMessageSpy = jest.fn();
+    jest.spyOn(service as never, 'getClient').mockReturnValue({
+      replyMessage: replyMessageSpy,
+      pushMessage: pushMessageSpy,
+    } as never);
+
+    await service.sendFollowGreetingFlex(
+      'token', 'U123', '放課後ばすけ', 'バスケ交流会',
+      new Date('2026-07-23T08:00:00.000Z'), '渋谷', 1000,
+      { liffEventUrl: 'https://comiu.link/e/45801967/event-1', replyToken: 'reply-tok-abc' },
+    );
+
+    expect(replyMessageSpy).toHaveBeenCalledTimes(1);
+    expect(pushMessageSpy).not.toHaveBeenCalled();
+    const [payload] = replyMessageSpy.mock.calls[0];
+    expect(payload.replyToken).toBe('reply-tok-abc');
+    expect(payload.messages[0].type).toBe('flex');
+  });
 });
 
 describe('LineMessagingService toAbsoluteImageUrl', () => {

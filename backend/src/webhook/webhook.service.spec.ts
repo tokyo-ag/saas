@@ -60,16 +60,16 @@ describe('WebhookService follow event', () => {
     );
   });
 
-  it('既存メンバーの再フォローではカードを送信しない（二重送信防止）', async () => {
+  it('既存メンバー（再フォロー・ブロック解除）でもカードを送信する', async () => {
     const prisma = makePrisma({ memberExists: true });
-    const lineMessaging = { sendFollowGreetingFlex: jest.fn() };
+    const lineMessaging = { sendFollowGreetingFlex: jest.fn().mockResolvedValue(undefined) };
     const service = new WebhookService(prisma as never, lineMessaging as never);
 
     await service.handleWebhook('tenant-1', {
       events: [{ type: 'follow', source: { type: 'user', userId: 'U123' } }],
     });
 
-    expect(lineMessaging.sendFollowGreetingFlex).not.toHaveBeenCalled();
+    expect(lineMessaging.sendFollowGreetingFlex).toHaveBeenCalledTimes(1);
   });
 
   it('FONE以外のテナントではカードを送信しない', async () => {
@@ -94,6 +94,35 @@ describe('WebhookService follow event', () => {
     });
 
     expect(lineMessaging.sendFollowGreetingFlex).not.toHaveBeenCalled();
+  });
+
+  it('同一webhookEventIdの重複受信をスキップする', async () => {
+    const prisma = makePrisma({ memberExists: false });
+    const lineMessaging = { sendFollowGreetingFlex: jest.fn().mockResolvedValue(undefined) };
+    const service = new WebhookService(prisma as never, lineMessaging as never);
+
+    const event = { type: 'follow', source: { type: 'user', userId: 'U123' }, webhookEventId: 'evt-dup-1' };
+    await service.handleWebhook('tenant-1', { events: [event] });
+    await service.handleWebhook('tenant-1', { events: [event] });
+
+    expect(lineMessaging.sendFollowGreetingFlex).toHaveBeenCalledTimes(1);
+    expect(prisma.member.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('replyTokenがある場合は詳細オブジェクトに渡される', async () => {
+    const prisma = makePrisma({ memberExists: false });
+    const lineMessaging = { sendFollowGreetingFlex: jest.fn().mockResolvedValue(undefined) };
+    const service = new WebhookService(prisma as never, lineMessaging as never);
+
+    await service.handleWebhook('tenant-1', {
+      events: [{ type: 'follow', source: { type: 'user', userId: 'U123' }, replyToken: 'reply-tok-1' }],
+    });
+
+    expect(lineMessaging.sendFollowGreetingFlex).toHaveBeenCalledWith(
+      'token', 'U123', '放課後ばすけ', 'バスケ交流会',
+      expect.any(Date), '渋谷', 1000,
+      expect.objectContaining({ replyToken: 'reply-tok-1' }),
+    );
   });
 
   it('カード送信失敗がメンバー登録に影響しない', async () => {
