@@ -715,11 +715,16 @@ export class LiffService {
             : event.paymentRequired && effectivePrice > 0
               ? ReservationStatus.waiting_payment
               : ReservationStatus.reserved;
-          if (
-            status === ReservationStatus.waiting_payment &&
-            !tenant?.stripeSecretKey
-          ) {
-            throw new BadRequestException('Stripe payment is not configured');
+          if (status === ReservationStatus.waiting_payment) {
+            const isConnectMode = tenant?.paymentMode === 'connect';
+            if (isConnectMode && !tenant?.stripeAccountId) {
+              throw new BadRequestException(
+                'Stripe Connect未連携です。設定からConnect連携を完了してください。',
+              );
+            }
+            if (!isConnectMode && !tenant?.stripeSecretKey) {
+              throw new BadRequestException('Stripe payment is not configured');
+            }
           }
 
           const reservation = existing
@@ -798,8 +803,50 @@ export class LiffService {
     // Stripe 決済セッション作成
     let stripeCheckoutUrl: string | undefined;
     if (status === 'waiting_payment') {
-      if (tenant?.stripeSecretKey) {
-        const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+      const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+      if (tenant?.paymentMode === 'connect' && tenant.stripeAccountId) {
+        // ── Connect 経由（プラットフォーム手数料0円） ──
+        try {
+          const account = await this.stripeService.getConnectAccount(
+            tenant.stripeAccountId,
+          );
+          if (!account.charges_enabled || !account.payouts_enabled) {
+            throw new BadRequestException(
+              'Stripeアカウントの審査が完了していません。審査完了後に予約できます。',
+            );
+          }
+          const session =
+            await this.stripeService.createConnectCheckoutSession(
+              tenant.stripeAccountId,
+              {
+                eventTitle: event.title,
+                price: effectivePrice,
+                reservationId: reservation.id,
+                tenantId,
+                successUrl: `${frontendUrl}/liff/${tenantId}/profile`,
+                cancelUrl: `${frontendUrl}/liff/${tenantId}/events/${event.id}/reserve`,
+              },
+            );
+          stripeCheckoutUrl = session.url ?? undefined;
+          if (!stripeCheckoutUrl) {
+            throw new BadRequestException('Stripe checkout URL is unavailable');
+          }
+          await this.prisma.reservation.update({
+            where: { id: reservation.id },
+            data: { stripeCheckoutSessionId: session.id },
+          });
+        } catch (err) {
+          await this.prisma.reservation.update({
+            where: { id: reservation.id },
+            data: { status: ReservationStatus.cancelled },
+          });
+          if (err instanceof HttpException) throw err;
+          throw new BadRequestException(
+            '決済の準備に失敗しました。少し時間をおいてもう一度お試しください。',
+          );
+        }
+      } else if (tenant?.stripeSecretKey) {
+        // ── FONE 独自（既存のまま） ──
         try {
           const session = await this.stripeService.createCheckoutSession(
             tenant.stripeSecretKey,

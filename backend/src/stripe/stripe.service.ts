@@ -91,6 +91,39 @@ export class StripeService {
     );
   }
 
+  async createConnectCheckoutSession(
+    accountId: string,
+    opts: {
+      eventTitle: string;
+      price: number;
+      reservationId: string;
+      tenantId: string;
+      successUrl: string;
+      cancelUrl: string;
+    },
+  ) {
+    const stripe = this.getPlatformClient();
+    return stripe.checkout.sessions.create(
+      {
+        line_items: [
+          {
+            price_data: {
+              currency: 'jpy',
+              product_data: { name: opts.eventTitle },
+              unit_amount: opts.price,
+            },
+            quantity: 1,
+          },
+        ],
+        mode: 'payment',
+        success_url: opts.successUrl,
+        cancel_url: opts.cancelUrl,
+        metadata: { reservationId: opts.reservationId, tenantId: opts.tenantId },
+      },
+      { stripeAccount: accountId },
+    );
+  }
+
   async deactivateConnectPaymentLink(accountId: string, paymentLinkId: string) {
     const stripe = this.getPlatformClient();
     return stripe.paymentLinks.update(

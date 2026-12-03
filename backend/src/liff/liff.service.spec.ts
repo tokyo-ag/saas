@@ -840,3 +840,196 @@ describe('LiffService effectivePrice / advancePrice', () => {
     );
   });
 });
+
+describe('LiffService Connect mode checkout session', () => {
+  const mockGetConnectAccount = jest.fn();
+  const mockCreateConnectCheckoutSession = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetConnectAccount.mockResolvedValue({ charges_enabled: true, payouts_enabled: true });
+    mockCreateConnectCheckoutSession.mockResolvedValue({
+      id: 'cs_connect_test',
+      url: 'https://checkout.stripe.test/connect',
+    });
+  });
+
+  function makeConnectEvent() {
+    return {
+      id: 'event-id',
+      title: 'Connect 交流会',
+      status: 'open',
+      heldAt: new Date(Date.now() + 60_000),
+      endAt: null,
+      location: '渋谷',
+      locationUrl: null,
+      capacity: 100,
+      capacityMale: null,
+      capacityFemale: null,
+      paymentRequired: true,
+      paymentTiming: 'prepay',
+      price: 2000,
+      priceMale: null,
+      priceFemale: null,
+      advancePrice: null,
+      bellApprovalRequired: false,
+      levelEnabled: false,
+      notifyOnReserve: false,
+      description: null,
+      descriptionMale: null,
+      descriptionFemale: null,
+      maleDelayMinutes: null,
+      reservationMessageTemplate: null,
+    };
+  }
+
+  function makeConnectPrisma(tenantOverrides: Record<string, unknown> = {}) {
+    const member = { id: 'member-id', blockedAt: null, gender: '男性' };
+    const reservation = { id: 'res-id', status: ReservationStatus.waiting_payment, waitlistOrder: null };
+    const prisma = {
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'tenant-id' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-id',
+          plan: 'standard',
+          lineChannelAccessToken: 'token',
+          requireName: false,
+          requireGrade: false,
+          requireGender: false,
+          stripeSecretKey: null,
+          paymentMode: 'connect',
+          stripeAccountId: 'acct_connect_test',
+          ...tenantOverrides,
+        }),
+      },
+      event: { findFirst: jest.fn().mockResolvedValue(makeConnectEvent()) },
+      bannedLineUser: { findUnique: jest.fn().mockResolvedValue(null) },
+      member: {
+        findUnique: jest.fn().mockResolvedValue(member),
+        upsert: jest.fn().mockResolvedValue(member),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      reservation: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockResolvedValue(reservation),
+        update: jest.fn().mockResolvedValue(reservation),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-id' }]),
+    };
+    Object.assign(prisma, {
+      $transaction: jest.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+    });
+    return prisma;
+  }
+
+  function makeConnectService(tenantOverrides: Record<string, unknown> = {}) {
+    return new LiffService(
+      makeConnectPrisma(tenantOverrides) as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      {
+        createCheckoutSession: jest.fn(),
+        getConnectAccount: mockGetConnectAccount,
+        createConnectCheckoutSession: mockCreateConnectCheckoutSession,
+      } as never,
+      {} as never,
+    );
+  }
+
+  it('uses createConnectCheckoutSession for Connect mode tenant', async () => {
+    const service = makeConnectService();
+
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+
+    expect(result.stripeCheckoutUrl).toBe('https://checkout.stripe.test/connect');
+    expect(mockCreateConnectCheckoutSession).toHaveBeenCalledWith(
+      'acct_connect_test',
+      expect.objectContaining({ price: 2000, reservationId: 'res-id' }),
+    );
+  });
+
+  it('saves stripeCheckoutSessionId (not stripePaymentIntentId) for Connect mode', async () => {
+    const prisma = makeConnectPrisma();
+    const service = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      {
+        createCheckoutSession: jest.fn(),
+        getConnectAccount: mockGetConnectAccount,
+        createConnectCheckoutSession: mockCreateConnectCheckoutSession,
+      } as never,
+      {} as never,
+    );
+
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+
+    expect(prisma.reservation.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ stripeCheckoutSessionId: 'cs_connect_test' }),
+      }),
+    );
+    // stripePaymentIntentId は Connect モードでは更新しない
+    expect(prisma.reservation.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ stripePaymentIntentId: expect.anything() }),
+      }),
+    );
+  });
+
+  it('throws immediately when paymentMode is connect but stripeAccountId is missing', async () => {
+    const service = makeConnectService({ stripeAccountId: null });
+
+    await expect(
+      service.createReservation('tenant-id', 'line-user', {
+        eventId: 'event-id',
+        name: '田中',
+        grade: '大学2年',
+        gender: '男性',
+      }),
+    ).rejects.toThrow('Stripe Connect未連携');
+
+    expect(mockCreateConnectCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('throws and cancels reservation when Connect account is not charges_enabled', async () => {
+    mockGetConnectAccount.mockResolvedValue({ charges_enabled: false, payouts_enabled: false });
+    const prisma = makeConnectPrisma();
+    const service = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      {
+        createCheckoutSession: jest.fn(),
+        getConnectAccount: mockGetConnectAccount,
+        createConnectCheckoutSession: mockCreateConnectCheckoutSession,
+      } as never,
+      {} as never,
+    );
+
+    await expect(
+      service.createReservation('tenant-id', 'line-user', {
+        eventId: 'event-id',
+        name: '田中',
+        grade: '大学2年',
+        gender: '男性',
+      }),
+    ).rejects.toThrow('審査が完了していません');
+
+    expect(mockCreateConnectCheckoutSession).not.toHaveBeenCalled();
+    // 予約はキャンセル済みに変更される
+    expect(prisma.reservation.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: ReservationStatus.cancelled }),
+      }),
+    );
+  });
+});

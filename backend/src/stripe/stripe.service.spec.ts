@@ -126,3 +126,83 @@ describe('StripeService.createConnectPaymentLink', () => {
     expect(paymentLinkPayload).not.toHaveProperty('application_fee_amount');
   });
 });
+
+describe('StripeService.createConnectCheckoutSession', () => {
+  const env = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...env, STRIPE_BILLING_SECRET_KEY: 'sk_test_platform' };
+    mockCheckoutSessionsCreate.mockResolvedValue({
+      id: 'cs_connect_123',
+      url: 'https://checkout.stripe.test/connect-session',
+    });
+  });
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  it('creates checkout session scoped to the connected account', async () => {
+    const service = new StripeService();
+    const result = await service.createConnectCheckoutSession('acct_connect_abc', {
+      eventTitle: '交流会イベント',
+      price: 2000,
+      reservationId: 'res-uuid-1234',
+      tenantId: 'tenant-connect-1',
+      successUrl: 'https://example.com/success',
+      cancelUrl: 'https://example.com/cancel',
+    });
+
+    expect(result.id).toBe('cs_connect_123');
+    // プラットフォームキーで初期化し、stripeAccount オプションで Connected Account に帰属させる
+    expect(Stripe).toHaveBeenCalledWith('sk_test_platform', {
+      apiVersion: '2026-04-22.dahlia',
+    });
+    const [sessionPayload, options] = mockCheckoutSessionsCreate.mock.calls[0];
+    expect(options).toEqual({ stripeAccount: 'acct_connect_abc' });
+    expect(sessionPayload).toMatchObject({
+      mode: 'payment',
+      success_url: 'https://example.com/success',
+      cancel_url: 'https://example.com/cancel',
+      metadata: { reservationId: 'res-uuid-1234', tenantId: 'tenant-connect-1' },
+    });
+  });
+
+  it('creates session without application_fee_amount — platform fee is 0', async () => {
+    const service = new StripeService();
+    await service.createConnectCheckoutSession('acct_connect_abc', {
+      eventTitle: '交流会',
+      price: 3000,
+      reservationId: 'res-uuid-5678',
+      tenantId: 'tenant-2',
+      successUrl: 'https://example.com/success',
+      cancelUrl: 'https://example.com/cancel',
+    });
+
+    const [sessionPayload] = mockCheckoutSessionsCreate.mock.calls[0];
+    expect(sessionPayload).not.toHaveProperty('application_fee_amount');
+  });
+
+  it('sets correct JPY unit_amount in line_items', async () => {
+    const service = new StripeService();
+    await service.createConnectCheckoutSession('acct_abc', {
+      eventTitle: 'ハロウィンイベント',
+      price: 1500,
+      reservationId: 'res-id',
+      tenantId: 'tid',
+      successUrl: 'https://ok',
+      cancelUrl: 'https://cancel',
+    });
+
+    const [sessionPayload] = mockCheckoutSessionsCreate.mock.calls[0];
+    expect(sessionPayload.line_items[0]).toMatchObject({
+      price_data: {
+        currency: 'jpy',
+        unit_amount: 1500,
+        product_data: { name: 'ハロウィンイベント' },
+      },
+      quantity: 1,
+    });
+  });
+});

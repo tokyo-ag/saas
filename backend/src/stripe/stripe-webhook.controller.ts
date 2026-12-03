@@ -217,12 +217,17 @@ export class StripeWebhookController {
       return { received: true };
     }
 
+    // metadata.reservationId が有効なUUIDであればイベント事前決済、なければCOMIUペイ決済リンク
+    const uuidRe =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object as {
         id: string;
         payment_status?: string | null;
         amount_total?: number | null;
         metadata?: Record<string, string> | null;
+        payment_intent?: string | null;
       };
 
       // payment_status が paid の場合のみ成功として扱う（非同期決済の中間状態を除外）
@@ -243,11 +248,28 @@ export class StripeWebhookController {
         return { received: true };
       }
 
-      // DBスキーマ変更禁止のため現段階はログ記録のみ
-      // payments テーブル追加後、ここで決済レコードを永続化する
       this.logger.log(
         `[Connect] Payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
       );
+
+      // イベント事前決済: reservationId が UUID → 予約を確定する
+      const reservationId = session.metadata?.reservationId;
+      if (reservationId && uuidRe.test(reservationId)) {
+        await this.prisma.reservation.updateMany({
+          where: {
+            id: reservationId,
+            tenantId: tenant.id,
+            status: ReservationStatus.waiting_payment,
+          },
+          data: {
+            status: ReservationStatus.reserved,
+            paidAt: new Date(),
+            stripePaymentIntentId:
+              (session.payment_intent as string | null) ?? null,
+          },
+        });
+      }
+      // reservationId がない場合は COMIUペイ決済リンク: 予約レコードなし、ログのみ
     }
 
     if (event.type === 'checkout.session.async_payment_succeeded') {
@@ -255,6 +277,8 @@ export class StripeWebhookController {
         id: string;
         payment_status?: string | null;
         amount_total?: number | null;
+        metadata?: Record<string, string> | null;
+        payment_intent?: string | null;
       };
       // 非同期決済でも payment_status が paid の場合のみ成功として扱う
       if (session.payment_status !== 'paid') {
@@ -274,10 +298,29 @@ export class StripeWebhookController {
       this.logger.log(
         `[Connect] Async payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
       );
+      const reservationId = session.metadata?.reservationId;
+      if (reservationId && uuidRe.test(reservationId)) {
+        await this.prisma.reservation.updateMany({
+          where: {
+            id: reservationId,
+            tenantId: tenant.id,
+            status: ReservationStatus.waiting_payment,
+          },
+          data: {
+            status: ReservationStatus.reserved,
+            paidAt: new Date(),
+            stripePaymentIntentId:
+              (session.payment_intent as string | null) ?? null,
+          },
+        });
+      }
     }
 
     if (event.type === 'checkout.session.async_payment_failed') {
-      const session = event.data.object as { id: string };
+      const session = event.data.object as {
+        id: string;
+        metadata?: Record<string, string> | null;
+      };
       const tenant = await this.prisma.tenant.findFirst({
         where: { stripeAccountId: accountId },
         select: { id: true },
@@ -285,6 +328,46 @@ export class StripeWebhookController {
       this.logger.warn(
         `[Connect] Async payment failed: tenant=${tenant?.id ?? 'unknown'} session=${session.id}`,
       );
+      const reservationId = session.metadata?.reservationId;
+      if (reservationId && uuidRe.test(reservationId) && tenant) {
+        await this.prisma.reservation.updateMany({
+          where: {
+            id: reservationId,
+            tenantId: tenant.id,
+            status: ReservationStatus.waiting_payment,
+          },
+          data: { status: ReservationStatus.cancelled },
+        });
+      }
+    }
+
+    // 決済画面を開いたまま離脱し、Stripeのチェックアウトセッション自体が期限切れになった場合は
+    // 確保していた枠を解放する（COMIUペイ決済リンクには reservationId がないのでスキップ）
+    if (event.type === 'checkout.session.expired') {
+      const session = event.data.object as {
+        id: string;
+        metadata?: Record<string, string> | null;
+      };
+      const reservationId = session.metadata?.reservationId;
+      if (reservationId && uuidRe.test(reservationId)) {
+        const tenant = await this.prisma.tenant.findFirst({
+          where: { stripeAccountId: accountId },
+          select: { id: true },
+        });
+        if (tenant) {
+          this.logger.log(
+            `[Connect] Session expired: tenant=${tenant.id} session=${session.id} — releasing slot`,
+          );
+          await this.prisma.reservation.updateMany({
+            where: {
+              id: reservationId,
+              tenantId: tenant.id,
+              status: ReservationStatus.waiting_payment,
+            },
+            data: { status: ReservationStatus.cancelled },
+          });
+        }
+      }
     }
 
     return { received: true };

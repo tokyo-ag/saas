@@ -381,6 +381,215 @@ describe('StripeWebhookController Connect webhook', () => {
   });
 });
 
+describe('StripeWebhookController Connect webhook - event reservation handling', () => {
+  const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
+  const env = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = {
+      ...env,
+      STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_connect_test',
+      STRIPE_BILLING_SECRET_KEY: 'sk_test_billing',
+    };
+  });
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  function makeConnectCtrl(tenantResult: unknown, updateManyFn = jest.fn().mockResolvedValue({ count: 1 })) {
+    return makeCtrl({
+      tenant: { findFirst: jest.fn().mockResolvedValue(tenantResult) },
+      reservation: { updateMany: updateManyFn },
+    });
+  }
+
+  it('confirms event reservation on checkout.session.completed with valid reservationId', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club A' }, updateMany);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_connect',
+          payment_status: 'paid',
+          amount_total: 2000,
+          payment_intent: 'pi_connect_123',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    });
+
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(result).toEqual({ received: true });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: VALID_UUID,
+        tenantId: 'tenant-1',
+        status: ReservationStatus.waiting_payment,
+      },
+      data: {
+        status: ReservationStatus.reserved,
+        paidAt: expect.any(Date),
+        stripePaymentIntentId: 'pi_connect_123',
+      },
+    });
+  });
+
+  it('skips reservation update on checkout.session.completed without reservationId (COMIUペイ)', async () => {
+    const updateMany = jest.fn();
+    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club A' }, updateMany);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_payment_link',
+          payment_status: 'paid',
+          amount_total: 1500,
+          metadata: { tenantId: 'tenant-1' }, // reservationId なし = COMIUペイ
+        },
+      },
+    });
+
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(result).toEqual({ received: true });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('confirms event reservation on async_payment_succeeded', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club B' }, updateMany);
+    const req = withEvent({
+      type: 'checkout.session.async_payment_succeeded',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_async',
+          payment_status: 'paid',
+          amount_total: 3000,
+          payment_intent: 'pi_async_456',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: VALID_UUID,
+        tenantId: 'tenant-1',
+        status: ReservationStatus.waiting_payment,
+      },
+      data: expect.objectContaining({ status: ReservationStatus.reserved }),
+    });
+  });
+
+  it('cancels event reservation on async_payment_failed with reservationId', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const ctrl = makeConnectCtrl({ id: 'tenant-1' }, updateMany);
+    const req = withEvent({
+      type: 'checkout.session.async_payment_failed',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_failed',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: VALID_UUID,
+        tenantId: 'tenant-1',
+        status: ReservationStatus.waiting_payment,
+      },
+      data: { status: ReservationStatus.cancelled },
+    });
+  });
+
+  it('releases reservation slot on checkout.session.expired with reservationId', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const ctrl = makeConnectCtrl({ id: 'tenant-1' }, updateMany);
+    const req = withEvent({
+      type: 'checkout.session.expired',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_expired',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: VALID_UUID,
+        tenantId: 'tenant-1',
+        status: ReservationStatus.waiting_payment,
+      },
+      data: { status: ReservationStatus.cancelled },
+    });
+  });
+
+  it('skips reservation update on session.expired without reservationId (COMIUペイ)', async () => {
+    const updateMany = jest.fn();
+    const ctrl = makeConnectCtrl({ id: 'tenant-1' }, updateMany);
+    const req = withEvent({
+      type: 'checkout.session.expired',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_link_expired',
+          metadata: { tenantId: 'tenant-1' }, // reservationId なし
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('prevents double processing via waiting_payment guard on Connect event reservation', async () => {
+    const updateMany = jest.fn()
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club A' }, updateMany);
+    const event = {
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_dup',
+          payment_status: 'paid',
+          amount_total: 2000,
+          payment_intent: 'pi_dup',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    };
+
+    await ctrl.handleConnectWebhook(withEvent(event) as never, 'sig');
+    await ctrl.handleConnectWebhook(withEvent(event) as never, 'sig');
+
+    expect(updateMany).toHaveBeenCalledTimes(2);
+    for (const call of updateMany.mock.calls) {
+      expect(call[0].where.status).toBe(ReservationStatus.waiting_payment);
+    }
+  });
+});
+
 describe('StripeWebhookController FONE webhook', () => {
   const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
 
