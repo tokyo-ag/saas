@@ -2,11 +2,13 @@ import Stripe from 'stripe';
 import { TenantService } from './tenant.service';
 
 const mockCheckoutSessionsCreate = jest.fn();
+const mockBillingPortalSessionsCreate = jest.fn();
 
 jest.mock('stripe', () => ({
   __esModule: true,
   default: jest.fn().mockImplementation(() => ({
     checkout: { sessions: { create: mockCheckoutSessionsCreate } },
+    billingPortal: { sessions: { create: mockBillingPortalSessionsCreate } },
   })),
 }));
 
@@ -305,5 +307,80 @@ describe('TenantService collaboration request response', () => {
       ),
     ).rejects.toThrow('コラボ申請が見つかりません');
     expect(prisma.supportMessage.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('TenantService billing portal', () => {
+  const env = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = {
+      ...env,
+      STRIPE_BILLING_SECRET_KEY: 'sk_test_billing',
+      FRONTEND_URL: 'https://frontend.test',
+    };
+  });
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  const baseTenant = {
+    id: 'tenant-1',
+    name: 'COMIU Club',
+    code: '12345678',
+    plan: 'standard',
+    stripeCustomerId: 'cus_test_123',
+    stripeSubscriptionId: 'sub_test_123',
+    lineChannelSecret: null,
+    lineChannelAccessToken: null,
+    stripeSecretKey: null,
+    stripeWebhookSecret: null,
+  };
+
+  it('creates Billing Portal session and returns redirect URL', async () => {
+    mockBillingPortalSessionsCreate.mockResolvedValue({
+      url: 'https://billing.stripe.com/session/test_portal_123',
+    });
+    const prisma = { tenant: { findUnique: jest.fn().mockResolvedValue(baseTenant) } };
+    const service = new TenantService(prisma as never, {} as never);
+
+    const result = await service.createBillingPortalSession('tenant-1');
+
+    expect(result).toEqual({ url: 'https://billing.stripe.com/session/test_portal_123' });
+    expect(mockBillingPortalSessionsCreate).toHaveBeenCalledWith({
+      customer: 'cus_test_123',
+      return_url: 'https://frontend.test/admin/settings/plan',
+    });
+  });
+
+  it('throws BadRequestException when tenant has no stripeCustomerId', async () => {
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({ ...baseTenant, stripeCustomerId: null }),
+      },
+    };
+    const service = new TenantService(prisma as never, {} as never);
+
+    await expect(
+      service.createBillingPortalSession('tenant-1'),
+    ).rejects.toThrow('有料プランの契約履歴がありません');
+    expect(mockBillingPortalSessionsCreate).not.toHaveBeenCalled();
+  });
+
+  it('uses tenantId from JWT (not from request body) to verify ownership', async () => {
+    // tenantId is extracted from the JWT inside AdminGuard → TenantId decorator.
+    // The service receives only the validated tenantId, so it cannot be spoofed
+    // by a different value in the request body. This test confirms the service
+    // only ever uses the tenantId it was explicitly given.
+    mockBillingPortalSessionsCreate.mockResolvedValue({ url: 'https://billing.stripe.com/p' });
+    const findUnique = jest.fn().mockResolvedValue(baseTenant);
+    const prisma = { tenant: { findUnique } };
+    const service = new TenantService(prisma as never, {} as never);
+
+    await service.createBillingPortalSession('tenant-1');
+
+    expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'tenant-1' } }));
   });
 });

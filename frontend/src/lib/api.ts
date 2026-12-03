@@ -430,6 +430,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ plan }),
       }),
+    billingPortal: () =>
+      request<{ url: string }>('/admin/tenant/billing/portal', {
+        method: 'POST',
+      }),
     growth: () => request<{ label: string; members: number; reservations: number }[]>('/admin/tenant/growth'),
     activity: () => request<{ type: string; text: string; at: string }[]>('/admin/tenant/activity'),
     supportMessages: () => request<SupportMessage[]>('/admin/tenant/support'),

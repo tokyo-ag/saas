@@ -70,6 +70,7 @@ function PlanSettingsPageInner() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [loading, setLoading] = useState(true);
   const [upgrading, setUpgrading] = useState<Plan | null>(null);
+  const [openingPortal, setOpeningPortal] = useState(false);
   const searchParams = useSearchParams();
   const success = searchParams.get('success') === 'true';
 
@@ -85,6 +86,17 @@ function PlanSettingsPageInner() {
     } catch {
       alert('エラーが発生しました。しばらくしてからお試しください。');
       setUpgrading(null);
+    }
+  }
+
+  async function handleManagePortal() {
+    setOpeningPortal(true);
+    try {
+      const { url } = await api.tenant.billingPortal();
+      window.location.href = url;
+    } catch {
+      alert('エラーが発生しました。しばらくしてからお試しください。');
+      setOpeningPortal(false);
     }
   }
 
@@ -156,13 +168,19 @@ function PlanSettingsPageInner() {
         )}
 
         {currentPlan === 'standard' && (
-          <PlanCta dark plan="pro" title="プロにアップグレード" description="LINE API・Stripe決済連携、複数管理者（3名）、優先サポートを追加できます。" price="¥6,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
+          <div className="space-y-3">
+            <PlanCta dark plan="pro" title="プロにアップグレード" description="LINE API・Stripe決済連携、複数管理者（3名）、優先サポートを追加できます。" price="¥6,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
+            <ManagePortalButton loading={openingPortal} onClick={handleManagePortal} />
+          </div>
         )}
 
         {currentPlan === 'pro' && (
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 text-center">
-            <p className="font-semibold text-gray-800">プロプランをご利用中です</p>
-            <p className="mt-1 text-sm text-gray-500">すべての機能をご利用いただけます。</p>
+          <div className="space-y-3">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 text-center">
+              <p className="font-semibold text-gray-800">プロプランをご利用中です</p>
+              <p className="mt-1 text-sm text-gray-500">すべての機能をご利用いただけます。</p>
+            </div>
+            <ManagePortalButton loading={openingPortal} onClick={handleManagePortal} />
           </div>
         )}
       </div>
@@ -197,5 +215,17 @@ function PlanCta({
         </button>
       </div>
     </section>
+  );
+}
+
+function ManagePortalButton({ loading, onClick }: { loading: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={loading}
+      className="w-full rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-60"
+    >
+      {loading ? '処理中...' : 'プランの変更・解約・請求履歴はこちら →'}
+    </button>
   );
 }

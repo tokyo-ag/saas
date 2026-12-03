@@ -1114,4 +1114,27 @@ export class TenantService {
 
     return { url: session.url };
   }
+
+  async createBillingPortalSession(tenantId: string) {
+    const secretKey = process.env.STRIPE_BILLING_SECRET_KEY;
+    if (!secretKey)
+      throw new InternalServerErrorException('Stripe Billing not configured');
+
+    // JWTのtenantIdで取得することでアカウント所有権を検証済み
+    const tenant = await this.findOne(tenantId);
+    if (!tenant.stripeCustomerId) {
+      throw new BadRequestException(
+        '有料プランの契約履歴がありません。先にプランをお申し込みください。',
+      );
+    }
+
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const stripe = new Stripe(secretKey, { apiVersion: '2026-04-22.dahlia' });
+    const session = await stripe.billingPortal.sessions.create({
+      customer: tenant.stripeCustomerId,
+      return_url: `${frontendUrl}/admin/settings/plan`,
+    });
+
+    return { url: session.url };
+  }
 }

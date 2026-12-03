@@ -124,6 +124,11 @@ export class TenantController {
     return this.tenantService.createBillingCheckout(tenantId, plan);
   }
 
+  @Post('billing/portal')
+  billingPortal(@TenantId() tenantId: string) {
+    return this.tenantService.createBillingPortalSession(tenantId);
+  }
+
   @Get('reviews')
   listTenantReviews(@TenantId() tenantId: string) {
     return this.tenantService.listTenantReviews(tenantId);
