@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import NextImage from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, API_URL, Event, Tenant, getActiveAdminToken } from '@/lib/api';
@@ -141,7 +140,9 @@ async function uploadFile(file: File): Promise<string> {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? 'アップロードに失敗しました');
-  return data.url as string;
+  const url = (data.url as string) ?? '';
+  if (!url) throw new Error('アップロードは完了しましたが、URLが取得できませんでした');
+  return url;
 }
 
 function numOrNull(value: string) {
@@ -1081,7 +1082,7 @@ export default function EventForm({
 
       <Section title="画像">
         <Field label="バナー画像">
-          {form.imageUrl && <NextImage src={imgUrl(form.imageUrl, API_URL)!} alt="" width={1200} height={1500} className="mb-2 w-full rounded-lg border border-gray-200 object-cover aspect-[4/5]" unoptimized />}
+          {form.imageUrl && <img src={imgUrl(form.imageUrl, API_URL)!} alt="" className="mb-2 w-full rounded-lg border border-gray-200 object-cover aspect-[4/5]" />}
           <UploadButton uploading={uploading} onUpload={async (file) => set('imageUrl', await uploadFile(file))} setUploading={setUploading} setError={setError} />
           {form.imageUrl && <button type="button" onClick={() => set('imageUrl', '')} className="mt-2 text-xs text-red-500 hover:underline">削除</button>}
         </Field>
