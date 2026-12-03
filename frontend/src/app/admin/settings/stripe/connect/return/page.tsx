@@ -10,7 +10,7 @@ export default function StripeConnectReturnPage() {
 
   useEffect(() => {
     api.tenant.connectStatus().then((s) => {
-      setStatus(s.enabled ? 'done' : 'pending');
+      setStatus(s.chargesEnabled && s.payoutsEnabled ? 'done' : 'pending');
       setTimeout(() => router.push('/admin/settings/stripe'), 2000);
     }).catch(() => router.push('/admin/settings/stripe'));
   }, [router]);

@@ -2,57 +2,163 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, Tenant, TenantInput } from '@/lib/api';
-import { DIRECT_API_URL } from '@/lib/client-api-base';
+import { api, Tenant } from '@/lib/api';
 import { SaveToast } from '@/components/ui/SaveToast';
 
+type ConnectStatus = {
+  connected: boolean;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  detailsSubmitted: boolean;
+  requirementsDue: string[];
+  paymentMode: string;
+  accountId?: string;
+};
+
+function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-sm ${ok ? 'text-green-700' : 'text-gray-500'}`}>
+      <span className={`h-2 w-2 rounded-full inline-block ${ok ? 'bg-green-500' : 'bg-gray-300'}`} />
+      {label}
+    </span>
+  );
+}
+
 function ConnectSection() {
-  const [status, setStatus] = useState<{ connected: boolean; enabled?: boolean; paymentMode: string } | null>(null);
+  const [status, setStatus] = useState<ConnectStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.tenant.connectStatus().then(setStatus).catch(() => {}).finally(() => setLoading(false));
+    api.tenant.connectStatus()
+      .then(setStatus)
+      .catch(() => setError('連携状態の取得に失敗しました'))
+      .finally(() => setLoading(false));
   }, []);
 
   async function handleConnect() {
     setStarting(true);
+    setError('');
     try {
       const { url } = await api.tenant.connectOnboard();
       window.location.href = url;
     } catch {
+      setError('Stripe連携の開始に失敗しました。しばらく経ってから再試行してください。');
       setStarting(false);
     }
   }
 
-  if (loading) return null;
-  if (status?.paymentMode === 'direct' || status?.paymentMode === 'tenant_key') return null;
+  if (loading) {
+    return (
+      <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+        <div className="text-sm text-gray-400">読み込み中...</div>
+      </section>
+    );
+  }
 
+  // 未連携
+  if (!status?.connected) {
+    return (
+      <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+        <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+        <p className="mb-4 text-xs text-gray-500 leading-relaxed">
+          参加者からの事前決済を受け取るには、Stripeアカウントとの連携が必要です。
+          Stripeアカウントをお持ちでない方は連携手続き中に新規作成できます。
+        </p>
+        <div className="mb-4 flex items-center gap-2 text-sm text-gray-500">
+          <span className="h-2 w-2 rounded-full bg-gray-300 inline-block" />
+          未連携
+        </div>
+        {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+        <button
+          onClick={handleConnect}
+          disabled={starting}
+          className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+        >
+          {starting ? '処理中...' : 'Stripe Connectで連携する'}
+        </button>
+      </section>
+    );
+  }
+
+  // 手続き中（onboarding未完了）
+  if (!status.detailsSubmitted) {
+    return (
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm md:p-6">
+        <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+        <div className="mb-3 flex items-center gap-2 text-sm text-amber-700">
+          <span className="h-2 w-2 rounded-full bg-amber-400 inline-block" />
+          手続き中（Stripe登録が未完了です）
+        </div>
+        <p className="mb-4 text-xs text-amber-700 leading-relaxed">
+          Stripeアカウントの登録手続きが完了していません。以下から続きを行ってください。
+        </p>
+        {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+        <button
+          onClick={handleConnect}
+          disabled={starting}
+          className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+        >
+          {starting ? '処理中...' : '登録手続きを続ける'}
+        </button>
+      </section>
+    );
+  }
+
+  // 要対応（requirements あり）
+  if (status.requirementsDue.length > 0) {
+    return (
+      <section className="rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm md:p-6">
+        <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+        <div className="mb-3 flex items-center gap-2 text-sm text-red-700">
+          <span className="h-2 w-2 rounded-full bg-red-500 inline-block" />
+          要対応（追加情報の提出が必要です）
+        </div>
+        <p className="mb-3 text-xs text-red-700 leading-relaxed">
+          Stripeから追加の情報提出が求められています。対応しないと決済・入金が停止されます。
+        </p>
+        <div className="mb-4 space-y-1">
+          <StatusBadge ok={status.chargesEnabled} label={`決済受付: ${status.chargesEnabled ? '有効' : '停止中'}`} />
+          <div />
+          <StatusBadge ok={status.payoutsEnabled} label={`入金: ${status.payoutsEnabled ? '有効' : '停止中'}`} />
+        </div>
+        {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+        <button
+          onClick={handleConnect}
+          disabled={starting}
+          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+        >
+          {starting ? '処理中...' : 'Stripeで要件を確認する'}
+        </button>
+      </section>
+    );
+  }
+
+  // 連携済み
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
-      <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect（事前決済）</h2>
-      <p className="mb-4 text-xs text-gray-500 leading-relaxed">
-        参加者からの事前決済を受け取るために、Stripeアカウントを連携してください。
-      </p>
-      {status?.connected && status.enabled ? (
-        <div className="flex items-center gap-2 text-sm text-green-700">
-          <span className="h-2 w-2 rounded-full bg-green-500 inline-block" />
-          連携済み・決済受付中
-        </div>
-      ) : status?.connected && !status.enabled ? (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm text-amber-700">
-            <span className="h-2 w-2 rounded-full bg-amber-400 inline-block" />
-            連携済み・審査中
-          </div>
-          <button onClick={handleConnect} disabled={starting} className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50">
-            {starting ? '処理中...' : '登録を続ける'}
+      <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+      <div className="mb-4 flex items-center gap-2 text-sm text-green-700">
+        <span className="h-2 w-2 rounded-full bg-green-500 inline-block" />
+        連携済み
+      </div>
+      <div className="space-y-2 mb-4">
+        <StatusBadge ok={status.chargesEnabled} label={`決済受付: ${status.chargesEnabled ? '有効' : '停止中'}`} />
+        <div />
+        <StatusBadge ok={status.payoutsEnabled} label={`入金: ${status.payoutsEnabled ? '有効' : '停止中'}`} />
+      </div>
+      {(!status.chargesEnabled || !status.payoutsEnabled) && (
+        <div className="mt-3">
+          {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
+          <button
+            onClick={handleConnect}
+            disabled={starting}
+            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+          >
+            {starting ? '処理中...' : 'Stripeで確認する'}
           </button>
         </div>
-      ) : (
-        <button onClick={handleConnect} disabled={starting} className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50">
-          {starting ? '処理中...' : 'Stripeで連携する'}
-        </button>
       )}
     </section>
   );
@@ -85,53 +191,10 @@ function SettingsTabs() {
 
 export default function StripeSettingsPage() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [form, setForm] = useState<Pick<TenantInput, 'stripePublishableKey' | 'stripeSecretKey' | 'stripeWebhookSecret'>>({
-    stripePublishableKey: '',
-    stripeSecretKey: '',
-    stripeWebhookSecret: '',
-  });
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    api.tenant.get().then((tenantData) => {
-      setTenant(tenantData);
-      setForm({
-        stripePublishableKey: tenantData.stripePublishableKey ?? '',
-        stripeSecretKey: tenantData.stripeSecretKey ?? '',
-        stripeWebhookSecret: tenantData.stripeWebhookSecret ?? '',
-      });
-    });
+    api.tenant.get().then(setTenant);
   }, []);
-
-  const set = (key: keyof typeof form, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
-
-  async function handleSubmit(e: React.SyntheticEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setError('');
-    setSaved(false);
-    if (form.stripePublishableKey && !/^pk_(live|test)_/.test(form.stripePublishableKey)) {
-      setError('公開可能キーは pk_live_... または pk_test_... で始まる必要があります');
-      setSaving(false);
-      return;
-    }
-    try {
-      const updated = await api.tenant.update({
-        stripePublishableKey: form.stripePublishableKey || undefined,
-        stripeSecretKey: form.stripeSecretKey || undefined,
-        stripeWebhookSecret: form.stripeWebhookSecret || undefined,
-      });
-      setTenant(updated);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
 
   if (!tenant) {
     return <div className="px-4 py-12 text-center text-sm text-gray-400">読み込み中...</div>;
@@ -155,84 +218,23 @@ export default function StripeSettingsPage() {
     );
   }
 
-  const webhookUrl = `${DIRECT_API_URL}/api/stripe-webhook/${tenant.id}`;
-
   return (
     <div className="px-4 py-4 md:px-6 md:py-6">
       <div className="mx-auto max-w-2xl">
         <h1 className="mb-5 text-2xl font-bold text-gray-900">設定</h1>
         <SettingsTabs />
-
-        {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-        <SaveToast show={saved} />
+        <SaveToast show={false} />
 
         <div className="space-y-5">
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-            <p className="mb-1 font-semibold">Stripe連携について</p>
-            <p className="leading-relaxed">事前決済を使うイベントでは、Stripeの公開可能キー、シークレットキー、Webhook Secretを設定してください。</p>
+            <p className="mb-1 font-semibold">Stripe Connect（COMIU Pay）</p>
+            <p className="leading-relaxed">
+              Stripe Connectを使ったCOMIU標準の決済方式です。APIキーの入力は不要で、
+              Stripeアカウントと安全に連携できます。手数料はCOMIU側では0%です。
+            </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">公開可能キー</label>
-              <input
-                value={form.stripePublishableKey}
-                onChange={(e) => set('stripePublishableKey', e.target.value)}
-                placeholder="pk_live_... または pk_test_..."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">シークレットキー</label>
-              <input
-                type="password"
-                value={form.stripeSecretKey}
-                onChange={(e) => set('stripeSecretKey', e.target.value)}
-                placeholder="sk_live_... または sk_test_..."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
-              />
-              <p className="mt-1 text-xs text-gray-500">サーバー側でのみ利用されます。画面上には表示されません。</p>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Webhook Secret</label>
-              <input
-                type="password"
-                value={form.stripeWebhookSecret}
-                onChange={(e) => set('stripeWebhookSecret', e.target.value)}
-                placeholder="whsec_..."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full rounded-lg bg-[#06C755] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#05a847] disabled:opacity-50 sm:w-auto"
-            >
-              {saving ? '保存中...' : '保存'}
-            </button>
-          </form>
-
           <ConnectSection />
-
-          <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
-            <h2 className="mb-2 text-sm font-semibold text-gray-900">WebhookエンドポイントURL</h2>
-            <p className="mb-3 text-xs leading-relaxed text-gray-500">
-              Stripe Dashboard の Webhooks に以下のURLを登録し、<code className="rounded bg-gray-100 px-1">checkout.session.completed</code> を有効にしてください。
-            </p>
-            <div className="rounded-lg bg-gray-100 px-3 py-2">
-              <div className="break-all font-mono text-xs text-gray-800 sm:text-sm">{webhookUrl}</div>
-              <button
-                type="button"
-                onClick={() => navigator.clipboard.writeText(webhookUrl)}
-                className="mt-2 text-xs font-medium text-[#06C755] hover:underline"
-              >
-                コピー
-              </button>
-            </div>
-          </section>
         </div>
       </div>
     </div>

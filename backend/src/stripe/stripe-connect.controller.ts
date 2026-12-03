@@ -25,9 +25,10 @@ export class StripeConnectController {
         tenantId,
       );
       accountId = account.id;
+      // paymentMode は連携開始時点では変更しない（完了後に別途変更）
       await this.prisma.tenant.update({
         where: { id: tenantId },
-        data: { stripeAccountId: accountId, paymentMode: 'connect' } as never,
+        data: { stripeAccountId: accountId } as never,
       });
     }
 
@@ -48,16 +49,35 @@ export class StripeConnectController {
     if (!tenant) throw new BadRequestException('テナントが見つかりません');
 
     if (!tenant.stripeAccountId) {
-      return { connected: false, paymentMode: tenant.paymentMode };
+      return {
+        connected: false,
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        detailsSubmitted: false,
+        requirementsDue: [],
+        paymentMode: tenant.paymentMode,
+      };
     }
 
     const stripe = this.stripe.getPlatformClient();
     const account = await stripe.accounts.retrieve(tenant.stripeAccountId);
-    const enabled = account.charges_enabled && account.payouts_enabled;
+
+    // 別団体への誤紐付け防止: アカウントのメタデータと照合
+    if (account.metadata?.tenantId && account.metadata.tenantId !== tenantId) {
+      throw new BadRequestException('アカウントの紐付けが不正です');
+    }
+
+    const requirementsDue = [
+      ...(account.requirements?.currently_due ?? []),
+      ...(account.requirements?.past_due ?? []),
+    ];
 
     return {
       connected: true,
-      enabled,
+      chargesEnabled: account.charges_enabled ?? false,
+      payoutsEnabled: account.payouts_enabled ?? false,
+      detailsSubmitted: account.details_submitted ?? false,
+      requirementsDue,
       paymentMode: tenant.paymentMode,
       accountId: tenant.stripeAccountId,
     };
