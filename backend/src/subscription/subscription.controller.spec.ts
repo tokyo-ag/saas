@@ -1,5 +1,7 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { SubscriptionController } from './subscription.controller';
+import { AdminGuard } from '../auth/admin.guard';
 
 function makeCtrl(prisma: Record<string, unknown>, stripe: Record<string, unknown> = {}) {
   return new SubscriptionController(stripe as never, prisma as never);
@@ -205,6 +207,61 @@ describe('SubscriptionController.deletePlan', () => {
       }),
     );
     expect(prismaUpdate.mock.calls[0][0].data.deletedAt).toBeInstanceOf(Date);
+  });
+});
+
+// ─── AdminGuard JWT認証テスト ────────────────────────────────────────────────
+
+describe('AdminGuard — SubscriptionModule JWT認証', () => {
+  const TEST_SECRET = 'test-secret-for-subscription-auth';
+
+  function makeGuard(secret: string) {
+    return new AdminGuard(new JwtService({ secret }));
+  }
+
+  function makeContext(authHeader?: string) {
+    return {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          headers: authHeader ? { authorization: authHeader } : {},
+          user: undefined as unknown,
+        }),
+      }),
+    } as unknown as import('@nestjs/common').ExecutionContext;
+  }
+
+  function signToken(payload: object, secret = TEST_SECRET) {
+    return new JwtService({ secret }).sign(payload);
+  }
+
+  it('有効なJWTで認証成功しtrueを返す', () => {
+    const guard = makeGuard(TEST_SECRET);
+    const token = signToken({ sub: 'admin-1', tenantId: 'tenant-a' });
+    expect(guard.canActivate(makeContext(`Bearer ${token}`))).toBe(true);
+  });
+
+  it('無効なJWT（別シークレット）で401 UnauthorizedException', () => {
+    const guard = makeGuard(TEST_SECRET);
+    const token = signToken({ sub: 'admin-1', tenantId: 'tenant-a' }, 'wrong-secret');
+    expect(() => guard.canActivate(makeContext(`Bearer ${token}`))).toThrow(UnauthorizedException);
+  });
+
+  it('Authorizationヘッダーなしで401 UnauthorizedException', () => {
+    const guard = makeGuard(TEST_SECRET);
+    expect(() => guard.canActivate(makeContext())).toThrow(UnauthorizedException);
+  });
+
+  it('mobile-manage スコープのトークンで401 UnauthorizedException（テナント分離）', () => {
+    const guard = makeGuard(TEST_SECRET);
+    const token = signToken({ sub: 'mobile-1', tenantId: 'tenant-a', scope: 'mobile-manage' });
+    expect(() => guard.canActivate(makeContext(`Bearer ${token}`))).toThrow(UnauthorizedException);
+  });
+
+  it('異なるtenantIdのトークンでもJWT検証自体は通過（テナント制御はコントローラー層）', () => {
+    const guard = makeGuard(TEST_SECRET);
+    const token = signToken({ sub: 'admin-2', tenantId: 'tenant-b' });
+    // GuardはtenantId一致チェックをしない。コントローラーがreq.user.tenantIdで制御する。
+    expect(guard.canActivate(makeContext(`Bearer ${token}`))).toBe(true);
   });
 });
 
