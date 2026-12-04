@@ -31,7 +31,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const isLiff = path.startsWith('/liff/');
   const method = (options?.method ?? 'GET').toString().toUpperCase();
   const isLiffPublicEndpoint = isLiff && ((method === 'GET' && /^\/liff\/[^/]+(\/(events(|\/[^/]+(|\/reviews))|members\/[^/]+|activity)?)?$/.test(path)) || (method === 'POST' && /^\/liff\/[^/]+\/access$/.test(path)));
-  const needsAuth = isSuperadmin || isAdmin || isMobileManageSession || path === '/auth/reconfirm' || path === '/auth/me' || path === '/auth/set-email-password' || path === '/auth/resend-verification';
+  const needsAuth = isSuperadmin || isAdmin || path.startsWith('/stripe-connect/') || isMobileManageSession || path === '/auth/reconfirm' || path === '/auth/me' || path === '/auth/set-email-password' || path === '/auth/resend-verification';
   const token = (isAdmin || isMobileManageSession) && _mobileManageToken ? _mobileManageToken : needsAuth ? getToken() : null;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
