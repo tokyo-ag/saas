@@ -336,8 +336,13 @@ export class EventsService {
         priceMale: dto.priceMale ?? null,
         priceFemale: dto.priceFemale ?? null,
         advancePrice: dto.advancePrice ?? null,
-        paymentRequired: dto.paymentTiming === 'prepay',
+        advancePriceMale: dto.advancePriceMale ?? null,
+        advancePriceFemale: dto.advancePriceFemale ?? null,
+        advanceDiscountEnabled: dto.advanceDiscountEnabled ?? false,
+        paymentRequired: dto.paymentTiming === 'prepay' || dto.paymentTiming === 'both',
         paymentTiming: dto.paymentTiming ?? 'onsite',
+        paymentNotifyEnabled: dto.paymentNotifyEnabled ?? false,
+        paymentNotifyTemplate: dto.paymentNotifyTemplate ?? null,
         notifyOnReserve: dto.notifyOnReserve,
         flexMessageEnabled: dto.flexMessageEnabled ?? false,
         followFlexEnabled: dto.followFlexEnabled ?? false,
@@ -363,7 +368,22 @@ export class EventsService {
 
   async update(tenantId: string, id: string, dto: Partial<CreateEventDto>) {
     const current = await this.findOne(tenantId, id);
-    this.assertEventEditable(current);
+    if (current.collabReadOnly) {
+      const PAYMENT_ONLY_FIELDS = [
+        'price', 'priceMale', 'priceFemale', 'paymentRequired', 'paymentTiming',
+        'advancePrice', 'advancePriceMale', 'advancePriceFemale',
+        'advanceDiscountEnabled', 'paymentNotifyEnabled', 'paymentNotifyTemplate',
+      ];
+      const dtoKeys = (Object.keys(dto) as (keyof typeof dto)[]).filter(
+        (k) => dto[k] !== undefined,
+      );
+      const forbidden = dtoKeys.filter((k) => !PAYMENT_ONLY_FIELDS.includes(k));
+      if (forbidden.length > 0) {
+        throw new ForbiddenException('コラボ先から共有されたイベントは閲覧専用です');
+      }
+    } else {
+      this.assertEventEditable(current);
+    }
     const bellModeTenant =
       dto.bellGenderRatioAuto !== undefined ||
       dto.bellApprovalRequired !== undefined
@@ -481,9 +501,24 @@ export class EventsService {
         ...(dto.advancePrice !== undefined && {
           advancePrice: dto.advancePrice ?? null,
         }),
+        ...(dto.advancePriceMale !== undefined && {
+          advancePriceMale: dto.advancePriceMale ?? null,
+        }),
+        ...(dto.advancePriceFemale !== undefined && {
+          advancePriceFemale: dto.advancePriceFemale ?? null,
+        }),
+        ...(dto.advanceDiscountEnabled !== undefined && {
+          advanceDiscountEnabled: dto.advanceDiscountEnabled,
+        }),
         ...(dto.paymentTiming !== undefined && {
           paymentTiming: dto.paymentTiming,
-          paymentRequired: dto.paymentTiming === 'prepay',
+          paymentRequired: dto.paymentTiming === 'prepay' || dto.paymentTiming === 'both',
+        }),
+        ...(dto.paymentNotifyEnabled !== undefined && {
+          paymentNotifyEnabled: dto.paymentNotifyEnabled,
+        }),
+        ...(dto.paymentNotifyTemplate !== undefined && {
+          paymentNotifyTemplate: dto.paymentNotifyTemplate ?? null,
         }),
         ...(dto.notifyOnReserve !== undefined && {
           notifyOnReserve: dto.notifyOnReserve,

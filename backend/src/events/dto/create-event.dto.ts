@@ -132,6 +132,27 @@ export class CreateEventDto {
   )
   advancePrice?: number | null;
 
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Transform(({ value }) =>
+    value === null || value === '' ? null : Number(value),
+  )
+  advancePriceMale?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Transform(({ value }) =>
+    value === null || value === '' ? null : Number(value),
+  )
+  advancePriceFemale?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === undefined ? undefined : Boolean(value))
+  advanceDiscountEnabled?: boolean;
+
   @IsBoolean()
   @Transform(({ value }) => Boolean(value))
   paymentRequired: boolean;
@@ -139,6 +160,15 @@ export class CreateEventDto {
   @IsOptional()
   @IsString()
   paymentTiming?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === undefined ? undefined : Boolean(value))
+  paymentNotifyEnabled?: boolean;
+
+  @IsOptional()
+  @IsString()
+  paymentNotifyTemplate?: string | null;
 
   @IsBoolean()
   @Transform(({ value }) => Boolean(value))

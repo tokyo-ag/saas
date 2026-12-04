@@ -245,4 +245,29 @@ export class StripeService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (stripe.subscriptions as any).retrieve(subscriptionId, { stripeAccount: accountId });
   }
+
+  async createRefund(
+    paymentIntentId: string,
+    amount: number,
+    opts: { stripeAccount?: string; secretKey?: string },
+  ): Promise<{ id: string; status: string }> {
+    if (opts.stripeAccount) {
+      const stripe = this.getPlatformClient();
+      const refund = await stripe.refunds.create(
+        { payment_intent: paymentIntentId, amount },
+        { stripeAccount: opts.stripeAccount },
+      );
+      return { id: refund.id, status: refund.status ?? 'pending' };
+    } else if (opts.secretKey) {
+      const stripe = this.getClient(opts.secretKey);
+      const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, amount });
+      return { id: refund.id, status: refund.status ?? 'pending' };
+    }
+    throw new Error('Stripe設定が不足しています');
+  }
+
+  async listConnectInvoices(accountId: string, limit = 50) {
+    const stripe = this.getPlatformClient();
+    return stripe.invoices.list({ limit }, { stripeAccount: accountId });
+  }
 }

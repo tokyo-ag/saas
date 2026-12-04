@@ -839,6 +839,201 @@ describe('LiffService effectivePrice / advancePrice', () => {
       expect.objectContaining({ price: 1200 }),
     );
   });
+  it("'both' + paymentChoice='advance' goes to Stripe checkout with advance price", async () => {
+    const event = makeEvent({
+      advancePrice: 1500,
+      price: 2000,
+      paymentTiming: 'both',
+      paymentRequired: true,
+    });
+    const service = makeService(event);
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+      paymentChoice: 'advance',
+    });
+    expect(result.stripeCheckoutUrl).toBe('https://checkout.stripe.test/advance');
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'sk_test_fone_123',
+      expect.objectContaining({ price: 1500 }),
+    );
+  });
+
+  it("'both' + paymentChoice='door' creates reserved status immediately without Stripe", async () => {
+    const event = makeEvent({
+      advancePrice: 1500,
+      price: 2000,
+      paymentTiming: 'both',
+      paymentRequired: true,
+    });
+    const service = makeService(event);
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+      paymentChoice: 'door',
+    });
+    expect(result.status).toBe(ReservationStatus.reserved);
+    expect(result.stripeCheckoutUrl).toBeUndefined();
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it("'both' without paymentChoice throws BadRequestException", async () => {
+    const event = makeEvent({
+      advancePrice: 1500,
+      price: 2000,
+      paymentTiming: 'both',
+      paymentRequired: true,
+    });
+    const service = makeService(event);
+    await expect(
+      service.createReservation('tenant-id', 'line-user', {
+        eventId: 'event-id',
+        name: '田中',
+        grade: '大学2年',
+        gender: '男性',
+      }),
+    ).rejects.toThrow('支払い方法を選択してください');
+  });
+
+  it('uses advancePriceMale/Female when set for advance payment', async () => {
+    const event = makeEvent({
+      price: null as unknown as number,
+      priceMale: 2000,
+      priceFemale: 1500,
+      advancePrice: null,
+      advancePriceMale: 1800,
+      advancePriceFemale: 1200,
+      paymentTiming: 'prepay',
+      paymentRequired: true,
+    });
+    const prisma = makePrisma(event);
+    // 男性メンバー
+    (prisma.member.findUnique as jest.Mock).mockResolvedValue({ id: 'member-id', blockedAt: null, gender: '男性' });
+    (prisma.member.upsert as jest.Mock).mockResolvedValue({ id: 'member-id', blockedAt: null, gender: '男性' });
+    const service = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      { createCheckoutSession: mockCreateCheckoutSession } as never,
+      {} as never,
+    );
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'sk_test_fone_123',
+      expect.objectContaining({ price: 1800 }),
+    );
+  });
+
+  it('saves pricing snapshot (regularPrice, finalPrice, discountAmount) in reservation', async () => {
+    const event = makeEvent({ advancePrice: 1500, price: 2000, paymentTiming: 'prepay', paymentRequired: true });
+    const prisma = makePrisma(event);
+    const service = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      { createCheckoutSession: mockCreateCheckoutSession } as never,
+      {} as never,
+    );
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+    expect(prisma.reservation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          regularPrice: 2000,
+          finalPrice: 1500,
+          discountAmount: 500,
+          paymentMethod: 'advance',
+        }),
+      }),
+    );
+  });
+
+  it("'door' payment snapshot sets doorCollectionAmount", async () => {
+    const event = makeEvent({ advancePrice: 1500, price: 2000, paymentTiming: 'both', paymentRequired: true });
+    const service = makeService(event);
+    const prisma = makePrisma(event);
+    const svc = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      { createCheckoutSession: mockCreateCheckoutSession } as never,
+      {} as never,
+    );
+    await svc.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+      paymentChoice: 'door',
+    });
+    expect(prisma.reservation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paymentMethod: 'door',
+          doorCollectionAmount: 2000,
+          finalPrice: 2000,
+          discountAmount: 0,
+        }),
+      }),
+    );
+  });
+  it('free event (price=0, paymentRequired=false) creates reserved status without Stripe', async () => {
+    const event = makeEvent({ price: 0, advancePrice: null, paymentRequired: false, paymentTiming: 'onsite' });
+    const service = makeService(event);
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+    expect(result.status).toBe(ReservationStatus.reserved);
+    expect(result.stripeCheckoutUrl).toBeUndefined();
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('bellApprovalRequired + prepay → pending_approval (no Stripe checkout yet)', async () => {
+    const event = makeEvent({ price: 2000, advancePrice: 1500, paymentRequired: true, paymentTiming: 'prepay', bellApprovalRequired: true });
+    const service = makeService(event);
+    const result = await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+    expect(result.status).toBe(ReservationStatus.pending_approval);
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('tenant isolation: event belonging to another tenant is not found', async () => {
+    const event = makeEvent({ price: 2000, paymentRequired: true });
+    const prisma = makePrisma(event);
+    (prisma.tenant.findFirst as jest.Mock).mockResolvedValue(null);
+    const service = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      { createCheckoutSession: mockCreateCheckoutSession } as never,
+      {} as never,
+    );
+    await expect(
+      service.createReservation('other-tenant-id', 'line-user', {
+        eventId: 'event-id',
+        name: '田中',
+        grade: '大学2年',
+        gender: '男性',
+      }),
+    ).rejects.toThrow();
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
 });
 
 describe('LiffService Connect mode checkout session', () => {
@@ -1146,5 +1341,149 @@ describe('LiffService Flex Message routing', () => {
 
     expect(lineMessaging.sendReservationConfirm).toHaveBeenCalledTimes(1);
     expect(lineMessaging.sendReservationConfirmFlex).not.toHaveBeenCalled();
+  });
+});
+
+describe('LiffService paymentStatus in pricingSnapshot', () => {
+  const mockCreateCheckoutSession = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCreateCheckoutSession.mockResolvedValue({
+      id: 'cs_ps_test',
+      url: 'https://checkout.stripe.test/ps',
+    });
+  });
+
+  function makeEvent(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'event-id',
+      title: 'paymentStatusテスト',
+      status: 'open',
+      heldAt: new Date(Date.now() + 60_000),
+      endAt: null,
+      location: '渋谷',
+      locationUrl: null,
+      capacity: 100,
+      capacityMale: null,
+      capacityFemale: null,
+      paymentRequired: true,
+      paymentTiming: 'prepay',
+      price: 2000,
+      priceMale: null,
+      priceFemale: null,
+      advancePrice: null,
+      bellApprovalRequired: false,
+      levelEnabled: false,
+      notifyOnReserve: false,
+      description: null,
+      descriptionMale: null,
+      descriptionFemale: null,
+      maleDelayMinutes: null,
+      reservationMessageTemplate: null,
+      ...overrides,
+    };
+  }
+
+  function makePrismaAndService(event: ReturnType<typeof makeEvent>) {
+    const member = { id: 'member-id', blockedAt: null, gender: '男性' };
+    const createdReservation = {
+      id: 'res-id',
+      status: ReservationStatus.waiting_payment,
+      waitlistOrder: null,
+    };
+    const prisma = {
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'tenant-id' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-id',
+          plan: 'standard',
+          lineChannelAccessToken: 'token',
+          requireName: false,
+          requireGrade: false,
+          requireGender: false,
+          stripeSecretKey: 'sk_test_123',
+        }),
+      },
+      event: { findFirst: jest.fn().mockResolvedValue(event) },
+      bannedLineUser: { findUnique: jest.fn().mockResolvedValue(null) },
+      member: {
+        findUnique: jest.fn().mockResolvedValue(member),
+        upsert: jest.fn().mockResolvedValue(member),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      reservation: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockImplementation(({ data }) =>
+          Promise.resolve({ ...createdReservation, ...data }),
+        ),
+        update: jest.fn().mockResolvedValue(createdReservation),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-id' }]),
+    };
+    Object.assign(prisma, {
+      $transaction: jest.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+    });
+    const service = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      { createCheckoutSession: mockCreateCheckoutSession } as never,
+      {} as never,
+    );
+    return { prisma, service };
+  }
+
+  it('sets paymentStatus=waiting for advance online payment', async () => {
+    const event = makeEvent({ paymentRequired: true, paymentTiming: 'prepay' });
+    const { prisma, service } = makePrismaAndService(event);
+
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      gender: '男性',
+      paymentChoice: 'advance',
+    });
+
+    expect(prisma.reservation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ paymentStatus: 'waiting' }),
+      }),
+    );
+  });
+
+  it('sets paymentStatus=not_required when paymentRequired is false', async () => {
+    const event = makeEvent({ paymentRequired: false, paymentTiming: 'onsite', price: 0 });
+    const { prisma, service } = makePrismaAndService(event);
+
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      gender: '男性',
+    });
+
+    expect(prisma.reservation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ paymentStatus: 'not_required' }),
+      }),
+    );
+  });
+
+  it('sets paymentStatus=unpaid for door payment when paymentRequired is true', async () => {
+    const event = makeEvent({ paymentRequired: true, paymentTiming: 'both' });
+    const { prisma, service } = makePrismaAndService(event);
+
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      gender: '男性',
+      paymentChoice: 'door',
+    });
+
+    expect(prisma.reservation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ paymentStatus: 'unpaid' }),
+      }),
+    );
   });
 });

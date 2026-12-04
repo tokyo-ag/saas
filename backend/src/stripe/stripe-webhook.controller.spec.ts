@@ -10,8 +10,10 @@ jest.mock('stripe', () => ({
   })),
 }));
 
+const mockLineMessaging = { sendPaymentComplete: jest.fn().mockResolvedValue(undefined) };
+
 function makeCtrl(prisma: Record<string, unknown>) {
-  return new StripeWebhookController({} as never, prisma as never);
+  return new StripeWebhookController({} as never, prisma as never, mockLineMessaging as never);
 }
 
 function withEvent(event: Record<string, unknown>) {
@@ -434,6 +436,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
       data: {
         status: ReservationStatus.reserved,
         paidAt: expect.any(Date),
+        paymentStatus: 'paid',
         stripePaymentIntentId: 'pi_connect_123',
       },
     });
@@ -512,7 +515,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
         tenantId: 'tenant-1',
         status: ReservationStatus.waiting_payment,
       },
-      data: { status: ReservationStatus.cancelled },
+      data: { status: ReservationStatus.cancelled, paymentStatus: 'failed' },
     });
   });
 
@@ -538,7 +541,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
         tenantId: 'tenant-1',
         status: ReservationStatus.waiting_payment,
       },
-      data: { status: ReservationStatus.cancelled },
+      data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
     });
   });
 
@@ -596,7 +599,7 @@ describe('StripeWebhookController FONE webhook', () => {
   function makeFoneCtrl(prisma: Record<string, unknown>) {
     // FONE ハンドラは this.stripe.constructEvent() を使うため、StripeService mock を注入する
     const stripeService = { constructEvent: mockConstructEvent };
-    return new StripeWebhookController(stripeService as never, prisma as never);
+    return new StripeWebhookController(stripeService as never, prisma as never, mockLineMessaging as never);
   }
 
   function makeFonePrisma(overrides: Partial<{ webhookSecret: string | null }> = {}) {
@@ -641,6 +644,7 @@ describe('StripeWebhookController FONE webhook', () => {
       data: {
         status: ReservationStatus.reserved,
         paidAt: expect.any(Date),
+        paymentStatus: 'paid',
         stripePaymentIntentId: 'pi_test_123',
       },
     });
@@ -662,7 +666,7 @@ describe('StripeWebhookController FONE webhook', () => {
         tenantId: 'tenant-fone',
         status: ReservationStatus.waiting_payment,
       },
-      data: { status: ReservationStatus.cancelled },
+      data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
     });
   });
 
@@ -794,7 +798,7 @@ function makeConnectPrisma(overrides: Record<string, unknown> = {}) {
 
 function makeConnectCtrl(prisma: Record<string, unknown>) {
   const stripe = { cancelSubscription: jest.fn().mockResolvedValue({}) };
-  return new StripeWebhookController(stripe as never, prisma as never);
+  return new StripeWebhookController(stripe as never, prisma as never, mockLineMessaging as never);
 }
 
 describe('StripeWebhookController Connect webhook: サブスク会員', () => {
@@ -886,7 +890,7 @@ describe('StripeWebhookController Connect webhook: サブスク会員', () => {
       },
     });
     const stripe = { cancelSubscription: jest.fn().mockResolvedValue({}) };
-    const ctrl = new StripeWebhookController(stripe as never, prisma as never);
+    const ctrl = new StripeWebhookController(stripe as never, prisma as never, mockLineMessaging as never);
     const req = withEvent({
       type: 'checkout.session.completed',
       account: 'acct_connect_test',
@@ -926,7 +930,7 @@ describe('StripeWebhookController Connect webhook: サブスク会員', () => {
       },
     });
     const stripe = { cancelSubscription: jest.fn().mockResolvedValue({}) };
-    const ctrl = new StripeWebhookController(stripe as never, prisma as never);
+    const ctrl = new StripeWebhookController(stripe as never, prisma as never, mockLineMessaging as never);
     const req = withEvent({
       type: 'checkout.session.completed',
       account: 'acct_connect_test',
@@ -1108,5 +1112,105 @@ describe('StripeWebhookController Connect webhook: サブスク会員', () => {
         data: expect.objectContaining({ status: 'cancelled' }),
       }),
     );
+  });
+});
+
+// ─── LINE決済完了通知: 重複防止 ─────────────────────────────────────────────────
+
+describe('StripeWebhookController LINE決済通知 - 重複防止', () => {
+  const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
+  const env = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...env, STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_connect_test', STRIPE_BILLING_SECRET_KEY: 'sk_test_billing' };
+  });
+  afterEach(() => { process.env = env; });
+
+  it('paymentNotifiedAt が既に設定されている予約には LINE 通知を送らない', async () => {
+    const findFirst = jest.fn()
+      .mockResolvedValueOnce({ id: 'tenant-1', name: 'Club A' })
+      .mockResolvedValueOnce({
+        id: VALID_UUID,
+        paymentNotifiedAt: new Date(),
+        memberId: 'member-1',
+        eventId: 'event-1',
+      });
+    const ctrl = new StripeWebhookController(
+      {} as never,
+      {
+        tenant: { findFirst },
+        reservation: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst,
+        },
+      } as never,
+      mockLineMessaging as never,
+    );
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_test',
+          payment_status: 'paid',
+          amount_total: 2000,
+          payment_intent: 'pi_test',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(mockLineMessaging.sendPaymentComplete).not.toHaveBeenCalled();
+  });
+
+  it('paymentNotifyEnabled=false のイベントでは通知しない', async () => {
+    const findFirst = jest.fn()
+      .mockResolvedValueOnce({ id: 'tenant-1', name: 'Club A' })
+      .mockResolvedValueOnce({
+        id: VALID_UUID,
+        paymentNotifiedAt: null,
+        memberId: 'member-1',
+        eventId: 'event-1',
+      });
+    const findUnique = jest.fn()
+      .mockResolvedValueOnce({ id: 'event-1', paymentNotifyEnabled: false, paymentNotifyTemplate: null, title: 'テスト' })
+      .mockResolvedValueOnce({ id: 'member-1', lineUserId: 'U_test' })
+      .mockResolvedValueOnce({ id: 'tenant-1', lineChannelAccessToken: 'token' });
+    const update = jest.fn().mockResolvedValue({});
+    const ctrl = new StripeWebhookController(
+      {} as never,
+      {
+        tenant: { findFirst },
+        reservation: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst,
+          update,
+        },
+        event: { findUnique },
+        member: { findUnique },
+      } as never,
+      mockLineMessaging as never,
+    );
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_test',
+          payment_status: 'paid',
+          amount_total: 2000,
+          payment_intent: 'pi_test',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(mockLineMessaging.sendPaymentComplete).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 });

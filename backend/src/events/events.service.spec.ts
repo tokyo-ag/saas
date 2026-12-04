@@ -206,6 +206,42 @@ describe('EventsService date validation', () => {
     expect(prisma.event.update).not.toHaveBeenCalled();
   });
 
+  it('allows editing payment-only fields on a collabReadOnly event', async () => {
+    prisma.event.findFirst.mockResolvedValue({
+      id: 'event-collab',
+      tenantId: 'tenant-1',
+      title: '合同交流会',
+      heldAt: new Date('2026-06-12T11:00:00.000Z'),
+      endAt: new Date('2026-06-12T13:00:00.000Z'),
+      remindAt: null,
+      collabReadOnly: true,
+      paymentTiming: 'advance',
+    });
+
+    // 決済フィールドのみの更新は許可される
+    await expect(
+      service.update('tenant-1', 'event-collab', { price: 2000, paymentRequired: true }),
+    ).resolves.toBeDefined();
+  });
+
+  it('rejects editing non-payment fields on a collabReadOnly event', async () => {
+    prisma.event.findFirst.mockResolvedValue({
+      id: 'event-collab',
+      tenantId: 'tenant-1',
+      title: '合同交流会',
+      heldAt: new Date('2026-06-12T11:00:00.000Z'),
+      endAt: new Date('2026-06-12T13:00:00.000Z'),
+      remindAt: null,
+      collabReadOnly: true,
+    });
+
+    // タイトル変更はコラボ閲覧専用イベントでは禁止
+    await expect(
+      service.update('tenant-1', 'event-collab', { title: '変更後', price: 2000 }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prisma.event.update).not.toHaveBeenCalled();
+  });
+
   it('syncs reminder settings from the collaboration applicant to every read-only recipient event', async () => {
     prisma.collabEventLink.findUnique.mockResolvedValue({
       collabGroupId: 'collab-group-1',

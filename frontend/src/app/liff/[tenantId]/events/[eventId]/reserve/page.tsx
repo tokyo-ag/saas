@@ -89,6 +89,8 @@ function ReservePageInner() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [myReservation, setMyReservation] = useState<LiffReservation | null>(null);
+  // 'both' paymentTiming 時の支払い方法選択
+  const [paymentChoice, setPaymentChoice] = useState<'advance' | 'door' | null>(null);
   const [reservationMessageText, setReservationMessageText] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
 
@@ -393,6 +395,12 @@ function ReservePageInner() {
     setSubmitting(true);
     try {
       syncLiffApiToken();
+      // 'both' の場合、選択が必要
+      if (event?.paymentTiming === 'both' && !paymentChoice) {
+        setError('支払い方法を選択してください');
+        setSubmitting(false);
+        return;
+      }
       const body = {
         eventId,
         ...(profile?.name && { name: profile.name }),
@@ -402,6 +410,7 @@ function ReservePageInner() {
         ...(profile?.comment && { comment: profile.comment }),
         ...(liffProfile?.displayName && { lineDisplayName: liffProfile.displayName }),
         ...(liffProfile?.pictureUrl && { linePictureUrl: liffProfile.pictureUrl }),
+        ...(event?.paymentTiming === 'both' && paymentChoice ? { paymentChoice } : {}),
       };
       const result = await api.liff.reserve(tenantId, body);
       // 予約成功時はリダイレクトループ防止のためlocalStorageを必ずクリア
@@ -741,14 +750,42 @@ function ReservePageInner() {
             LINEで友達追加して予約する
           </a>
         ) : (
-          <button
-            onClick={() => submit()}
-            disabled={submitting}
-            className="w-full py-4 rounded-2xl font-bold text-base disabled:opacity-50 active:opacity-90 transition-colors shadow-sm"
-            style={{ backgroundColor: solidAccentColor, color: readableTextColor(solidAccentColor) }}
-          >
-            {submitting ? '送信中...' : '予約する'}
-          </button>
+          <>
+            {event?.paymentTiming === 'both' && (
+              <div className="w-full rounded-2xl border border-gray-200 bg-white p-4">
+                <p className="text-sm font-bold text-gray-700 mb-3">支払い方法を選択</p>
+                <div className="flex flex-col gap-2">
+                  {[
+                    { value: 'advance' as const, label: '事前決済（オンライン支払い）', sub: event.advancePrice != null ? `¥${event.advancePrice.toLocaleString('ja-JP')}` : undefined },
+                    { value: 'door' as const, label: '当日払い', sub: `¥${event.price.toLocaleString('ja-JP')}` },
+                  ].map(({ value, label, sub }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setPaymentChoice(value)}
+                      className={`flex items-center justify-between w-full rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
+                        paymentChoice === value
+                          ? 'border-transparent text-white'
+                          : 'border-gray-200 text-gray-700 bg-white'
+                      }`}
+                      style={paymentChoice === value ? { backgroundColor: solidAccentColor } : {}}
+                    >
+                      <span>{label}</span>
+                      {sub && <span className="text-xs opacity-80">{sub}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <button
+              onClick={() => submit()}
+              disabled={submitting || (event?.paymentTiming === 'both' && !paymentChoice)}
+              className="w-full py-4 rounded-2xl font-bold text-base disabled:opacity-50 active:opacity-90 transition-colors shadow-sm"
+              style={{ backgroundColor: solidAccentColor, color: readableTextColor(solidAccentColor) }}
+            >
+              {submitting ? '送信中...' : event?.paymentTiming === 'both' && paymentChoice === 'advance' ? '事前決済で予約する' : '予約する'}
+            </button>
+          </>
         )}
       </div>
       </div>

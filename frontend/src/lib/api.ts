@@ -642,6 +642,16 @@ export const api = {
       request<{ success: boolean }>(`/admin/subscriptions/plans/${id}`, { method: 'DELETE' }),
     listMembers: () =>
       request<MemberSubscriptionRecord[]>('/admin/subscriptions/members'),
+    listInvoices: () =>
+      request<InvoiceRecord[]>('/admin/subscriptions/invoices'),
+  },
+  refunds: {
+    list: () => request<RefundRecord[]>('/admin/refunds'),
+    create: (data: { reservationId: string; amount: number; reason?: string }) =>
+      request<RefundRecord>('/admin/refunds', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
   },
   liffSubscriptions: {
     get: (tenantId: string) =>
@@ -948,6 +958,10 @@ export interface LiffEvent {
   priceMale?: number | null;
   priceFemale?: number | null;
   paymentRequired: boolean;
+  paymentTiming?: string | null;
+  advancePrice?: number | null;
+  advancePriceMale?: number | null;
+  advancePriceFemale?: number | null;
   reservedCount: number;
   reservedCountMale?: number;
   reservedCountFemale?: number;
@@ -1256,8 +1270,10 @@ export interface MemberSubscriptionRecord {
   id: string;
   memberId: string;
   memberName: string;
+  memberGender?: string | null;
   planId: string;
   planName: string;
+  monthlyPrice: number;
   status: string;
   currentPeriodEnd?: string | null;
   cancelledAt?: string | null;
@@ -1284,6 +1300,39 @@ export interface LiffSubscriptionData {
   }[];
   activeSubscribedPlanIds: string[];
   memberPricing: { priceMale?: number; priceFemale?: number };
+}
+
+export interface RefundRecord {
+  id: string;
+  reservationId: string;
+  tenantId: string;
+  stripeRefundId?: string | null;
+  amount: number;
+  reason?: string | null;
+  status: string;
+  refundedAt?: string | null;
+  adminAccountId: string;
+  createdAt: string;
+  reservation?: {
+    id: string;
+    stripePaymentIntentId?: string | null;
+    finalPrice?: number | null;
+    event?: { title: string; heldAt: string } | null;
+    member?: { name: string } | null;
+  };
+}
+
+export interface InvoiceRecord {
+  id: string;
+  status: string | null;
+  amount_paid: number;
+  amount_due: number;
+  currency: string;
+  created: number;
+  period_end: number;
+  customer_email?: string | null;
+  hosted_invoice_url?: string | null;
+  subscription?: string | null;
 }
 
 // ---- ヘルパー関数 ----
@@ -1824,6 +1873,9 @@ export interface StaffViewReservation {
   reservedAt: string;
   tenantId?: string | null;
   isDuplicate?: boolean;
+  paymentMethod?: string | null;
+  finalPrice?: number | null;
+  doorCollectionAmount?: number | null;
 }
 
 export interface StaffViewGenderSummary {

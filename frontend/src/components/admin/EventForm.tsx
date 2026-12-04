@@ -31,7 +31,12 @@ type EventFormData = {
   priceMale: string;
   priceFemale: string;
   advancePrice: string;
+  advancePriceMale: string;
+  advancePriceFemale: string;
+  advanceDiscountEnabled: boolean;
   paymentTiming: 'onsite' | 'prepay' | 'both';
+  paymentNotifyEnabled: boolean;
+  paymentNotifyTemplate: string;
   notifyOnReserve: boolean;
   flexMessageEnabled: boolean;
   followFlexEnabled: boolean;
@@ -420,7 +425,12 @@ export default function EventForm({
     priceMale: initial?.priceMale?.toString() ?? '0',
     priceFemale: initial?.priceFemale?.toString() ?? '0',
     advancePrice: initial?.advancePrice?.toString() ?? '',
+    advancePriceMale: (initial as { advancePriceMale?: number | null } | undefined)?.advancePriceMale?.toString() ?? '',
+    advancePriceFemale: (initial as { advancePriceFemale?: number | null } | undefined)?.advancePriceFemale?.toString() ?? '',
+    advanceDiscountEnabled: (initial as { advanceDiscountEnabled?: boolean } | undefined)?.advanceDiscountEnabled ?? false,
     paymentTiming: (initial?.paymentTiming ?? 'onsite') as 'onsite' | 'prepay' | 'both',
+    paymentNotifyEnabled: (initial as { paymentNotifyEnabled?: boolean } | undefined)?.paymentNotifyEnabled ?? false,
+    paymentNotifyTemplate: (initial as { paymentNotifyTemplate?: string | null } | undefined)?.paymentNotifyTemplate ?? '',
     notifyOnReserve: initial?.notifyOnReserve ?? true,
     flexMessageEnabled: initial?.flexMessageEnabled ?? false,
     followFlexEnabled: initial?.followFlexEnabled ?? false,
@@ -746,8 +756,13 @@ export default function EventForm({
       priceMale: form.priceMode === 'gender' ? numOrNull(form.priceMale) : null,
       priceFemale: form.priceMode === 'gender' ? numOrNull(form.priceFemale) : null,
       advancePrice: form.paymentTiming !== 'onsite' && form.advancePrice !== '' ? numOrNull(form.advancePrice) : null,
-      paymentRequired: form.paymentTiming === 'prepay',
+      advancePriceMale: form.paymentTiming !== 'onsite' && form.priceMode === 'gender' && form.advancePriceMale !== '' ? numOrNull(form.advancePriceMale) : null,
+      advancePriceFemale: form.paymentTiming !== 'onsite' && form.priceMode === 'gender' && form.advancePriceFemale !== '' ? numOrNull(form.advancePriceFemale) : null,
+      advanceDiscountEnabled: form.paymentTiming !== 'onsite' && form.advanceDiscountEnabled,
+      paymentRequired: form.paymentTiming === 'prepay' || form.paymentTiming === 'both',
       paymentTiming: form.paymentTiming,
+      paymentNotifyEnabled: form.paymentTiming !== 'onsite' && form.paymentNotifyEnabled,
+      paymentNotifyTemplate: form.paymentTiming !== 'onsite' && form.paymentNotifyEnabled ? (form.paymentNotifyTemplate || null) : null,
       notifyOnReserve: form.notifyOnReserve,
       flexMessageEnabled: form.flexMessageEnabled,
       followFlexEnabled: form.followFlexEnabled,
@@ -1214,21 +1229,90 @@ export default function EventForm({
               </p>
             )}
             {(form.paymentTiming === 'prepay' || form.paymentTiming === 'both') && (
-              <div className="mt-3">
-                <p className="mb-1 text-xs font-medium text-gray-600">事前決済 割引金額（COMIU PAY）</p>
-                <div className="flex max-w-44 items-center gap-2">
-                  <span className="text-sm text-gray-500">¥</span>
+              <div className="mt-3 space-y-3">
+                {form.priceMode === 'gender' ? (
+                  <>
+                    <p className="text-xs font-medium text-gray-600">事前決済料金（男女別）</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="mb-1 text-[11px] text-gray-500">男性</p>
+                        <div className="flex items-center gap-1">
+                          <span className="text-sm text-gray-500">¥</span>
+                          <input
+                            type="number" min={0} step={100}
+                            placeholder={form.priceMale || '0'}
+                            value={form.advancePriceMale}
+                            onChange={(e) => set('advancePriceMale', e.target.value)}
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[11px] text-gray-500">女性</p>
+                        <div className="flex items-center gap-1">
+                          <span className="text-sm text-gray-500">¥</span>
+                          <input
+                            type="number" min={0} step={100}
+                            placeholder={form.priceFemale || '0'}
+                            value={form.advancePriceFemale}
+                            onChange={(e) => set('advancePriceFemale', e.target.value)}
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-gray-400">空欄なら通常金額を使用します</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mb-1 text-xs font-medium text-gray-600">事前決済 割引金額（COMIU PAY）</p>
+                    <div className="flex max-w-44 items-center gap-2">
+                      <span className="text-sm text-gray-500">¥</span>
+                      <input
+                        type="number" min={0} step={100}
+                        placeholder={form.price || '0'}
+                        value={form.advancePrice}
+                        onChange={(e) => set('advancePrice', e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    {form.price && form.advancePrice && Number(form.advancePrice) < Number(form.price) && (
+                      <p className="text-[11px] text-green-600">
+                        ¥{(Number(form.price) - Number(form.advancePrice)).toLocaleString()} 割引
+                      </p>
+                    )}
+                    <p className="mt-1 text-[11px] text-gray-400">空欄なら通常金額をそのまま使用します</p>
+                  </>
+                )}
+                <label className="flex items-center gap-2 cursor-pointer">
                   <input
-                    type="number"
-                    min={0}
-                    step={100}
-                    placeholder={form.price || '0'}
-                    value={form.advancePrice}
-                    onChange={(e) => set('advancePrice', e.target.value)}
-                    className={inputClass}
+                    type="checkbox"
+                    checked={form.advanceDiscountEnabled}
+                    onChange={(e) => set('advanceDiscountEnabled', e.target.checked)}
+                    className="accent-[#06C755]"
                   />
+                  <span className="text-xs text-gray-700">サブスク会員にも事前料金を適用する</span>
+                </label>
+                <div>
+                  <label className="flex items-center gap-2 cursor-pointer mb-1">
+                    <input
+                      type="checkbox"
+                      checked={form.paymentNotifyEnabled}
+                      onChange={(e) => set('paymentNotifyEnabled', e.target.checked)}
+                      className="accent-[#06C755]"
+                    />
+                    <span className="text-xs text-gray-700">決済完了時にLINE通知を送る</span>
+                  </label>
+                  {form.paymentNotifyEnabled && (
+                    <textarea
+                      value={form.paymentNotifyTemplate}
+                      onChange={(e) => set('paymentNotifyTemplate', e.target.value)}
+                      rows={3}
+                      placeholder={`【{title}】\n決済が完了しました。\n金額：{amount}\nご参加お待ちしております！`}
+                      className="w-full border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#06C755] resize-none text-gray-700"
+                    />
+                  )}
                 </div>
-                <p className="mt-1 text-[11px] text-gray-400">空欄なら通常金額をそのまま使用します</p>
               </div>
             )}
           </div>

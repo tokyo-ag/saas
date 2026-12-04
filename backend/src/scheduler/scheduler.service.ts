@@ -99,6 +99,8 @@ export class SchedulerService {
               gender: r.member.gender,
               includeDescriptionByDefault:
                 !event.reminderMessageTemplate?.trim(),
+              doorCollectionAmount:
+                r.paymentMethod === 'door' ? r.doorCollectionAmount : null,
             },
           );
         }
@@ -113,6 +115,80 @@ export class SchedulerService {
       this.logger.log(
         `Sent ${reservations.length} reminders for event: ${event.title}`,
       );
+    }
+  }
+
+  // 毎分実行：決済完了通知の失敗リトライ（最大3回、5分間隔）
+  @Cron(CronExpression.EVERY_MINUTE)
+  async retryPaymentNotifications() {
+    const now = new Date();
+    const MAX_RETRY = 3;
+
+    const reservations = await this.prisma.reservation.findMany({
+      where: {
+        paymentNotifiedAt: null,
+        paymentNotifyRetryAt: { lte: now },
+        paymentNotifyRetryCount: { lt: MAX_RETRY },
+        paymentNotifyFailedAt: null,
+      },
+      include: {
+        event: {
+          select: {
+            title: true,
+            paymentNotifyEnabled: true,
+            paymentNotifyTemplate: true,
+          },
+        },
+        member: { select: { lineUserId: true } },
+      },
+    });
+
+    for (const r of reservations) {
+      if (!r.event.paymentNotifyEnabled) continue;
+
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: r.tenantId },
+        select: { lineChannelAccessToken: true },
+      });
+      if (!tenant?.lineChannelAccessToken || !r.member.lineUserId) continue;
+
+      try {
+        // 並行実行・Webhook再送による重複防止: 送信直前に再確認
+        const fresh = await this.prisma.reservation.findUnique({
+          where: { id: r.id },
+          select: { paymentNotifiedAt: true },
+        });
+        if (fresh?.paymentNotifiedAt) continue;
+
+        await this.lineMessaging.sendPaymentComplete(
+          tenant.lineChannelAccessToken,
+          r.member.lineUserId,
+          r.event.title,
+          r.finalPrice ?? 0,
+          r.event.paymentNotifyTemplate,
+        );
+        await this.prisma.reservation.update({
+          where: { id: r.id },
+          data: { paymentNotifiedAt: now, paymentNotifyRetryAt: null },
+        });
+        this.logger.log(`[RetryNotify] 送信成功 res=${r.id}`);
+      } catch (err) {
+        const nextCount = r.paymentNotifyRetryCount + 1;
+        if (nextCount >= MAX_RETRY) {
+          await this.prisma.reservation.update({
+            where: { id: r.id },
+            data: { paymentNotifyRetryCount: nextCount, paymentNotifyFailedAt: now },
+          });
+          this.logger.warn(`[RetryNotify] 最大リトライ到達 res=${r.id}`);
+        } else {
+          const nextRetryAt = new Date(now.getTime() + 5 * 60 * 1000);
+          await this.prisma.reservation.update({
+            where: { id: r.id },
+            data: { paymentNotifyRetryCount: nextCount, paymentNotifyRetryAt: nextRetryAt },
+          });
+          this.logger.warn(`[RetryNotify] リトライ${nextCount}回目失敗 res=${r.id}`, err);
+        }
+      }
     }
   }
 }

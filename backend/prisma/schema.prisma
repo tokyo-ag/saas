@@ -91,6 +91,7 @@ model Tenant {
   tenantReviews       TenantReview[]
   subscriptionPlans   SubscriptionPlan[]
   memberSubscriptions MemberSubscription[]
+  refunds             Refund[]
 
   @@map("tenants")
 }
@@ -308,8 +309,13 @@ model Event {
   priceMale                  Int?        @map("price_male")
   priceFemale                Int?        @map("price_female")
   advancePrice               Int?        @map("advance_price")
+  advancePriceMale           Int?        @map("advance_price_male")
+  advancePriceFemale         Int?        @map("advance_price_female")
+  advanceDiscountEnabled     Boolean     @default(false) @map("advance_discount_enabled")
   paymentRequired            Boolean     @default(false) @map("payment_required")
   paymentTiming              String      @default("onsite") @map("payment_timing")
+  paymentNotifyEnabled       Boolean     @default(false) @map("payment_notify_enabled")
+  paymentNotifyTemplate      String?     @map("payment_notify_template") @db.Text
   notifyOnReserve            Boolean     @default(true) @map("notify_on_reserve")
   flexMessageEnabled         Boolean     @default(false) @map("flex_message_enabled")
   followFlexEnabled          Boolean     @default(false) @map("follow_flex_enabled")
@@ -452,6 +458,16 @@ model Reservation {
   stripePaymentIntentId   String?           @map("stripe_payment_intent_id") @db.VarChar(100)
   stripeCheckoutSessionId String?           @map("stripe_checkout_session_id") @db.VarChar(100)
   paidAt                  DateTime?         @map("paid_at")
+  paymentMethod           String?           @map("payment_method") @db.VarChar(20)
+  regularPrice            Int?              @map("regular_price")
+  discountAmount          Int?              @map("discount_amount")
+  finalPrice              Int?              @map("final_price")
+  doorCollectionAmount    Int?              @map("door_collection_amount")
+  paymentNotifiedAt       DateTime?         @map("payment_notified_at")
+  paymentStatus           String?           @map("payment_status") @db.VarChar(30)
+  paymentNotifyRetryCount Int               @default(0) @map("payment_notify_retry_count")
+  paymentNotifyRetryAt    DateTime?         @map("payment_notify_retry_at")
+  paymentNotifyFailedAt   DateTime?         @map("payment_notify_failed_at")
   reservedAt              DateTime          @default(now()) @map("reserved_at")
   referrer                String?           @db.VarChar(100)
   staffNote               String?           @map("staff_note") @db.Text
@@ -460,6 +476,7 @@ model Reservation {
   member Member @relation(fields: [memberId], references: [id])
 
   collabDuplicateOverride CollabDuplicateOverride?
+  refunds                 Refund[]
 
   // A partial unique index on (event_id, member_id) for non-cancelled rows is
   // managed in SQL migration 20261002000000_prevent_duplicate_active_reservations.
@@ -590,6 +607,27 @@ model MemberSubscription {
   @@index([tenantId, status])
   @@index([stripeSubscriptionId])
   @@map("member_subscriptions")
+}
+
+model Refund {
+  id             String    @id @default(uuid())
+  reservationId  String    @map("reservation_id")
+  tenantId       String    @map("tenant_id")
+  stripeRefundId String?   @unique @map("stripe_refund_id") @db.VarChar(100)
+  amount         Int
+  reason         String?   @db.Text
+  status         String    @default("pending") @db.VarChar(20)
+  refundedAt     DateTime? @map("refunded_at")
+  adminAccountId String    @map("admin_account_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([reservationId])
+  @@index([tenantId])
+  @@map("refunds")
 }
 
 model OAuthState {

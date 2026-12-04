@@ -15,6 +15,7 @@ import Stripe from 'stripe';
 import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { LineMessagingService } from '../line-messaging/line-messaging.service';
 
 type StripeEvent = ReturnType<StripeService['constructEvent']>;
 
@@ -25,6 +26,7 @@ export class StripeWebhookController {
   constructor(
     private stripe: StripeService,
     private prisma: PrismaService,
+    private lineMessaging: LineMessagingService,
   ) {}
 
   private planFromPriceId(priceId: string | null | undefined): Plan | null {
@@ -267,10 +269,16 @@ export class StripeWebhookController {
             data: {
               status: ReservationStatus.reserved,
               paidAt: new Date(),
+              paymentStatus: 'paid',
               stripePaymentIntentId:
                 (session.payment_intent as string | null) ?? null,
             },
           });
+
+          // 決済完了通知（paymentNotifyEnabled かつ未送信の場合のみ）
+          await this.sendPaymentNotifyIfEnabled(reservationId, tenant.id, session.amount_total).catch(
+            err => this.logger.error(`[Connect] Payment notify failed res=${reservationId}`, err),
+          );
         }
         // reservationId がない場合は COMIUペイ決済リンク: 予約レコードなし、ログのみ
       }
@@ -340,7 +348,7 @@ export class StripeWebhookController {
             tenantId: tenant.id,
             status: ReservationStatus.waiting_payment,
           },
-          data: { status: ReservationStatus.cancelled },
+          data: { status: ReservationStatus.cancelled, paymentStatus: 'failed' },
         });
       }
     }
@@ -368,7 +376,7 @@ export class StripeWebhookController {
               tenantId: tenant.id,
               status: ReservationStatus.waiting_payment,
             },
-            data: { status: ReservationStatus.cancelled },
+            data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
           });
         }
       }
@@ -582,9 +590,15 @@ export class StripeWebhookController {
           data: {
             status: ReservationStatus.reserved,
             paidAt: new Date(),
+            paymentStatus: 'paid',
             stripePaymentIntentId: session.payment_intent ?? session.id,
           },
         });
+
+        const sessionObj = event.data.object as { amount_total?: number | null };
+        await this.sendPaymentNotifyIfEnabled(reservationId, tenantId, sessionObj.amount_total).catch(
+          err => this.logger.error(`[Direct] Payment notify failed res=${reservationId}`, err),
+        );
       }
     }
 
@@ -606,11 +620,68 @@ export class StripeWebhookController {
             tenantId,
             status: ReservationStatus.waiting_payment,
           },
-          data: { status: ReservationStatus.cancelled },
+          data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
         });
       }
     }
 
     return { received: true };
+  }
+
+  // ─── 決済完了通知（Connect/Direct 共通） ────────────────────────────────────
+  private async sendPaymentNotifyIfEnabled(
+    reservationId: string,
+    tenantId: string,
+    amountTotal: number | null | undefined,
+  ): Promise<void> {
+    const reservation = await this.prisma.reservation.findFirst({
+      where: { id: reservationId, tenantId },
+      select: { id: true, paymentNotifiedAt: true, memberId: true, eventId: true },
+    });
+    if (!reservation || reservation.paymentNotifiedAt) return;
+
+    const [event, member, tenant] = await Promise.all([
+      this.prisma.event.findUnique({
+        where: { id: reservation.eventId },
+        select: { title: true, paymentNotifyEnabled: true, paymentNotifyTemplate: true },
+      }),
+      this.prisma.member.findUnique({
+        where: { id: reservation.memberId },
+        select: { lineUserId: true },
+      }),
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { lineChannelAccessToken: true },
+      }),
+    ]);
+
+    if (!event?.paymentNotifyEnabled) return;
+    if (!tenant?.lineChannelAccessToken || !member?.lineUserId) return;
+
+    try {
+      await this.lineMessaging.sendPaymentComplete(
+        tenant.lineChannelAccessToken,
+        member.lineUserId,
+        event.title,
+        amountTotal ?? 0,
+        event.paymentNotifyTemplate,
+      );
+      await this.prisma.reservation.update({
+        where: { id: reservationId },
+        data: { paymentNotifiedAt: new Date(), paymentNotifyRetryAt: null },
+      });
+    } catch (err) {
+      this.logger.error(`[PaymentNotify] LINE送信失敗 res=${reservationId}`, err);
+      // 5分後にリトライをスケジュール（retryCount=0 → 初回失敗）
+      const retryAt = new Date(Date.now() + 5 * 60 * 1000);
+      await this.prisma.reservation.update({
+        where: { id: reservationId },
+        data: {
+          paymentNotifyRetryCount: { increment: 1 },
+          paymentNotifyRetryAt: retryAt,
+        },
+      });
+      throw err;
+    }
   }
 }

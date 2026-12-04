@@ -155,6 +155,32 @@ export class SubscriptionController {
     });
   }
 
+  // ─── 請求履歴 ─────────────────────────────────────────────────────────────
+
+  @Get('invoices')
+  async listInvoices(@TenantId() tenantId: string) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { stripeAccountId: true },
+    });
+    if (!tenant?.stripeAccountId) return [];
+    const result = await this.stripe.listConnectInvoices(tenant.stripeAccountId);
+    // subscriptionフィールドがあるもののみ（サブスク以外の請求を除外）
+    return result.data.filter(inv => !!(inv as { subscription?: unknown }).subscription).map(inv => ({
+      id: inv.id,
+      status: inv.status,
+      amount_paid: inv.amount_paid,
+      amount_due: inv.amount_due,
+      currency: inv.currency,
+      created: inv.created,
+      period_end: inv.period_end,
+      customer_email: inv.customer_email,
+      hosted_invoice_url: inv.hosted_invoice_url,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      subscription: typeof (inv as any).subscription === 'string' ? (inv as any).subscription : ((inv as any).subscription as { id?: string } | null)?.id ?? null,
+    }));
+  }
+
   // ─── 会員サブスク一覧 ──────────────────────────────────────────────────────
 
   @Get('members')

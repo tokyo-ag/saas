@@ -176,6 +176,7 @@ function ReservationList({ reservations, event, token, eventId, onReassign }: {
               {event.levelEnabled && <th className="px-6 py-3 text-left">レベル</th>}
               <th className="px-6 py-3 text-left">回答</th>
               <th className="px-6 py-3 text-left">予約日時</th>
+              <th className="px-6 py-3 text-left">支払</th>
               <th className="px-6 py-3 text-left">ステータス</th>
               {isCollab && <th className="px-6 py-3 text-left">団体振り分け</th>}
             </tr>
@@ -208,6 +209,13 @@ function ReservationList({ reservations, event, token, eventId, onReassign }: {
                   ))}
                 </td>
                 <td className="px-6 py-4 text-xs text-gray-500">{formatDate(r.reservedAt)}</td>
+                <td className="px-6 py-4 text-xs text-gray-600">
+                  {r.doorCollectionAmount != null && r.doorCollectionAmount > 0 ? (
+                    <span className="font-medium text-orange-600">当日払 ¥{r.doorCollectionAmount.toLocaleString()}</span>
+                  ) : r.paymentMethod === 'advance' && r.finalPrice != null ? (
+                    <span className="text-green-600">事前決済済 ¥{r.finalPrice.toLocaleString()}</span>
+                  ) : null}
+                </td>
                 <td className="px-6 py-4">
                   <ReservationBadge status={r.status} />
                 </td>

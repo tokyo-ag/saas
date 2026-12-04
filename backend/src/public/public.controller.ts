@@ -540,6 +540,9 @@ export class PublicController {
         reservedAt: r.reservedAt,
         tenantId: assignedTenantId,
         isDuplicate: override?.isDuplicate ?? autoDupIds.has(r.id),
+        paymentMethod: r.paymentMethod ?? null,
+        finalPrice: r.finalPrice ?? null,
+        doorCollectionAmount: r.doorCollectionAmount ?? null,
       };
     });
 

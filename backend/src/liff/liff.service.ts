@@ -30,6 +30,8 @@ export class CreateReservationDto {
   @IsOptional() customAnswers?: Record<string, string | string[]>;
   @IsOptional() @IsString() lineDisplayName?: string;
   @IsOptional() @IsString() linePictureUrl?: string;
+  // 'both' paymentTiming 時にユーザーが選択した支払い方法
+  @IsOptional() @IsString() paymentChoice?: 'advance' | 'door';
 }
 
 function hasCustomAnswer(value: string | string[] | undefined): boolean {
@@ -602,12 +604,34 @@ export class LiffService {
             ? event.priceFemale
             : Math.max(event.priceMale, event.priceFemale)
         : event.price;
-    // prepay タイミングかつ advancePrice が設定されている場合は割引価格を使用
-    const effectivePrice =
-      (event as { advancePrice?: number | null }).advancePrice != null &&
-      event.paymentTiming === 'prepay'
-        ? (event as { advancePrice: number }).advancePrice
-        : basePrice;
+
+    // 事前決済料金（男女別 → 一律の順で優先）
+    const advPriceMale = (event as { advancePriceMale?: number | null }).advancePriceMale;
+    const advPriceFemale = (event as { advancePriceFemale?: number | null }).advancePriceFemale;
+    const advPriceMixed = (event as { advancePrice?: number | null }).advancePrice;
+    const advancePrice: number | null =
+      advPriceMale != null && advPriceFemale != null
+        ? member.gender === '男性'
+          ? advPriceMale
+          : member.gender === '女性'
+            ? advPriceFemale
+            : Math.max(advPriceMale, advPriceFemale)
+        : advPriceMixed ?? null;
+
+    if (event.paymentTiming === 'both' && !dto.paymentChoice) {
+      throw new BadRequestException(
+        '支払い方法を選択してください（事前決済または当日払い）',
+      );
+    }
+    const resolvedPaymentChoice =
+      event.paymentTiming === 'both'
+        ? dto.paymentChoice!
+        : event.paymentTiming === 'prepay'
+          ? 'advance'
+          : 'door';
+
+    const usesAdvance = resolvedPaymentChoice === 'advance' && advancePrice != null;
+    const effectivePrice = usesAdvance ? advancePrice : basePrice;
 
     // イベント単位で定員判定と保存を直列化し、空いた枠は予約操作の先着順で確定する。
     const slotReservation = await this.prisma
@@ -710,9 +734,12 @@ export class LiffService {
             );
           }
 
+          // 'both'+'door' または 'onsite' は即時reserved; 事前決済選択時のみ waiting_payment
+          const requiresOnlinePayment =
+            event.paymentRequired && effectivePrice > 0 && resolvedPaymentChoice === 'advance';
           const status: ReservationStatus = event.bellApprovalRequired
             ? ReservationStatus.pending_approval
-            : event.paymentRequired && effectivePrice > 0
+            : requiresOnlinePayment
               ? ReservationStatus.waiting_payment
               : ReservationStatus.reserved;
           if (status === ReservationStatus.waiting_payment) {
@@ -727,6 +754,24 @@ export class LiffService {
             }
           }
 
+          // pricing snapshot
+          const paymentStatus: string =
+            !event.paymentRequired || effectivePrice === 0
+              ? 'not_required'
+              : resolvedPaymentChoice === 'door'
+                ? 'unpaid'
+                : requiresOnlinePayment
+                  ? 'waiting'
+                  : 'unpaid';
+          const pricingSnapshot = {
+            paymentMethod: resolvedPaymentChoice === 'advance' ? 'advance' : 'door',
+            regularPrice: basePrice,
+            discountAmount: basePrice - effectivePrice,
+            finalPrice: effectivePrice,
+            doorCollectionAmount: resolvedPaymentChoice === 'door' ? effectivePrice : null,
+            paymentStatus,
+          };
+
           const reservation = existing
             ? await tx.reservation.update({
                 where: { id: existing.id },
@@ -736,6 +781,7 @@ export class LiffService {
                   reservedAt: new Date(),
                   stripePaymentIntentId: null,
                   paidAt: null,
+                  ...pricingSnapshot,
                 },
               })
             : await tx.reservation.create({
@@ -745,6 +791,7 @@ export class LiffService {
                   memberId: member.id,
                   status,
                   waitlistOrder: null,
+                  ...pricingSnapshot,
                 },
               });
 

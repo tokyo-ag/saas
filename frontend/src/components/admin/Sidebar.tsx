@@ -33,6 +33,7 @@ export default function Sidebar() {
     { href: '/admin/members', label: '参加者名簿', icon: 'U' },
     { href: '/admin/mobile-manage', label: '超簡単モバイル管理', icon: 'M' },
     { href: '/admin/comiu-pay', label: 'COMIU PAY', icon: '¥' },
+    { href: '/admin/subscriptions', label: 'サブスク会員', icon: '月' },
     { href: '/admin/settings', label: '設定', icon: 'S' },
   ];
 

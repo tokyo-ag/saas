@@ -12,6 +12,7 @@ type EventMessageDetails = {
   maleDelayMinutes?: number | null;
   gender?: string | null;
   includeDescriptionByDefault?: boolean;
+  doorCollectionAmount?: number | null;
   imageUrl?: string | null;
   tenantName?: string | null;
   liffEventUrl?: string | null;
@@ -487,6 +488,25 @@ export class LineMessagingService {
     await this.sendPushMessage(accessToken, lineUserId, text);
   }
 
+  async sendPaymentComplete(
+    accessToken: string,
+    lineUserId: string,
+    eventTitle: string,
+    amount: number,
+    customTemplate?: string | null,
+  ): Promise<void> {
+    let text: string;
+    if (customTemplate?.trim()) {
+      text = this.applyTemplate(customTemplate, {
+        title: eventTitle,
+        amount: `¥${amount.toLocaleString('ja-JP')}`,
+      });
+    } else {
+      text = `【${eventTitle}】\n決済が完了しました。\n金額：¥${amount.toLocaleString('ja-JP')}\nご参加お待ちしております！`;
+    }
+    await this.sendPushMessage(accessToken, lineUserId, text);
+  }
+
   // 実際に送信される前日・当日リマインド文面を、送信せずに組み立てる。
   composeRemindMessage(
     eventTitle: string,
@@ -497,11 +517,10 @@ export class LineMessagingService {
   ): string {
     const dateStr = this.formatDate(heldAt, details.endAt, details.maleDelayMinutes, details.gender);
     const locationStr = this.formatLocation(location, details.locationUrl);
-    const priceStr = this.formatPrice(
-      details.price,
-      details.priceMale,
-      details.priceFemale,
-    );
+    const doorAmount = details.doorCollectionAmount;
+    const priceStr = doorAmount != null && doorAmount > 0
+      ? `¥${doorAmount.toLocaleString()}（当日払い）`
+      : this.formatPrice(details.price, details.priceMale, details.priceFemale);
     const effectiveDescription = this.formatDescription(
       details.description,
       details.descriptionMale,
