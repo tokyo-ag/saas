@@ -39,7 +39,6 @@ function ConnectSection() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [oauthStarting, setOauthStarting] = useState(false);
   const [actionError, setActionError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const searchParams = useSearchParams();
@@ -61,23 +60,11 @@ function ConnectSection() {
     setStarting(true);
     setActionError('');
     try {
-      const { url } = await api.tenant.connectOnboard();
+      const { url } = await api.tenant.connectOAuthUrl();
       window.location.href = url;
     } catch {
       setActionError('Stripe連携の開始に失敗しました。しばらく経ってから再試行してください。');
       setStarting(false);
-    }
-  }
-
-  async function handleOAuthConnect() {
-    setOauthStarting(true);
-    setActionError('');
-    try {
-      const { url } = await api.tenant.connectOAuthUrl();
-      window.location.href = url;
-    } catch {
-      setActionError('既存アカウント連携の開始に失敗しました。しばらく経ってから再試行してください。');
-      setOauthStarting(false);
     }
   }
 
@@ -127,37 +114,26 @@ function ConnectSection() {
           </div>
         )}
         <p className="mb-4 text-xs text-gray-500 leading-relaxed">
-          参加者からの事前決済を受け取るには、Stripeアカウントとの連携が必要です。
-          既存のStripeアカウントをお持ちの方も、新規の方も利用できます。
+          参加費や月会費を受け取るために、Stripeを連携してください。すでにStripeをご利用の方も、新規登録の方も、こちらからお手続きいただけます。
         </p>
         <div className="mb-4 flex items-center gap-2 text-sm text-gray-500">
           <span className="h-2 w-2 rounded-full bg-gray-300 inline-block" />
           未連携
         </div>
         {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            onClick={handleConnect}
-            disabled={starting || oauthStarting}
-            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
-          >
-            {starting ? '処理中...' : '新規でStripe登録して連携する'}
-          </button>
-          <button
-            onClick={handleOAuthConnect}
-            disabled={starting || oauthStarting}
-            className="rounded-lg border border-[#635BFF] px-4 py-2 text-sm font-medium text-[#635BFF] hover:bg-purple-50 disabled:opacity-50"
-          >
-            {oauthStarting ? '処理中...' : '既存のStripeアカウントで連携する'}
-          </button>
-        </div>
+        <button
+          onClick={handleConnect}
+          disabled={starting}
+          className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+        >
+          {starting ? '処理中...' : 'Stripeを連携する'}
+        </button>
       </section>
     );
   }
 
   // 手続き中（onboarding未完了）
   if (!status.detailsSubmitted) {
-    const isStandard = status.connectType === 'standard';
     return (
       <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm md:p-6">
         <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
@@ -171,27 +147,16 @@ function ConnectSection() {
           </button>
         </div>
         <p className="mb-4 text-xs text-amber-700 leading-relaxed">
-          Stripeアカウントの登録手続きが完了していません。以下から続きを行ってください。
+          Stripeアカウントの登録手続きが完了していません。Stripeダッシュボードから続きを行ってください。
         </p>
-        {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
-        {isStandard ? (
-          <a
-            href="https://dashboard.stripe.com/account"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block rounded-lg border border-[#635BFF] px-4 py-2 text-sm font-medium text-[#635BFF] hover:bg-purple-50"
-          >
-            Stripeダッシュボードで確認する
-          </a>
-        ) : (
-          <button
-            onClick={handleConnect}
-            disabled={starting}
-            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
-          >
-            {starting ? '処理中...' : '登録手続きを続ける'}
-          </button>
-        )}
+        <a
+          href="https://dashboard.stripe.com/account"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block rounded-lg border border-[#635BFF] px-4 py-2 text-sm font-medium text-[#635BFF] hover:bg-purple-50"
+        >
+          Stripeダッシュボードで確認する
+        </a>
       </section>
     );
   }
@@ -220,14 +185,14 @@ function ConnectSection() {
           <StatusBadge ok={status.chargesEnabled} label={`決済受付: ${status.chargesEnabled ? '有効' : '停止中'}`} />
           <StatusBadge ok={status.payoutsEnabled} label={`入金: ${status.payoutsEnabled ? '有効' : '停止中'}`} />
         </div>
-        {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
-        <button
-          onClick={handleConnect}
-          disabled={starting}
-          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+        <a
+          href="https://dashboard.stripe.com/account"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
         >
-          {starting ? '処理中...' : 'Stripeで要件を確認する'}
-        </button>
+          Stripeダッシュボードで対応する
+        </a>
       </section>
     );
   }
@@ -264,16 +229,14 @@ function ConnectSection() {
           <p>次のステップ: イベント作成時に「事前決済を必須にする」を有効にすると、参加者がStripe Checkoutで決済できます。決済切替の有効化は次フェーズで行います。</p>
         </div>
       ) : (
-        <div>
-          {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
-          <button
-            onClick={handleConnect}
-            disabled={starting}
-            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
-          >
-            {starting ? '処理中...' : 'Stripeで確認する'}
-          </button>
-        </div>
+        <a
+          href="https://dashboard.stripe.com/account"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc]"
+        >
+          Stripeダッシュボードで確認する
+        </a>
       )}
     </section>
   );
