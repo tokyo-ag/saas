@@ -13,13 +13,6 @@ import { TenantId } from '../auth/tenant-id.decorator';
 export class StripeConnectController {
   private readonly logger = new Logger(StripeConnectController.name);
 
-  // 一回限り使用のOAuth stateストア（nonce → {tenantId, accountId, exp}）
-  // サーバー再起動で消えるため、再起動後は再取得が必要
-  private readonly pendingOAuthStates = new Map<
-    string,
-    { tenantId: string; accountId: string; exp: number }
-  >();
-
   constructor(
     private readonly stripe: StripeService,
     private readonly prisma: PrismaService,
@@ -31,27 +24,32 @@ export class StripeConnectController {
     return secret;
   }
 
-  private cleanupExpiredStates(): void {
-    const now = Date.now();
-    for (const [nonce, { exp }] of this.pendingOAuthStates) {
-      if (now > exp) this.pendingOAuthStates.delete(nonce);
-    }
-  }
-
-  private buildState(tenantId: string, accountId: string): string {
+  private async buildState(tenantId: string, adminAccountId: string): Promise<string> {
     const secret = this.getSigningSecret();
     const nonce = randomBytes(16).toString('hex');
-    const exp = Date.now() + 10 * 60 * 1000; // 10分有効
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 60分有効
 
-    this.cleanupExpiredStates();
-    this.pendingOAuthStates.set(nonce, { tenantId, accountId, exp });
+    // 期限切れ・使用済みstateを定期削除
+    await (this.prisma.oAuthState as any).deleteMany({
+      where: {
+        OR: [
+          { expiresAt: { lt: new Date() } },
+          { usedAt: { not: null } },
+        ],
+      },
+    }).catch(() => {}); // 削除失敗は無視（非クリティカル）
 
-    const payload = `${tenantId}:${accountId}:${nonce}:${exp}`;
+    await (this.prisma.oAuthState as any).create({
+      data: { nonce, tenantId, adminAccountId, expiresAt },
+    });
+
+    const exp = expiresAt.getTime();
+    const payload = `${tenantId}:${adminAccountId}:${nonce}:${exp}`;
     const sig = createHmac('sha256', secret).update(payload).digest('hex');
     return Buffer.from(`${payload}:${sig}`).toString('base64url');
   }
 
-  private verifyAndConsumeState(state: string): { tenantId: string; accountId: string } {
+  private async verifyAndConsumeState(state: string): Promise<{ tenantId: string; adminAccountId: string }> {
     const secret = this.getSigningSecret();
     let decoded: string;
     try {
@@ -60,18 +58,17 @@ export class StripeConnectController {
       throw new BadRequestException('state が不正です');
     }
 
-    // payload = tenantId:accountId:nonce:exp:sig (5パーツ)
+    // payload = tenantId:adminAccountId:nonce:exp:sig (5パーツ)
     const colonIdx = decoded.lastIndexOf(':');
     if (colonIdx < 0) throw new BadRequestException('state の形式が不正です');
     const payload = decoded.slice(0, colonIdx);
     const sig = decoded.slice(colonIdx + 1);
     const parts = payload.split(':');
     if (parts.length !== 4) throw new BadRequestException('state の形式が不正です');
-    const [tenantId, accountId, nonce, exp] = parts;
+    const [tenantId, adminAccountId, nonce, exp] = parts;
 
+    // HMAC署名検証（タイミング攻撃防止）
     const expectedSig = createHmac('sha256', secret).update(payload).digest('hex');
-
-    // タイミング攻撃防止
     const sigBuf = Buffer.from(sig.padEnd(64, '0'), 'hex');
     const expectedBuf = Buffer.from(expectedSig, 'hex');
     const isValidLength = sig.length === expectedSig.length;
@@ -82,17 +79,26 @@ export class StripeConnectController {
 
     if (Date.now() > Number(exp)) throw new BadRequestException('state の有効期限が切れています');
 
-    // 一回限り使用: 未登録 or 既に消費済みなら拒否
-    const pending = this.pendingOAuthStates.get(nonce);
-    if (!pending) throw new BadRequestException('state が既に使用済みか無効です（サーバー再起動後は再取得が必要）');
+    // DB検索: nonce が存在するか確認
+    const record = await (this.prisma.oAuthState as any).findUnique({ where: { nonce } });
+    if (!record) throw new BadRequestException('state が無効です（再度連携ボタンを押してください）');
+    if (record.usedAt) throw new BadRequestException('state は既に使用済みです');
+    if (new Date() > record.expiresAt) throw new BadRequestException('state の有効期限が切れています');
 
-    // storeのtenantIdと一致するか確認（state改ざん防止）
-    if (pending.tenantId !== tenantId) throw new BadRequestException('state の団体紐付けが不正です');
+    // 団体IDの照合（state改ざん防止）
+    if (record.tenantId !== tenantId) throw new BadRequestException('state の団体紐付けが不正です');
 
-    // 消費（一回限り保証）
-    this.pendingOAuthStates.delete(nonce);
+    // 管理者IDの照合（管理者権限の再検証）
+    if (record.adminAccountId !== adminAccountId) throw new BadRequestException('state の管理者紐付けが不正です');
 
-    return { tenantId, accountId };
+    // 原子的に一回限り消費: usedAt が null の場合のみ更新
+    const consumed = await (this.prisma.oAuthState as any).updateMany({
+      where: { nonce, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (consumed.count === 0) throw new BadRequestException('state は既に使用済みです（並行リクエスト）');
+
+    return { tenantId, adminAccountId };
   }
 
   // ─── Express Account (新規作成) ─────────────────────────────────────────────
@@ -220,7 +226,7 @@ export class StripeConnectController {
     if (!backendUrl) throw new InternalServerErrorException('BACKEND_URL が未設定です');
     const redirectUri = `${backendUrl}/api/stripe-connect/oauth/callback`;
 
-    const state = this.buildState(tenantId, adminAccountId);
+    const state = await this.buildState(tenantId, adminAccountId);
     const url = this.stripe.buildOAuthAuthorizeUrl(state, redirectUri);
     return { url, redirectUri };
   }
@@ -246,10 +252,10 @@ export class StripeConnectController {
       return res.redirect(`${settingsUrl}?oauth_error=1`);
     }
 
-    // state検証と消費（一回限り）
+    // state検証と消費（一回限り、DB永続化）
     let tenantId: string;
     try {
-      const verified = this.verifyAndConsumeState(state);
+      const verified = await this.verifyAndConsumeState(state);
       tenantId = verified.tenantId;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'unknown';

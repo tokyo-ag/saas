@@ -22,6 +22,28 @@ function makeAccount(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function makeOAuthStateMock() {
+  // ステートフルなoAuthStateモック: create→findUnique→updateManyの流れを実現
+  const store = new Map<string, { nonce: string; tenantId: string; adminAccountId: string; expiresAt: Date; usedAt: Date | null }>();
+
+  return {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    create: jest.fn().mockImplementation(async (args: { data: { nonce: string; tenantId: string; adminAccountId: string; expiresAt: Date } }) => {
+      store.set(args.data.nonce, { ...args.data, usedAt: null });
+      return {};
+    }),
+    findUnique: jest.fn().mockImplementation(async (args: { where: { nonce: string } }) => {
+      return store.get(args.where.nonce) ?? null;
+    }),
+    updateMany: jest.fn().mockImplementation(async (args: { where: { nonce: string; usedAt: null } }) => {
+      const record = store.get(args.where.nonce);
+      if (!record || record.usedAt !== null) return { count: 0 };
+      record.usedAt = new Date();
+      return { count: 1 };
+    }),
+  };
+}
+
 function makePrisma(opts: {
   tenant?: object | null;
   conflict?: object | null;
@@ -38,6 +60,7 @@ function makePrisma(opts: {
       updateMany: jest.fn().mockResolvedValue({ count: opts.updateCount ?? 1 }),
       update: jest.fn().mockResolvedValue({}),
     },
+    oAuthState: makeOAuthStateMock(),
   };
 }
 

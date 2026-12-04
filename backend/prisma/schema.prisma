@@ -591,3 +591,17 @@ model MemberSubscription {
   @@index([stripeSubscriptionId])
   @@map("member_subscriptions")
 }
+
+model OAuthState {
+  id             String   @id @default(cuid())
+  nonce          String   @unique
+  tenantId       String
+  adminAccountId String
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime @default(now())
+
+  @@index([nonce])
+  @@index([expiresAt])
+  @@map("oauth_states")
+}
