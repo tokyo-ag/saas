@@ -22,7 +22,11 @@ CREATE TABLE IF NOT EXISTS "refunds" (
 );
 CREATE INDEX IF NOT EXISTS "refunds_reservation_id_idx" ON "refunds"("reservation_id");
 CREATE INDEX IF NOT EXISTS "refunds_tenant_id_idx" ON "refunds"("tenant_id");
-ALTER TABLE "refunds" ADD CONSTRAINT IF NOT EXISTS "refunds_reservation_id_fkey"
-  FOREIGN KEY ("reservation_id") REFERENCES "reservations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "refunds" ADD CONSTRAINT IF NOT EXISTS "refunds_tenant_id_fkey"
-  FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "refunds" ADD CONSTRAINT "refunds_reservation_id_fkey"
+    FOREIGN KEY ("reservation_id") REFERENCES "reservations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE "refunds" ADD CONSTRAINT "refunds_tenant_id_fkey"
+    FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
