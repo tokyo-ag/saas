@@ -1,0 +1,184 @@
+import {
+  Controller, Get, Post, Put, Delete, Body, Param,
+  UseGuards, BadRequestException, NotFoundException,
+  Logger, HttpCode,
+} from '@nestjs/common';
+import { StripeService } from '../stripe/stripe.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { AdminGuard } from '../auth/admin.guard';
+import { TenantId } from '../auth/tenant-id.decorator';
+
+class CreatePlanDto {
+  name!: string;
+  description?: string;
+  monthlyPrice!: number;
+  features?: string[];
+  memberEventPriceMale?: number | null;
+  memberEventPriceFemale?: number | null;
+}
+
+class UpdatePlanDto {
+  name?: string;
+  description?: string;
+  features?: string[];
+  memberEventPriceMale?: number | null;
+  memberEventPriceFemale?: number | null;
+  active?: boolean;
+}
+
+@Controller('admin/subscriptions')
+@UseGuards(AdminGuard)
+export class SubscriptionController {
+  private readonly logger = new Logger(SubscriptionController.name);
+
+  constructor(
+    private readonly stripe: StripeService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  // ─── プラン一覧 ────────────────────────────────────────────────────────────
+
+  @Get('plans')
+  async listPlans(@TenantId() tenantId: string) {
+    const plans = await this.prisma.subscriptionPlan.findMany({
+      where: { tenantId, deletedAt: null },
+      orderBy: { createdAt: 'asc' },
+      include: { _count: { select: { subscriptions: { where: { status: 'active' } } } } },
+    });
+    return plans.map(p => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      monthlyPrice: p.monthlyPrice,
+      features: p.features,
+      memberEventPriceMale: p.memberEventPriceMale,
+      memberEventPriceFemale: p.memberEventPriceFemale,
+      active: p.active,
+      stripeProductId: p.stripeProductId,
+      stripePriceId: p.stripePriceId,
+      activeSubscriberCount: p._count.subscriptions,
+    }));
+  }
+
+  // ─── プラン作成 ────────────────────────────────────────────────────────────
+
+  @Post('plans')
+  async createPlan(
+    @TenantId() tenantId: string,
+    @Body() dto: CreatePlanDto,
+  ) {
+    if (!dto.name?.trim()) throw new BadRequestException('プラン名は必須です');
+    if (!dto.monthlyPrice || dto.monthlyPrice < 100)
+      throw new BadRequestException('月額料金は100円以上で設定してください');
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { stripeAccountId: true, paymentMode: true },
+    });
+    if (!tenant?.stripeAccountId || tenant.paymentMode !== 'connect')
+      throw new BadRequestException('Connect決済が有効になっていません。先にConnect決済を有効化してください。');
+
+    // Stripe上に Product と Price を作成
+    const product = await this.stripe.createSubscriptionProduct(tenant.stripeAccountId, {
+      name: dto.name.trim(),
+      description: dto.description?.trim(),
+    });
+    const price = await this.stripe.createSubscriptionPrice(tenant.stripeAccountId, {
+      productId: product.id,
+      monthlyPrice: dto.monthlyPrice,
+    });
+
+    const plan = await this.prisma.subscriptionPlan.create({
+      data: {
+        tenantId,
+        name: dto.name.trim(),
+        description: dto.description?.trim() ?? null,
+        monthlyPrice: dto.monthlyPrice,
+        features: dto.features ?? [],
+        memberEventPriceMale: dto.memberEventPriceMale ?? null,
+        memberEventPriceFemale: dto.memberEventPriceFemale ?? null,
+        stripeProductId: product.id,
+        stripePriceId: price.id,
+      },
+    });
+
+    this.logger.log(`Plan created: tenant=${tenantId} plan=${plan.id}`);
+    return plan;
+  }
+
+  // ─── プラン更新 ────────────────────────────────────────────────────────────
+
+  @Put('plans/:id')
+  async updatePlan(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdatePlanDto,
+  ) {
+    const plan = await this.prisma.subscriptionPlan.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!plan) throw new NotFoundException('プランが見つかりません');
+
+    const updated = await this.prisma.subscriptionPlan.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.description !== undefined ? { description: dto.description?.trim() ?? null } : {}),
+        ...(dto.features !== undefined ? { features: dto.features } : {}),
+        ...(dto.memberEventPriceMale !== undefined ? { memberEventPriceMale: dto.memberEventPriceMale } : {}),
+        ...(dto.memberEventPriceFemale !== undefined ? { memberEventPriceFemale: dto.memberEventPriceFemale } : {}),
+        ...(dto.active !== undefined ? { active: dto.active } : {}),
+      },
+    });
+    return updated;
+  }
+
+  // ─── プラン削除（ソフトデリート） ─────────────────────────────────────────
+
+  @Delete('plans/:id')
+  @HttpCode(204)
+  async deletePlan(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+  ) {
+    const plan = await this.prisma.subscriptionPlan.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      include: { _count: { select: { subscriptions: { where: { status: 'active' } } } } },
+    });
+    if (!plan) throw new NotFoundException('プランが見つかりません');
+    if (plan._count.subscriptions > 0)
+      throw new BadRequestException('有効な会員がいるプランは削除できません。先に会員を解約してください。');
+
+    await this.prisma.subscriptionPlan.update({
+      where: { id },
+      data: { deletedAt: new Date(), active: false },
+    });
+  }
+
+  // ─── 会員サブスク一覧 ──────────────────────────────────────────────────────
+
+  @Get('members')
+  async listSubscribers(@TenantId() tenantId: string) {
+    const subs = await this.prisma.memberSubscription.findMany({
+      where: { tenantId },
+      include: {
+        member: { select: { lineDisplayName: true, name: true, gender: true } },
+        plan: { select: { name: true, monthlyPrice: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return subs.map(s => ({
+      id: s.id,
+      memberId: s.memberId,
+      memberName: s.member.name ?? s.member.lineDisplayName ?? '不明',
+      memberGender: s.member.gender,
+      planId: s.planId,
+      planName: s.plan.name,
+      monthlyPrice: s.plan.monthlyPrice,
+      status: s.status,
+      currentPeriodEnd: s.currentPeriodEnd,
+      cancelledAt: s.cancelledAt,
+      createdAt: s.createdAt,
+    }));
+  }
+}

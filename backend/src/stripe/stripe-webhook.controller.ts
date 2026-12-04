@@ -370,6 +370,119 @@ export class StripeWebhookController {
       }
     }
 
+    // ─── サブスク会員 Checkout 完了 ─────────────────────────────────────────
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object as {
+        id: string;
+        mode?: string | null;
+        payment_status?: string | null;
+        metadata?: Record<string, string> | null;
+        customer?: string | null;
+        subscription?: string | null;
+      };
+      if (
+        session.mode === 'subscription' &&
+        session.metadata?.type === 'member_subscription'
+      ) {
+        const memberId = session.metadata?.memberId;
+        const planId = session.metadata?.planId;
+        const tenantId = session.metadata?.tenantId;
+        const subscriptionId = session.subscription;
+        const customerId = session.customer;
+
+        if (memberId && planId && tenantId && subscriptionId) {
+          // 連携先アカウントのサブスク明細を取得してperiod_endを確認
+          const tenant = await this.prisma.tenant.findFirst({
+            where: { id: tenantId, stripeAccountId: accountId },
+            select: { id: true },
+          });
+          if (tenant) {
+            await this.prisma.memberSubscription.upsert({
+              where: { memberId_planId: { memberId, planId } },
+              create: {
+                tenantId,
+                memberId,
+                planId,
+                status: 'active',
+                stripeSubscriptionId: subscriptionId,
+                stripeCustomerId: customerId ?? null,
+              },
+              update: {
+                status: 'active',
+                stripeSubscriptionId: subscriptionId,
+                stripeCustomerId: customerId ?? null,
+                cancelledAt: null,
+              },
+            });
+            this.logger.log(
+              `[Connect] Member subscription activated: tenant=${tenantId} member=${memberId} plan=${planId}`,
+            );
+          }
+        }
+      }
+    }
+
+    // ─── サブスク更新・ステータス変更 ────────────────────────────────────────
+    if (event.type === 'customer.subscription.updated') {
+      const sub = event.data.object as unknown as {
+        id: string;
+        status: string;
+        current_period_end: number;
+        metadata?: Record<string, string> | null;
+      };
+      const memberId = sub.metadata?.memberId;
+      const planId = sub.metadata?.planId;
+      if (memberId && planId) {
+        const statusMap: Record<string, string> = {
+          active: 'active',
+          past_due: 'past_due',
+          canceled: 'cancelled',
+          unpaid: 'past_due',
+          incomplete: 'incomplete',
+          incomplete_expired: 'cancelled',
+          trialing: 'active',
+        };
+        const newStatus = statusMap[sub.status] ?? sub.status;
+        await this.prisma.memberSubscription.updateMany({
+          where: { stripeSubscriptionId: sub.id },
+          data: {
+            status: newStatus,
+            currentPeriodEnd: new Date(sub.current_period_end * 1000),
+            ...(newStatus === 'cancelled' ? { cancelledAt: new Date() } : {}),
+          },
+        });
+        this.logger.log(
+          `[Connect] Member subscription updated: sub=${sub.id} status=${newStatus}`,
+        );
+      }
+    }
+
+    if (event.type === 'customer.subscription.deleted') {
+      const sub = event.data.object as {
+        id: string;
+        metadata?: Record<string, string> | null;
+      };
+      await this.prisma.memberSubscription.updateMany({
+        where: { stripeSubscriptionId: sub.id },
+        data: { status: 'cancelled', cancelledAt: new Date() },
+      });
+      this.logger.log(`[Connect] Member subscription deleted: sub=${sub.id}`);
+    }
+
+    // invoice.payment_failed: past_due に遷移（subscription.updated でも来るが念のため）
+    if (event.type === 'invoice.payment_failed') {
+      const invoice = event.data.object as {
+        subscription?: string | null;
+      };
+      if (invoice.subscription) {
+        await this.prisma.memberSubscription.updateMany({
+          where: { stripeSubscriptionId: invoice.subscription, status: 'active' },
+          data: { status: 'past_due' },
+        });
+        this.logger.warn(`[Connect] Invoice payment failed: sub=${invoice.subscription}`);
+      }
+    }
+
     return { received: true };
   }
 

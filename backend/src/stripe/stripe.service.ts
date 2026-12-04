@@ -166,4 +166,83 @@ export class StripeService {
     if (!response.stripe_user_id) throw new Error('stripe_user_id が取得できませんでした');
     return response.stripe_user_id;
   }
+
+  // ─── サブスク会員（Connected Account 上で作成） ────────────────────────────
+
+  async createSubscriptionProduct(
+    accountId: string,
+    opts: { name: string; description?: string },
+  ) {
+    const stripe = this.getPlatformClient();
+    return stripe.products.create(
+      { name: opts.name, description: opts.description },
+      { stripeAccount: accountId },
+    );
+  }
+
+  async createSubscriptionPrice(
+    accountId: string,
+    opts: { productId: string; monthlyPrice: number },
+  ) {
+    const stripe = this.getPlatformClient();
+    return stripe.prices.create(
+      {
+        currency: 'jpy',
+        unit_amount: opts.monthlyPrice,
+        recurring: { interval: 'month' },
+        product: opts.productId,
+      },
+      { stripeAccount: accountId },
+    );
+  }
+
+  async createSubscriptionCheckoutSession(
+    accountId: string,
+    opts: {
+      priceId: string;
+      memberId: string;
+      planId: string;
+      tenantId: string;
+      successUrl: string;
+      cancelUrl: string;
+      customerEmail?: string;
+    },
+  ) {
+    const stripe = this.getPlatformClient();
+    return stripe.checkout.sessions.create(
+      {
+        mode: 'subscription',
+        line_items: [{ price: opts.priceId, quantity: 1 }],
+        success_url: opts.successUrl,
+        cancel_url: opts.cancelUrl,
+        customer_email: opts.customerEmail,
+        metadata: {
+          memberId: opts.memberId,
+          planId: opts.planId,
+          tenantId: opts.tenantId,
+          type: 'member_subscription',
+        },
+        subscription_data: {
+          metadata: {
+            memberId: opts.memberId,
+            planId: opts.planId,
+            tenantId: opts.tenantId,
+          },
+        },
+      },
+      { stripeAccount: accountId },
+    );
+  }
+
+  async cancelSubscription(accountId: string, subscriptionId: string) {
+    const stripe = this.getPlatformClient();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (stripe.subscriptions as any).cancel(subscriptionId, { stripeAccount: accountId });
+  }
+
+  async retrieveSubscription(accountId: string, subscriptionId: string) {
+    const stripe = this.getPlatformClient();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (stripe.subscriptions as any).retrieve(subscriptionId, { stripeAccount: accountId });
+  }
 }

@@ -1,0 +1,179 @@
+import {
+  Controller, Get, Post, Param, UseGuards,
+  BadRequestException, NotFoundException, Logger,
+} from '@nestjs/common';
+import { StripeService } from '../stripe/stripe.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { LiffGuard } from '../auth/liff.guard';
+import { LiffUser } from '../auth/liff-user.decorator';
+
+@Controller('liff/:tenantId/subscriptions')
+@UseGuards(LiffGuard)
+export class SubscriptionLiffController {
+  private readonly logger = new Logger(SubscriptionLiffController.name);
+
+  constructor(
+    private readonly stripe: StripeService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  private async resolveMember(tenantId: string, lineUserId: string) {
+    const member = await this.prisma.member.findUnique({
+      where: { tenantId_lineUserId: { tenantId, lineUserId } },
+      select: { id: true, lineDisplayName: true },
+    });
+    if (!member) throw new BadRequestException('メンバー情報が見つかりません。');
+    return member;
+  }
+
+  // ─── プラン一覧と自分のサブスク状態 ───────────────────────────────────────
+
+  @Get()
+  async getSubscriptions(
+    @Param('tenantId') tenantId: string,
+    @LiffUser() lineUserId: string,
+  ) {
+    const member = await this.resolveMember(tenantId, lineUserId);
+
+    const [plans, mySubscriptions] = await Promise.all([
+      this.prisma.subscriptionPlan.findMany({
+        where: { tenantId, active: true, deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.memberSubscription.findMany({
+        where: { tenantId, memberId: member.id },
+        include: { plan: { select: { name: true } } },
+      }),
+    ]);
+
+    const memberPricing = mySubscriptions
+      .filter(s => s.status === 'active')
+      .reduce(
+        (acc, s) => {
+          const plan = plans.find(p => p.id === s.planId);
+          if (plan?.memberEventPriceMale != null)
+            acc.priceMale = acc.priceMale == null ? plan.memberEventPriceMale : Math.min(acc.priceMale, plan.memberEventPriceMale);
+          if (plan?.memberEventPriceFemale != null)
+            acc.priceFemale = acc.priceFemale == null ? plan.memberEventPriceFemale : Math.min(acc.priceFemale, plan.memberEventPriceFemale);
+          return acc;
+        },
+        {} as { priceMale?: number; priceFemale?: number },
+      );
+
+    return {
+      plans: plans.map(p => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        monthlyPrice: p.monthlyPrice,
+        features: p.features,
+        memberEventPriceMale: p.memberEventPriceMale,
+        memberEventPriceFemale: p.memberEventPriceFemale,
+      })),
+      mySubscriptions: mySubscriptions.map(s => ({
+        id: s.id,
+        planId: s.planId,
+        planName: s.plan.name,
+        status: s.status,
+        currentPeriodEnd: s.currentPeriodEnd,
+        cancelledAt: s.cancelledAt,
+      })),
+      activeSubscribedPlanIds: mySubscriptions
+        .filter(s => s.status === 'active')
+        .map(s => s.planId),
+      memberPricing,
+    };
+  }
+
+  // ─── Checkout セッション作成（加入） ──────────────────────────────────────
+
+  @Post(':planId/checkout')
+  async startCheckout(
+    @Param('tenantId') tenantId: string,
+    @Param('planId') planId: string,
+    @LiffUser() lineUserId: string,
+  ) {
+    const [tenant, plan, member] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { stripeAccountId: true, paymentMode: true },
+      }),
+      this.prisma.subscriptionPlan.findFirst({
+        where: { id: planId, tenantId, active: true, deletedAt: null },
+      }),
+      this.resolveMember(tenantId, lineUserId),
+    ]);
+
+    if (!tenant?.stripeAccountId || tenant.paymentMode !== 'connect')
+      throw new BadRequestException('Connect決済が有効になっていません。');
+    if (!plan) throw new NotFoundException('プランが見つかりません。');
+    if (!plan.stripePriceId)
+      throw new BadRequestException('このプランはまだ準備中です。');
+
+    const existing = await this.prisma.memberSubscription.findFirst({
+      where: { memberId: member.id, planId, status: 'active' },
+    });
+    if (existing) throw new BadRequestException('既にこのプランに加入しています。');
+
+    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+    const session = await this.stripe.createSubscriptionCheckoutSession(
+      tenant.stripeAccountId,
+      {
+        priceId: plan.stripePriceId,
+        memberId: member.id,
+        planId: plan.id,
+        tenantId,
+        successUrl: `${frontendUrl}/liff/${tenantId}/subscriptions?success=1`,
+        cancelUrl: `${frontendUrl}/liff/${tenantId}/subscriptions`,
+      },
+    );
+
+    if (!session.url) throw new BadRequestException('Checkoutセッションの作成に失敗しました。');
+
+    this.logger.log(`Subscription checkout: tenant=${tenantId} member=${member.id} plan=${planId}`);
+    return { url: session.url };
+  }
+
+  // ─── 解約 ─────────────────────────────────────────────────────────────────
+
+  @Post(':planId/cancel')
+  async cancelSubscription(
+    @Param('tenantId') tenantId: string,
+    @Param('planId') planId: string,
+    @LiffUser() lineUserId: string,
+  ) {
+    const member = await this.resolveMember(tenantId, lineUserId);
+
+    const sub = await this.prisma.memberSubscription.findFirst({
+      where: {
+        memberId: member.id,
+        planId,
+        tenantId,
+        status: { in: ['active', 'past_due'] },
+      },
+    });
+    if (!sub) throw new NotFoundException('有効なサブスクリプションが見つかりません。');
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { stripeAccountId: true },
+    });
+
+    if (sub.stripeSubscriptionId && tenant?.stripeAccountId) {
+      try {
+        await this.stripe.cancelSubscription(tenant.stripeAccountId, sub.stripeSubscriptionId);
+      } catch (err: unknown) {
+        this.logger.error(`Stripe cancel failed: sub=${sub.stripeSubscriptionId}`, err);
+        throw new BadRequestException('解約処理に失敗しました。しばらく経ってから再試行してください。');
+      }
+    }
+
+    await this.prisma.memberSubscription.update({
+      where: { id: sub.id },
+      data: { status: 'cancelled', cancelledAt: new Date() },
+    });
+
+    this.logger.log(`Subscription cancelled: tenant=${tenantId} member=${member.id} plan=${planId}`);
+    return { success: true };
+  }
+}

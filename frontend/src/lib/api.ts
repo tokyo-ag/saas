@@ -424,6 +424,7 @@ export const api = {
       accountId?: string;
     }>('/stripe-connect/status'),
     connectOAuthUrl: () => request<{ url: string; redirectUri: string }>('/stripe-connect/oauth-url'),
+    connectActivate: () => request<{ success?: boolean; alreadyActive?: boolean; paymentMode: string }>('/stripe-connect/activate', { method: 'POST' }),
     connectRefresh: () => request<{ url: string }>('/stripe-connect/refresh', { method: 'POST' }),
     stats: () =>
       request<{
@@ -623,6 +624,32 @@ export const api = {
       }),
     listPayments: () =>
       request<{ payments: ComiuPayment[]; total: number }>('/admin/comiu-pay/payments'),
+  },
+  subscriptions: {
+    listPlans: () =>
+      request<SubscriptionPlan[]>('/admin/subscriptions/plans'),
+    createPlan: (data: SubscriptionPlanInput) =>
+      request<SubscriptionPlan>('/admin/subscriptions/plans', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    updatePlan: (id: string, data: Partial<SubscriptionPlanInput>) =>
+      request<SubscriptionPlan>(`/admin/subscriptions/plans/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    deletePlan: (id: string) =>
+      request<{ success: boolean }>(`/admin/subscriptions/plans/${id}`, { method: 'DELETE' }),
+    listMembers: () =>
+      request<MemberSubscriptionRecord[]>('/admin/subscriptions/members'),
+  },
+  liffSubscriptions: {
+    get: (tenantId: string) =>
+      request<LiffSubscriptionData>(`/liff/${tenantId}/subscriptions`),
+    checkout: (tenantId: string, planId: string) =>
+      request<{ url: string }>(`/liff/${tenantId}/subscriptions/${planId}/checkout`, { method: 'POST' }),
+    cancel: (tenantId: string, planId: string) =>
+      request<{ success: boolean }>(`/liff/${tenantId}/subscriptions/${planId}/cancel`, { method: 'POST' }),
   },
 };
 
@@ -1199,6 +1226,64 @@ export interface ReserveResult {
   waitlistOrder?: number;
   stripeCheckoutUrl?: string;
   alreadyReserved?: boolean;
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  name: string;
+  description?: string | null;
+  monthlyPrice: number;
+  features: string[];
+  memberEventPriceMale?: number | null;
+  memberEventPriceFemale?: number | null;
+  stripeProductId?: string | null;
+  stripePriceId?: string | null;
+  active: boolean;
+  activeSubscriberCount?: number;
+  createdAt: string;
+}
+
+export interface SubscriptionPlanInput {
+  name: string;
+  description?: string;
+  monthlyPrice: number;
+  features?: string[];
+  memberEventPriceMale?: number;
+  memberEventPriceFemale?: number;
+}
+
+export interface MemberSubscriptionRecord {
+  id: string;
+  memberId: string;
+  memberName: string;
+  planId: string;
+  planName: string;
+  status: string;
+  currentPeriodEnd?: string | null;
+  cancelledAt?: string | null;
+  createdAt: string;
+}
+
+export interface LiffSubscriptionData {
+  plans: {
+    id: string;
+    name: string;
+    description?: string | null;
+    monthlyPrice: number;
+    features: string[];
+    memberEventPriceMale?: number | null;
+    memberEventPriceFemale?: number | null;
+  }[];
+  mySubscriptions: {
+    id: string;
+    planId: string;
+    planName: string;
+    status: string;
+    currentPeriodEnd?: string | null;
+    cancelledAt?: string | null;
+  }[];
+  activeSubscribedPlanIds: string[];
+  memberPricing: { priceMale?: number; priceFemale?: number };
 }
 
 // ---- ヘルパー関数 ----

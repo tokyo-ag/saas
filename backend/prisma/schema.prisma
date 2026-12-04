@@ -81,14 +81,16 @@ model Tenant {
   deletedAt                  DateTime? @map("deleted_at")
   bannedAt                   DateTime? @map("banned_at")
 
-  events            Event[]
-  members           Member[]
-  organizerAccounts OrganizerAccount[]
-  liffAccesses      TenantLiffAccess[]
-  paymentLinks      PaymentLink[]
-  publicPages       PublicPage[]
-  blogPosts         BlogPost[]
-  tenantReviews     TenantReview[]
+  events              Event[]
+  members             Member[]
+  organizerAccounts   OrganizerAccount[]
+  liffAccesses        TenantLiffAccess[]
+  paymentLinks        PaymentLink[]
+  publicPages         PublicPage[]
+  blogPosts           BlogPost[]
+  tenantReviews       TenantReview[]
+  subscriptionPlans   SubscriptionPlan[]
+  memberSubscriptions MemberSubscription[]
 
   @@map("tenants")
 }
@@ -354,9 +356,10 @@ model Member {
   blockedAt       DateTime? @map("blocked_at")
   createdAt       DateTime  @default(now()) @map("created_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  reservations  Reservation[]
-  tenantReviews TenantReview[]
+  tenant               Tenant               @relation(fields: [tenantId], references: [id])
+  reservations         Reservation[]
+  tenantReviews        TenantReview[]
+  memberSubscriptions  MemberSubscription[]
 
   @@unique([tenantId, lineUserId])
   @@map("members")
@@ -538,4 +541,53 @@ model PaymentLink {
 
   @@index([tenantId])
   @@map("payment_links")
+}
+
+// ─── サブスク会員 ─────────────────────────────────────────────────────────────
+
+model SubscriptionPlan {
+  id                     String               @id @default(uuid())
+  tenantId               String               @map("tenant_id")
+  name                   String               @db.VarChar(100)
+  description            String?              @db.Text
+  monthlyPrice           Int                  @map("monthly_price")
+  features               String[]             @default([])
+  memberEventPriceMale   Int?                 @map("member_event_price_male")
+  memberEventPriceFemale Int?                 @map("member_event_price_female")
+  stripeProductId        String?              @map("stripe_product_id") @db.VarChar(100)
+  stripePriceId          String?              @map("stripe_price_id") @db.VarChar(100)
+  active                 Boolean              @default(true)
+  createdAt              DateTime             @default(now()) @map("created_at")
+  updatedAt              DateTime             @updatedAt @map("updated_at")
+  deletedAt              DateTime?            @map("deleted_at")
+
+  tenant        Tenant               @relation(fields: [tenantId], references: [id])
+  subscriptions MemberSubscription[]
+
+  @@index([tenantId, active])
+  @@map("subscription_plans")
+}
+
+model MemberSubscription {
+  id                   String    @id @default(uuid())
+  tenantId             String    @map("tenant_id")
+  memberId             String    @map("member_id")
+  planId               String    @map("plan_id")
+  // active | past_due | cancelled | incomplete
+  status               String    @db.VarChar(20)
+  stripeSubscriptionId String?   @map("stripe_subscription_id") @db.VarChar(100)
+  stripeCustomerId     String?   @map("stripe_customer_id") @db.VarChar(100)
+  currentPeriodEnd     DateTime? @map("current_period_end")
+  cancelledAt          DateTime? @map("cancelled_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id])
+  member Member           @relation(fields: [memberId], references: [id])
+  plan   SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@unique([memberId, planId])
+  @@index([tenantId, status])
+  @@index([stripeSubscriptionId])
+  @@map("member_subscriptions")
 }

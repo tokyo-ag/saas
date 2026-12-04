@@ -39,6 +39,7 @@ function ConnectSection() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [activating, setActivating] = useState(false);
   const [actionError, setActionError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const searchParams = useSearchParams();
@@ -65,6 +66,19 @@ function ConnectSection() {
     } catch {
       setActionError('Stripe連携の開始に失敗しました。しばらく経ってから再試行してください。');
       setStarting(false);
+    }
+  }
+
+  async function handleActivate() {
+    setActivating(true);
+    setActionError('');
+    try {
+      await api.tenant.connectActivate();
+      loadStatus();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Connect決済の有効化に失敗しました。';
+      setActionError(msg);
+      setActivating(false);
     }
   }
 
@@ -199,6 +213,7 @@ function ConnectSection() {
 
   // 連携済み（全要件クリア）
   const fullyEnabled = status.chargesEnabled && status.payoutsEnabled;
+  const connectActive = status.paymentMode === 'connect';
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
       <div className="mb-3 flex items-center justify-between">
@@ -222,13 +237,30 @@ function ConnectSection() {
       <div className="flex flex-col gap-1 mb-4">
         <StatusBadge ok={status.chargesEnabled} label={`決済受付: ${status.chargesEnabled ? '有効' : '停止中'}`} />
         <StatusBadge ok={status.payoutsEnabled} label={`入金: ${status.payoutsEnabled ? '有効' : '停止中'}`} />
+        <StatusBadge ok={connectActive} label={`Connect決済: ${connectActive ? '有効' : '未有効化'}`} />
       </div>
-      {fullyEnabled ? (
-        <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-xs text-green-800 leading-relaxed">
-          <p className="font-semibold mb-1">連携が完了しています</p>
-          <p>次のステップ: イベント作成時に「事前決済を必須にする」を有効にすると、参加者がStripe Checkoutで決済できます。決済切替の有効化は次フェーズで行います。</p>
+      {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
+      {fullyEnabled && !connectActive && (
+        <div className="mb-4">
+          <p className="mb-2 text-xs text-gray-500 leading-relaxed">
+            Connect決済を有効化すると、イベント事前決済やサブスク会員の受付が可能になります。売上は直接Stripeアカウントへ入金されます。
+          </p>
+          <button
+            onClick={handleActivate}
+            disabled={activating}
+            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+          >
+            {activating ? '有効化中...' : 'Connect決済を有効化する'}
+          </button>
         </div>
-      ) : (
+      )}
+      {connectActive && (
+        <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-xs text-green-800 leading-relaxed">
+          <p className="font-semibold mb-1">Connect決済が有効です</p>
+          <p>イベント作成時に「事前決済を必須にする」を選択すると参加者がStripe Checkoutで決済できます。サブスク会員は管理画面のサブスク設定から作成できます。</p>
+        </div>
+      )}
+      {!fullyEnabled && (
         <a
           href="https://dashboard.stripe.com/account"
           target="_blank"

@@ -304,6 +304,43 @@ export class StripeConnectController {
     return res.redirect(returnUrl);
   }
 
+  // ─── Connect決済の有効化 ────────────────────────────────────────────────────
+
+  @Post('activate')
+  @UseGuards(AdminGuard)
+  async activate(@TenantId() tenantId: string) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) throw new BadRequestException('テナントが見つかりません');
+    if (!tenant.stripeAccountId)
+      throw new BadRequestException('Stripe連携が完了していません。先にStripeアカウントを連携してください。');
+
+    if (tenant.paymentMode === 'connect')
+      return { alreadyActive: true, paymentMode: 'connect' };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let account: any;
+    try {
+      account = await this.stripe.getConnectAccount(tenant.stripeAccountId);
+    } catch (err: unknown) {
+      this.logger.error(`Stripe account retrieve failed for activate: ${tenantId}`, err);
+      throw new InternalServerErrorException('Stripeアカウントの状態確認に失敗しました。');
+    }
+
+    if (!account.charges_enabled || !account.payouts_enabled) {
+      throw new BadRequestException(
+        'Stripeアカウントの審査が完了していません。審査完了後に有効化できます。',
+      );
+    }
+
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { paymentMode: 'connect' },
+    });
+
+    this.logger.log(`Connect activated: tenant ${tenantId}`);
+    return { success: true, paymentMode: 'connect' };
+  }
+
   // ─── Express手続き再開 ─────────────────────────────────────────────────────
 
   @Post('refresh')
