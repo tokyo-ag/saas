@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, Tenant } from '@/lib/api';
 import { SaveToast } from '@/components/ui/SaveToast';
@@ -12,8 +13,16 @@ type ConnectStatus = {
   detailsSubmitted: boolean;
   requirementsDue: string[];
   displayName?: string | null;
+  connectType?: 'express' | 'standard' | 'custom' | null;
   paymentMode: string;
   accountId?: string;
+};
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  '1': 'Stripe連携中にエラーが発生しました。再試行してください。',
+  invalid_state: '連携URLが無効か期限切れです。もう一度お試しください。',
+  already_connected: '既に別のStripeアカウントが連携されています。',
+  conflict: 'このStripeアカウントは別の団体に連携済みです。',
 };
 
 function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
@@ -33,6 +42,9 @@ function ConnectSection() {
   const [oauthStarting, setOauthStarting] = useState(false);
   const [actionError, setActionError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const searchParams = useSearchParams();
+  const oauthErrorCode = searchParams.get('oauth_error');
+  const oauthErrorMsg = oauthErrorCode ? (OAUTH_ERROR_MESSAGES[oauthErrorCode] ?? OAUTH_ERROR_MESSAGES['1']) : null;
 
   function loadStatus() {
     setLoading(true);
@@ -109,6 +121,11 @@ function ConnectSection() {
     return (
       <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
         <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+        {oauthErrorMsg && (
+          <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {oauthErrorMsg}
+          </div>
+        )}
         <p className="mb-4 text-xs text-gray-500 leading-relaxed">
           参加者からの事前決済を受け取るには、Stripeアカウントとの連携が必要です。
           既存のStripeアカウントをお持ちの方も、新規の方も利用できます。
@@ -140,6 +157,7 @@ function ConnectSection() {
 
   // 手続き中（onboarding未完了）
   if (!status.detailsSubmitted) {
+    const isStandard = status.connectType === 'standard';
     return (
       <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm md:p-6">
         <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
@@ -156,13 +174,24 @@ function ConnectSection() {
           Stripeアカウントの登録手続きが完了していません。以下から続きを行ってください。
         </p>
         {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
-        <button
-          onClick={handleConnect}
-          disabled={starting}
-          className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
-        >
-          {starting ? '処理中...' : '登録手続きを続ける'}
-        </button>
+        {isStandard ? (
+          <a
+            href="https://dashboard.stripe.com/account"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block rounded-lg border border-[#635BFF] px-4 py-2 text-sm font-medium text-[#635BFF] hover:bg-purple-50"
+          >
+            Stripeダッシュボードで確認する
+          </a>
+        ) : (
+          <button
+            onClick={handleConnect}
+            disabled={starting}
+            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+          >
+            {starting ? '処理中...' : '登録手続きを続ける'}
+          </button>
+        )}
       </section>
     );
   }
@@ -213,6 +242,11 @@ function ConnectSection() {
           {refreshing ? '確認中...' : '状態を更新'}
         </button>
       </div>
+      {oauthErrorMsg && (
+        <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {oauthErrorMsg}
+        </div>
+      )}
       <div className="mb-3 flex items-center gap-2 text-sm text-green-700">
         <span className="h-2 w-2 rounded-full bg-green-500 inline-block" />
         連携済み

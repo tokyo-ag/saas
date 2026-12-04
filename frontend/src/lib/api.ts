@@ -412,7 +412,6 @@ export const api = {
         body: JSON.stringify(data),
       }),
     connectOnboard: () => request<{ url: string }>('/stripe-connect/onboard', { method: 'POST' }),
-    connectOAuthUrl: () => request<{ url: string }>('/stripe-connect/oauth-url'),
     connectStatus: () => request<{
       connected: boolean;
       chargesEnabled: boolean;
@@ -420,9 +419,11 @@ export const api = {
       detailsSubmitted: boolean;
       requirementsDue: string[];
       displayName?: string | null;
+      connectType?: 'express' | 'standard' | 'custom' | null;
       paymentMode: string;
       accountId?: string;
     }>('/stripe-connect/status'),
+    connectOAuthUrl: () => request<{ url: string; redirectUri: string }>('/stripe-connect/oauth-url'),
     connectRefresh: () => request<{ url: string }>('/stripe-connect/refresh', { method: 'POST' }),
     stats: () =>
       request<{
