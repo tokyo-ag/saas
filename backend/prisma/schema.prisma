@@ -593,13 +593,13 @@ model MemberSubscription {
 }
 
 model OAuthState {
-  id             String   @id @default(cuid())
-  nonce          String   @unique
-  tenantId       String
-  adminAccountId String
-  expiresAt      DateTime
-  usedAt         DateTime?
-  createdAt      DateTime @default(now())
+  id             String    @id @default(cuid())
+  nonce          String    @unique
+  tenantId       String    @map("tenant_id")
+  adminAccountId String    @map("admin_account_id")
+  expiresAt      DateTime  @map("expires_at")
+  usedAt         DateTime? @map("used_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
 
   @@index([nonce])
   @@index([expiresAt])
