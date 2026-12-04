@@ -145,16 +145,16 @@ function createPrismaMock() {
         return null;
       }),
       update: jest.fn(
-        async (args: {
-          data: Partial<typeof state.account> & {
-            twoFactorAttempts?: number | { increment: number };
-          };
-        }) => {
-          const { twoFactorAttempts, ...data } = args.data;
+        async (args: { data: Record<string, unknown> }) => {
+          const twoFactorAttempts = args.data.twoFactorAttempts as
+            | number
+            | { increment: number }
+            | undefined;
+          const { twoFactorAttempts: _tfa, ...data } = args.data;
           Object.assign(state.account, data);
           if (typeof twoFactorAttempts === 'number') {
             state.account.twoFactorAttempts = twoFactorAttempts;
-          } else if (twoFactorAttempts?.increment) {
+          } else if (twoFactorAttempts != null && typeof twoFactorAttempts === 'object') {
             state.account.twoFactorAttempts += twoFactorAttempts.increment;
           }
           return state.account;
@@ -499,7 +499,7 @@ describe('Core feature flows (e2e)', () => {
   });
 
   it('keeps organizer registration behind email verification', async () => {
-    prisma.organizerAccount.findFirst.mockResolvedValueOnce(null);
+    (prisma.organizerAccount.findFirst as jest.Mock).mockResolvedValueOnce(null);
 
     const response = await request(app.getHttpServer())
       .post('/api/auth/register')

@@ -765,3 +765,348 @@ describe('StripeWebhookController FONE webhook', () => {
     expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
   });
 });
+
+// ─── Connect webhook: サブスク会員 ─────────────────────────────────────────────
+
+function makeConnectEnv() {
+  return {
+    STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_connect',
+    STRIPE_BILLING_SECRET_KEY: 'sk_test_billing',
+  };
+}
+
+function makeConnectPrisma(overrides: Record<string, unknown> = {}) {
+  return {
+    tenant: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'tenant-a', name: 'テスト団体' }),
+    },
+    reservation: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    memberSubscription: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    ...overrides,
+  };
+}
+
+function makeConnectCtrl(prisma: Record<string, unknown>) {
+  const stripe = { cancelSubscription: jest.fn().mockResolvedValue({}) };
+  return new StripeWebhookController(stripe as never, prisma as never);
+}
+
+describe('StripeWebhookController Connect webhook: サブスク会員', () => {
+  const env = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...env, ...makeConnectEnv() };
+  });
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  // ─── ① 初回決済成功でのみ会員資格をactive化 ────────────────────────────────
+
+  it('① payment_status=paid: MemberSubscriptionをactiveで作成する', async () => {
+    const prisma = makeConnectPrisma();
+    const ctrl = makeConnectCtrl(prisma);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_test',
+      data: {
+        object: {
+          id: 'cs_test',
+          mode: 'subscription',
+          payment_status: 'paid',
+          subscription: 'sub_new_123',
+          customer: 'cus_test',
+          metadata: {
+            type: 'member_subscription',
+            memberId: 'member-1',
+            planId: 'plan-1',
+            tenantId: 'tenant-a',
+          },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(prisma.memberSubscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { memberId_planId: { memberId: 'member-1', planId: 'plan-1' } },
+        create: expect.objectContaining({ status: 'active', stripeSubscriptionId: 'sub_new_123' }),
+        update: expect.objectContaining({ status: 'active', stripeSubscriptionId: 'sub_new_123' }),
+      }),
+    );
+  });
+
+  it('① payment_status=no_payment_required: 会員登録しない（トライアル等）', async () => {
+    const prisma = makeConnectPrisma();
+    const ctrl = makeConnectCtrl(prisma);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_test',
+      data: {
+        object: {
+          id: 'cs_test',
+          mode: 'subscription',
+          payment_status: 'no_payment_required',
+          subscription: 'sub_trial_123',
+          metadata: {
+            type: 'member_subscription',
+            memberId: 'member-1',
+            planId: 'plan-1',
+            tenantId: 'tenant-a',
+          },
+        },
+      },
+    });
+
+    const result = await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(result).toEqual({ received: true });
+    expect(prisma.memberSubscription.upsert).not.toHaveBeenCalled();
+  });
+
+  // ─── ② 二重契約防止: 旧Stripeサブスクのキャンセル ───────────────────────────
+
+  it('② 既存の別Stripeサブスクがある場合に旧サブスクをキャンセルする', async () => {
+    const prisma = makeConnectPrisma({
+      memberSubscription: {
+        findUnique: jest.fn().mockResolvedValue({
+          stripeSubscriptionId: 'sub_old_456',
+        }),
+        upsert: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    });
+    const stripe = { cancelSubscription: jest.fn().mockResolvedValue({}) };
+    const ctrl = new StripeWebhookController(stripe as never, prisma as never);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_test',
+      data: {
+        object: {
+          id: 'cs_test',
+          mode: 'subscription',
+          payment_status: 'paid',
+          subscription: 'sub_new_789',
+          customer: 'cus_test',
+          metadata: {
+            type: 'member_subscription',
+            memberId: 'member-1',
+            planId: 'plan-1',
+            tenantId: 'tenant-a',
+          },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(stripe.cancelSubscription).toHaveBeenCalledWith('acct_connect_test', 'sub_old_456');
+    expect(prisma.memberSubscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ stripeSubscriptionId: 'sub_new_789' }),
+      }),
+    );
+  });
+
+  it('② 同じStripeサブスクID（冪等再送）は旧サブスクをキャンセルしない', async () => {
+    const prisma = makeConnectPrisma({
+      memberSubscription: {
+        findUnique: jest.fn().mockResolvedValue({ stripeSubscriptionId: 'sub_same' }),
+        upsert: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    });
+    const stripe = { cancelSubscription: jest.fn().mockResolvedValue({}) };
+    const ctrl = new StripeWebhookController(stripe as never, prisma as never);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_test',
+      data: {
+        object: {
+          id: 'cs_test',
+          mode: 'subscription',
+          payment_status: 'paid',
+          subscription: 'sub_same',
+          customer: 'cus_test',
+          metadata: {
+            type: 'member_subscription',
+            memberId: 'member-1',
+            planId: 'plan-1',
+            tenantId: 'tenant-a',
+          },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(stripe.cancelSubscription).not.toHaveBeenCalled();
+  });
+
+  // ─── 別団体への誤紐付け防止 ──────────────────────────────────────────────────
+
+  it('metadata.tenantId と accountId が一致しない場合は登録しない', async () => {
+    const prisma = makeConnectPrisma({
+      tenant: {
+        // tenant-b の accountId は acct_connect_test と一致しない (別団体)
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+    });
+    const ctrl = makeConnectCtrl(prisma);
+    const req = withEvent({
+      type: 'checkout.session.completed',
+      account: 'acct_connect_test',
+      data: {
+        object: {
+          mode: 'subscription',
+          payment_status: 'paid',
+          subscription: 'sub_123',
+          metadata: {
+            type: 'member_subscription',
+            memberId: 'member-1',
+            planId: 'plan-1',
+            tenantId: 'tenant-other',
+          },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(prisma.memberSubscription.upsert).not.toHaveBeenCalled();
+  });
+
+  // ─── 月額更新 ────────────────────────────────────────────────────────────────
+
+  it('月額更新: customer.subscription.updatedでperiod_endとstatusを更新する', async () => {
+    const prisma = makeConnectPrisma();
+    const ctrl = makeConnectCtrl(prisma);
+    const nextPeriodEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+    const req = withEvent({
+      type: 'customer.subscription.updated',
+      account: 'acct_connect_test',
+      data: {
+        object: {
+          id: 'sub_123',
+          status: 'active',
+          current_period_end: nextPeriodEnd,
+          metadata: { memberId: 'member-1', planId: 'plan-1' },
+        },
+      },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(prisma.memberSubscription.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { stripeSubscriptionId: 'sub_123' },
+        data: expect.objectContaining({
+          status: 'active',
+          currentPeriodEnd: new Date(nextPeriodEnd * 1000),
+        }),
+      }),
+    );
+  });
+
+  // ─── 支払い失敗 ──────────────────────────────────────────────────────────────
+
+  it('支払い失敗: invoice.payment_failedでpast_dueに遷移する', async () => {
+    const prisma = makeConnectPrisma();
+    const ctrl = makeConnectCtrl(prisma);
+    const req = withEvent({
+      type: 'invoice.payment_failed',
+      account: 'acct_connect_test',
+      data: { object: { subscription: 'sub_123' } },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(prisma.memberSubscription.updateMany).toHaveBeenCalledWith({
+      where: { stripeSubscriptionId: 'sub_123', status: 'active' },
+      data: { status: 'past_due' },
+    });
+  });
+
+  // ─── ③ 支払い失敗後の復旧 ────────────────────────────────────────────────────
+
+  it('③ invoice.paid: past_dueからactiveに復旧する', async () => {
+    const prisma = makeConnectPrisma();
+    const ctrl = makeConnectCtrl(prisma);
+    const req = withEvent({
+      type: 'invoice.paid',
+      account: 'acct_connect_test',
+      data: { object: { subscription: 'sub_123' } },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(prisma.memberSubscription.updateMany).toHaveBeenCalledWith({
+      where: { stripeSubscriptionId: 'sub_123', status: { in: ['past_due', 'incomplete'] } },
+      data: { status: 'active' },
+    });
+  });
+
+  it('③ invoice.paid後にcustomer.subscription.updatedが届いても二重反映なし（冪等）', async () => {
+    // invoice.paid と subscription.updated は独立したハンドラ — どちらが先に来ても active を維持
+    const prisma = makeConnectPrisma();
+    const ctrl = makeConnectCtrl(prisma);
+    const nextPeriodEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+
+    const invoiceReq = withEvent({
+      type: 'invoice.paid',
+      account: 'acct_connect_test',
+      data: { object: { subscription: 'sub_123' } },
+    });
+    await ctrl.handleConnectWebhook(invoiceReq as never, 'sig');
+
+    const subReq = withEvent({
+      type: 'customer.subscription.updated',
+      account: 'acct_connect_test',
+      data: {
+        object: {
+          id: 'sub_123',
+          status: 'active',
+          current_period_end: nextPeriodEnd,
+          metadata: { memberId: 'member-1', planId: 'plan-1' },
+        },
+      },
+    });
+    await ctrl.handleConnectWebhook(subReq as never, 'sig');
+
+    // 両方ともactiveへの更新: 有害な副作用なし
+    const calls = (prisma.memberSubscription.updateMany as jest.Mock).mock.calls;
+    expect(calls.length).toBe(2);
+    expect(calls[0][0].data.status).toBe('active');
+    expect(calls[1][0].data.status).toBe('active');
+  });
+
+  // ─── 解約 ───────────────────────────────────────────────────────────────────
+
+  it('解約: customer.subscription.deletedでcancelledに遷移する', async () => {
+    const prisma = makeConnectPrisma();
+    const ctrl = makeConnectCtrl(prisma);
+    const req = withEvent({
+      type: 'customer.subscription.deleted',
+      account: 'acct_connect_test',
+      data: { object: { id: 'sub_123', metadata: {} } },
+    });
+
+    await ctrl.handleConnectWebhook(req as never, 'sig');
+
+    expect(prisma.memberSubscription.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { stripeSubscriptionId: 'sub_123' },
+        data: expect.objectContaining({ status: 'cancelled' }),
+      }),
+    );
+  });
+});

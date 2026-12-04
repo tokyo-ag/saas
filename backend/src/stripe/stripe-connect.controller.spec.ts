@@ -42,7 +42,7 @@ function makePrisma(opts: {
 }
 
 function makeStripe(accountOverrides?: Record<string, unknown>, shouldThrow = false) {
-  const retrieveMock = shouldThrow
+  const getConnectAccountMock = shouldThrow
     ? jest.fn().mockRejectedValue(new Error('Stripe API error'))
     : jest.fn().mockResolvedValue(makeAccount(accountOverrides ?? {}));
 
@@ -51,7 +51,8 @@ function makeStripe(accountOverrides?: Record<string, unknown>, shouldThrow = fa
     createOnboardingLink: jest.fn().mockResolvedValue({ url: 'https://connect.stripe.com/onboard/test' }),
     exchangeOAuthCode: jest.fn().mockResolvedValue('acct_oauth_789'),
     buildOAuthAuthorizeUrl: jest.fn().mockReturnValue('https://connect.stripe.com/oauth/authorize?test'),
-    getPlatformClient: jest.fn().mockReturnValue({ accounts: { retrieve: retrieveMock } }),
+    getConnectAccount: getConnectAccountMock,
+    getPlatformClient: jest.fn().mockReturnValue({ accounts: { retrieve: getConnectAccountMock } }),
   };
 }
 
@@ -354,5 +355,67 @@ describe('StripeConnectController.refreshOnboardingLink', () => {
     });
     const result = await ctrl.refreshOnboardingLink('tenant-a');
     expect(result.url).toBe('https://connect.stripe.com/onboard/test');
+  });
+});
+
+// ─── activate (Connect決済有効化) ─────────────────────────────────────────────
+
+describe('StripeConnectController.activate', () => {
+  it('charges_enabled & payouts_enabled が true ならpaymentModeをconnectに更新する', async () => {
+    const { ctrl, prisma } = makeCtrl({
+      tenant: { id: 'tenant-a', stripeAccountId: 'acct_test_123', paymentMode: 'direct' },
+    });
+    const result = await ctrl.activate('tenant-a');
+
+    expect(result).toEqual({ success: true, paymentMode: 'connect' });
+    expect(prisma.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { paymentMode: 'connect' } }),
+    );
+  });
+
+  it('既にpaymentMode === connect の場合は冪等に返す（DBを更新しない）', async () => {
+    const { ctrl, prisma } = makeCtrl({
+      tenant: { id: 'tenant-a', stripeAccountId: 'acct_test_123', paymentMode: 'connect' },
+    });
+    const result = await ctrl.activate('tenant-a');
+
+    expect(result).toEqual({ alreadyActive: true, paymentMode: 'connect' });
+    expect(prisma.tenant.update).not.toHaveBeenCalled();
+  });
+
+  it('stripeAccountId が未設定ならBadRequestException', async () => {
+    const { ctrl } = makeCtrl({
+      tenant: { id: 'tenant-a', stripeAccountId: null, paymentMode: 'direct' },
+    });
+    await expect(ctrl.activate('tenant-a')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('charges_enabled が false ならBadRequestException（審査未完了）', async () => {
+    const { ctrl } = makeCtrl({
+      tenant: { id: 'tenant-a', stripeAccountId: 'acct_test_123', paymentMode: 'direct' },
+      accountOverrides: { charges_enabled: false, payouts_enabled: true },
+    });
+    await expect(ctrl.activate('tenant-a')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('payouts_enabled が false ならBadRequestException（入金未設定）', async () => {
+    const { ctrl } = makeCtrl({
+      tenant: { id: 'tenant-a', stripeAccountId: 'acct_test_123', paymentMode: 'direct' },
+      accountOverrides: { charges_enabled: true, payouts_enabled: false },
+    });
+    await expect(ctrl.activate('tenant-a')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('Stripe APIエラー時はInternalServerErrorException', async () => {
+    const { ctrl } = makeCtrl({
+      tenant: { id: 'tenant-a', stripeAccountId: 'acct_test_123', paymentMode: 'direct' },
+      stripeThrows: true,
+    });
+    await expect(ctrl.activate('tenant-a')).rejects.toBeInstanceOf(InternalServerErrorException);
+  });
+
+  it('テナントが見つからない場合はBadRequestException', async () => {
+    const { ctrl } = makeCtrl({ tenant: null });
+    await expect(ctrl.activate('tenant-x')).rejects.toBeInstanceOf(BadRequestException);
   });
 });

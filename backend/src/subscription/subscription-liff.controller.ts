@@ -110,8 +110,9 @@ export class SubscriptionLiffController {
     if (!plan.stripePriceId)
       throw new BadRequestException('このプランはまだ準備中です。');
 
+    // ② active / past_due / incomplete のいずれかが存在する場合は二重課金防止でブロック
     const existing = await this.prisma.memberSubscription.findFirst({
-      where: { memberId: member.id, planId, status: 'active' },
+      where: { memberId: member.id, planId, status: { in: ['active', 'past_due', 'incomplete'] } },
     });
     if (existing) throw new BadRequestException('既にこのプランに加入しています。');
 

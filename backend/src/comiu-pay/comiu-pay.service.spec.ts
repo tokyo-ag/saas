@@ -61,7 +61,8 @@ describe('ComiuPayService.createLink', () => {
 
   it('creates payment link scoped to the tenant\'s Connected Account (売上帰属確認)', async () => {
     const createdLink = { id: 'plink_123', url: 'https://buy.stripe.com/test', active: true };
-    const dbLink = { id: 'db-link-1', ...createdLink };
+    const { id: _stripeId, ...stripeRest } = createdLink;
+    const dbLink = { id: 'db-link-1', stripePaymentLinkId: _stripeId, ...stripeRest };
     const createConnectPaymentLink = jest.fn().mockResolvedValue(createdLink);
     const prismaCreate = jest.fn().mockResolvedValue(dbLink);
 

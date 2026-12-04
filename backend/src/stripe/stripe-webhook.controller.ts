@@ -388,6 +388,14 @@ export class StripeWebhookController {
         session.mode === 'subscription' &&
         session.metadata?.type === 'member_subscription'
       ) {
+        // ① 初回決済が成功していない場合は会員登録しない
+        if (session.payment_status !== 'paid') {
+          this.logger.warn(
+            `[Connect] Subscription checkout payment_status=${session.payment_status} — not activating`,
+          );
+          return { received: true };
+        }
+
         const memberId = session.metadata?.memberId;
         const planId = session.metadata?.planId;
         const tenantId = session.metadata?.tenantId;
@@ -401,6 +409,28 @@ export class StripeWebhookController {
             select: { id: true },
           });
           if (tenant) {
+            // ② 既存のStripeサブスクリプションが異なるIDなら旧サブスクをキャンセル（二重課金防止）
+            const existingSub = await this.prisma.memberSubscription.findUnique({
+              where: { memberId_planId: { memberId, planId } },
+              select: { stripeSubscriptionId: true },
+            });
+            if (
+              existingSub?.stripeSubscriptionId &&
+              existingSub.stripeSubscriptionId !== subscriptionId
+            ) {
+              try {
+                await this.stripe.cancelSubscription(accountId, existingSub.stripeSubscriptionId);
+                this.logger.warn(
+                  `[Connect] Cancelled duplicate subscription: old=${existingSub.stripeSubscriptionId} new=${subscriptionId}`,
+                );
+              } catch (err: unknown) {
+                this.logger.error(
+                  `[Connect] Failed to cancel old subscription ${existingSub.stripeSubscriptionId}`,
+                  err,
+                );
+              }
+            }
+
             await this.prisma.memberSubscription.upsert({
               where: { memberId_planId: { memberId, planId } },
               create: {
@@ -484,6 +514,25 @@ export class StripeWebhookController {
           data: { status: 'past_due' },
         });
         this.logger.warn(`[Connect] Invoice payment failed: sub=${invoice.subscription}`);
+      }
+    }
+
+    // ③ invoice.paid: 支払い失敗後の自動リトライ成功・月額更新時に会員資格を復旧
+    // customer.subscription.updated と到着順が前後しても、両方で active への復旧を保証する
+    if (event.type === 'invoice.paid') {
+      const invoice = event.data.object as {
+        subscription?: string | null;
+        billing_reason?: string | null;
+      };
+      if (invoice.subscription) {
+        await this.prisma.memberSubscription.updateMany({
+          where: {
+            stripeSubscriptionId: invoice.subscription,
+            status: { in: ['past_due', 'incomplete'] },
+          },
+          data: { status: 'active' },
+        });
+        this.logger.log(`[Connect] Invoice paid, subscription restored: sub=${invoice.subscription}`);
       }
     }
 

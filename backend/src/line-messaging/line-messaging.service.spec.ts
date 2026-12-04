@@ -338,19 +338,19 @@ describe('LineMessagingService.sendFollowGreetingFlex', () => {
 describe('LineMessagingService toAbsoluteImageUrl', () => {
   it('相対パスを絶対URLに変換する', () => {
     const service = new LineMessagingService();
-    const result = (service as never)['toAbsoluteImageUrl']('/uploads/abc.jpg');
+    const result = (service as unknown as Record<string, (v: unknown) => unknown>)['toAbsoluteImageUrl']('/uploads/abc.jpg');
     expect(result).toBe('https://comiu.up.railway.app/uploads/abc.jpg');
   });
 
   it('https://で始まるURLはそのまま返す', () => {
     const service = new LineMessagingService();
-    const result = (service as never)['toAbsoluteImageUrl']('https://example.com/img.jpg');
+    const result = (service as unknown as Record<string, (v: unknown) => unknown>)['toAbsoluteImageUrl']('https://example.com/img.jpg');
     expect(result).toBe('https://example.com/img.jpg');
   });
 
   it('nullはnullを返す', () => {
     const service = new LineMessagingService();
-    const result = (service as never)['toAbsoluteImageUrl'](null);
+    const result = (service as unknown as Record<string, (v: unknown) => unknown>)['toAbsoluteImageUrl'](null);
     expect(result).toBeNull();
   });
 });
