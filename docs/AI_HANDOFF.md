@@ -83,6 +83,11 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
+## 現在の稼働基準SHA: `01f53095`
+
+**正常稼働確認日**: 2026-12-05  
+**デプロイID**: Frontend `aa27a2f2` / Backend `a7fc8e38`（同時デプロイ 22:57 JST）
+
 ## Task B 完了記録（2026-12-05）
 
 ### 変更内容
@@ -109,9 +114,19 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 - DTOバリデーション回帰テスト: **29/29** ✓
 - Playwright E2E: **69/69** ✓
 
+### 本番稼働確認（2026-12-05 22:57 JST）
+- **Frontend**: Online ✓ (https://comiu.link, Next.js 16.2.6起動確認)
+- **Backend**: Online ✓ (https://comiu.up.railway.app, NestJS全ルートマップ確認)
+- **Postgres**: Online ✓ (115 migrations, No pending migrations to apply)
+- **5xxエラー**: なし（デプロイ後30分ログ確認）
+- **管理画面**: /admin/subscriptions, /admin/comiu-pay → /loginへ307リダイレクト（認証ミドルウェア正常）
+- **LIFF**: /liff/fone/subscriptions → 200 OK、CSS bundle内`white-space:pre-line`確認
+- **DTOバリデーション**: POST /api/admin/comiu-pay/links, /api/admin/subscriptions/plans, /api/admin/refunds, PUT /api/superadmin/fee-configs → 認証なし時に全て`{"statusCode":401,"message":"認証が必要です"}`（Guardが先行動作、ValidationPipe設定正常）
+- **【未検証】**: 手動決済リンク発行の実際の操作（Stripe Connect/認証が必要）、サブスクプラン作成・編集の実操作、Application Fee設定画面の表示・操作、返金管理画面の表示、既存イベント予約フロー、LINE/LIFF認証フロー。認証付き画面の実操作はすべて本番ログイン環境が必要。
+
 ## Next action
 
-Railway自動デプロイ確認（push後にbackend/frontendサービスのデプロイログを確認）。
+特になし。次回変更まで現状維持。
 
 ### 未コミットの変更（Task B・承認待ち）
 
