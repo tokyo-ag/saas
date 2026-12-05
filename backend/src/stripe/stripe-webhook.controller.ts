@@ -259,6 +259,7 @@ export class StripeWebhookController {
 
         // イベント事前決済: reservationId が UUID → 予約を確定する
         const reservationId = session.metadata?.reservationId;
+        const paymentIntentId = (session.payment_intent as string | null) ?? null;
         if (reservationId && uuidRe.test(reservationId)) {
           await this.prisma.reservation.updateMany({
             where: {
@@ -270,10 +271,27 @@ export class StripeWebhookController {
               status: ReservationStatus.reserved,
               paidAt: new Date(),
               paymentStatus: 'paid',
-              stripePaymentIntentId:
-                (session.payment_intent as string | null) ?? null,
+              stripePaymentIntentId: paymentIntentId,
             },
           });
+
+          // Stripe手数料・Application Fee IDを非同期で取得してDB保存
+          if (paymentIntentId) {
+            this.stripe.getPaymentIntentWithFees(paymentIntentId, accountId)
+              .then(({ stripeFeeAmount, balanceTxnId, applicationFeeId }) => {
+                return this.prisma.reservation.updateMany({
+                  where: { id: reservationId, tenantId: tenant.id },
+                  data: {
+                    ...(stripeFeeAmount != null ? { stripeFeeAmount } : {}),
+                    ...(balanceTxnId ? { stripeBalanceTransactionId: balanceTxnId } : {}),
+                    ...(applicationFeeId ? { stripeApplicationFeeId: applicationFeeId } : {}),
+                  },
+                });
+              })
+              .catch((err) =>
+                this.logger.error(`[Connect] Fee fetch failed res=${reservationId}`, err),
+              );
+          }
 
           // 決済完了通知（paymentNotifyEnabled かつ未送信の場合のみ）
           await this.sendPaymentNotifyIfEnabled(reservationId, tenant.id, session.amount_total).catch(
@@ -311,6 +329,7 @@ export class StripeWebhookController {
         `[Connect] Async payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
       );
       const reservationId = session.metadata?.reservationId;
+      const asyncPaymentIntentId = (session.payment_intent as string | null) ?? null;
       if (reservationId && uuidRe.test(reservationId)) {
         await this.prisma.reservation.updateMany({
           where: {
@@ -322,10 +341,25 @@ export class StripeWebhookController {
             status: ReservationStatus.reserved,
             paidAt: new Date(),
             paymentStatus: 'paid',
-            stripePaymentIntentId:
-              (session.payment_intent as string | null) ?? null,
+            stripePaymentIntentId: asyncPaymentIntentId,
           },
         });
+        if (asyncPaymentIntentId) {
+          this.stripe.getPaymentIntentWithFees(asyncPaymentIntentId, accountId)
+            .then(({ stripeFeeAmount, balanceTxnId, applicationFeeId }) => {
+              return this.prisma.reservation.updateMany({
+                where: { id: reservationId, tenantId: tenant.id },
+                data: {
+                  ...(stripeFeeAmount != null ? { stripeFeeAmount } : {}),
+                  ...(balanceTxnId ? { stripeBalanceTransactionId: balanceTxnId } : {}),
+                  ...(applicationFeeId ? { stripeApplicationFeeId: applicationFeeId } : {}),
+                },
+              });
+            })
+            .catch((err) =>
+              this.logger.error(`[Connect] Async fee fetch failed res=${reservationId}`, err),
+            );
+        }
       }
     }
 

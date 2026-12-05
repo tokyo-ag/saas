@@ -610,6 +610,22 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data),
       }),
+    listFeeConfigs: () => request<AppFeeConfig[]>('/superadmin/fee-configs'),
+    listTenantFeeConfigs: (tenantId: string) => request<AppFeeConfig[]>(`/superadmin/fee-configs/${tenantId}`),
+    upsertFeeConfig: (data: { tenantId: string; paymentType: string; feeRate: number; enabled: boolean }) =>
+      request<AppFeeConfig>('/superadmin/fee-configs', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    feeHistory: (tenantId?: string) =>
+      request<AppFeeConfigHistory[]>(`/superadmin/fee-history${tenantId ? `?tenantId=${tenantId}` : ''}`),
+    revenueReport: (from: string, to: string) =>
+      request<RevenueReport>(`/superadmin/revenue-report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    togglePaypay: (id: string, enabled: boolean) =>
+      request<{ id: string; name: string; paypayEnabled: boolean }>(`/superadmin/tenants/${id}/paypay`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled }),
+      }),
   },
   comiuPay: {
     listLinks: () => request<PaymentLink[]>('/admin/comiu-pay/links'),
@@ -624,6 +640,15 @@ export const api = {
       }),
     listPayments: () =>
       request<{ payments: ComiuPayment[]; total: number }>('/admin/comiu-pay/payments'),
+    feeSummary: () =>
+      request<{
+        totalGross: number;
+        totalStripeFee: number;
+        totalApplicationFee: number;
+        totalRefund: number;
+        totalFeeRefund: number;
+        netReceived: number;
+      }>('/admin/comiu-pay/fee-summary'),
   },
   subscriptions: {
     listPlans: () =>
@@ -1130,6 +1155,8 @@ export interface TenantWithStats extends Tenant {
   organizerEmail?: string | null;
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
+  paypayEnabled?: boolean;
+  lineConfigured?: boolean;
 }
 
 export interface TenantInput {
@@ -1320,6 +1347,40 @@ export interface RefundRecord {
     event?: { title: string; heldAt: string } | null;
     member?: { name: string } | null;
   };
+}
+
+export interface AppFeeConfig {
+  id: string;
+  tenantId: string | null;
+  paymentType: string;
+  feeRate: number;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppFeeConfigHistory {
+  id: string;
+  appFeeConfigId: string;
+  changedBy: string;
+  oldFeeRate: number | null;
+  newFeeRate: number | null;
+  oldEnabled: boolean | null;
+  newEnabled: boolean | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface RevenueReport {
+  totalApplicationFee: number;
+  totalStripeFee: number;
+  totalFeeRefund: number;
+  netRevenue: number;
+  byPaymentType: {
+    paymentType: string;
+    applicationFee: number;
+    feeRefund: number;
+  }[];
 }
 
 export interface InvoiceRecord {

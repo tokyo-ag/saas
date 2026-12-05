@@ -13,6 +13,7 @@ import { Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
 import { StripeService } from '../stripe/stripe.service';
+import { AppFeeService } from '../app-fee/app-fee.service';
 import { PLAN_LIMITS } from '../config/plan-limits';
 import {
   EventSocialProofService,
@@ -56,6 +57,7 @@ export class LiffService {
     private lineMessaging: LineMessagingService,
     private stripeService: StripeService,
     private eventSocialProofService: EventSocialProofService,
+    private appFeeService: AppFeeService,
   ) {}
 
   private async resolveTenantId(codeOrId: string): Promise<string> {
@@ -852,7 +854,7 @@ export class LiffService {
     if (status === 'waiting_payment') {
       const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
       if (tenant?.paymentMode === 'connect' && tenant.stripeAccountId) {
-        // ── Connect 経由（プラットフォーム手数料0円） ──
+        // ── Connect 経由 ──
         try {
           const account = await this.stripeService.getConnectAccount(
             tenant.stripeAccountId,
@@ -862,6 +864,22 @@ export class LiffService {
               'Stripeアカウントの審査が完了していません。審査完了後に予約できます。',
             );
           }
+
+          // Application Fee設定を取得
+          const feeConfig = await this.appFeeService.getEffectiveFeeConfig(tenantId, 'event_advance');
+          const applicationFeeAmount = feeConfig.enabled
+            ? this.appFeeService.calculateFeeAmount(effectivePrice, feeConfig.feeRate)
+            : undefined;
+
+          // PayPay対応: テナントがPayPay有効かつStripeアカウントでpaypay_payments有効の場合のみ
+          let paymentMethodTypes: string[] | undefined;
+          if ((tenant as unknown as { paypayEnabled?: boolean }).paypayEnabled) {
+            const capabilities = await this.stripeService.getConnectAccountCapabilities(tenant.stripeAccountId);
+            if ((capabilities as Record<string, string>)['paypay_payments'] === 'active') {
+              paymentMethodTypes = ['card', 'paypay'];
+            }
+          }
+
           const session =
             await this.stripeService.createConnectCheckoutSession(
               tenant.stripeAccountId,
@@ -872,6 +890,8 @@ export class LiffService {
                 tenantId,
                 successUrl: `${frontendUrl}/liff/${tenantId}/profile`,
                 cancelUrl: `${frontendUrl}/liff/${tenantId}/events/${event.id}/reserve`,
+                applicationFeeAmount,
+                paymentMethodTypes,
               },
             );
           stripeCheckoutUrl = session.url ?? undefined;
@@ -880,7 +900,11 @@ export class LiffService {
           }
           await this.prisma.reservation.update({
             where: { id: reservation.id },
-            data: { stripeCheckoutSessionId: session.id },
+            data: {
+              stripeCheckoutSessionId: session.id,
+              applicationFeeAmount: applicationFeeAmount ?? null,
+              applicationFeeRate: feeConfig.enabled ? feeConfig.feeRate : null,
+            },
           });
         } catch (err) {
           await this.prisma.reservation.update({

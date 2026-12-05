@@ -481,3 +481,124 @@ describe('既存予約データとの互換性', () => {
     expect(r!.refunds[0].stripeRefundId).toBe(`re_int_${TS}`);
   });
 });
+
+// ─── 10. Application Fee設定 ────────────────────────────────────────────────
+
+describe('AppFeeConfig: 手数料設定とfeeConfigsの動作', () => {
+  let feeConfigId: string;
+
+  it('app_fee_configsテーブルに手数料設定を作成できること', async () => {
+    // テナント固有設定を作成
+    const config = await (prisma as unknown as { appFeeConfig: { create: (args: unknown) => Promise<unknown> } }).appFeeConfig.create({
+      data: {
+        tenantId,
+        paymentType: 'event_advance',
+        feeRate: 0.009,
+        enabled: true,
+      },
+    }) as { id: string; tenantId: string | null; paymentType: string; enabled: boolean; feeRate: { toString: () => string } };
+    feeConfigId = config.id;
+    expect(config.tenantId).toBe(tenantId);
+    expect(config.paymentType).toBe('event_advance');
+    expect(config.enabled).toBe(true);
+    expect(Number(config.feeRate)).toBeCloseTo(0.009, 4);
+  });
+
+  it('同一テナント・同一paymentTypeの重複作成が拒否されること', async () => {
+    await expect(
+      (prisma as unknown as { appFeeConfig: { create: (args: unknown) => Promise<unknown> } }).appFeeConfig.create({
+        data: {
+          tenantId,
+          paymentType: 'event_advance',
+          feeRate: 0.01,
+          enabled: false,
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('feeConfigHistoryに変更履歴を記録できること', async () => {
+    const history = await (prisma as unknown as { appFeeConfigHistory: { create: (args: unknown) => Promise<unknown> } }).appFeeConfigHistory.create({
+      data: {
+        configId: feeConfigId,
+        tenantId,
+        paymentType: 'event_advance',
+        oldFeeRate: 0,
+        newFeeRate: 0.009,
+        oldEnabled: false,
+        newEnabled: true,
+        changedBy: `superadmin-${TS}`,
+      },
+    }) as { id: string; paymentType: string; newEnabled: boolean };
+    expect(history.paymentType).toBe('event_advance');
+    expect(history.newEnabled).toBe(true);
+  });
+
+  it('reservationにapplicationFeeAmountを保存できること', async () => {
+    // event作成
+    const event = await prisma.event.create({
+      data: {
+        tenantId,
+        title: `Fee-Test-${TS}`,
+        heldAt: new Date('2027-05-01T18:00:00Z'),
+        location: 'FeeTestHall',
+        price: 10000,
+        status: 'open',
+      },
+    });
+    testIds.eventIds.push(event.id);
+
+    const member = await prisma.member.create({
+      data: { tenantId, lineUserId: `fee-test-line-${TS}`, name: 'Fee Test User' },
+    });
+    testIds.memberIds.push(member.id);
+
+    const reservation = await prisma.reservation.create({
+      data: {
+        tenantId,
+        eventId: event.id,
+        memberId: member.id,
+        status: 'waiting_payment',
+        paymentStatus: null,
+        finalPrice: 10000,
+        applicationFeeAmount: 90,
+        applicationFeeRate: 0.009,
+      },
+    });
+    testIds.reservationIds.push(reservation.id);
+
+    expect(reservation.applicationFeeAmount).toBe(90);
+    expect(Number(reservation.applicationFeeRate)).toBeCloseTo(0.009, 4);
+  });
+
+  it('refundにfeeRefundAmountを保存できること', async () => {
+    // 既存のpaid予約を探す
+    const paid = await prisma.reservation.findFirst({
+      where: { tenantId, paymentStatus: 'paid' },
+    });
+    if (!paid) return; // 決済済みがない場合はスキップ
+
+    const refund = await (prisma as unknown as { refund: { create: (args: unknown) => Promise<{ id: string; feeRefundAmount: number | null }> } }).refund.create({
+      data: {
+        reservationId: paid.id,
+        tenantId,
+        stripeRefundId: `re_fee_${TS}`,
+        amount: 500,
+        status: 'succeeded',
+        refundedAt: new Date(),
+        adminAccountId: `admin-fee-${TS}`,
+        feeRefundAmount: 5,
+      },
+    });
+    testIds.refundIds.push(refund.id);
+    expect(refund.feeRefundAmount).toBe(5);
+  });
+
+  afterAll(async () => {
+    if (feeConfigId) {
+      await (prisma as unknown as { appFeeConfig: { deleteMany: (args: unknown) => Promise<unknown> } }).appFeeConfig.deleteMany({
+        where: { tenantId, paymentType: 'event_advance' },
+      });
+    }
+  });
+});

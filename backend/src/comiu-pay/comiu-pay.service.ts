@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeService } from '../stripe/stripe.service';
+import { AppFeeService } from '../app-fee/app-fee.service';
 
 export class CreatePaymentLinkDto {
   label: string;
@@ -12,6 +13,7 @@ export class ComiuPayService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stripe: StripeService,
+    private readonly appFee: AppFeeService,
   ) {}
 
   async listLinks(tenantId: string) {
@@ -47,10 +49,17 @@ export class ComiuPayService {
       );
     }
 
+    // Application Fee設定を取得
+    const feeConfig = await this.appFee.getEffectiveFeeConfig(tenantId, 'payment_link');
+    const applicationFeeAmount = feeConfig.enabled
+      ? this.appFee.calculateFeeAmount(dto.amount, feeConfig.feeRate)
+      : undefined;
+
     const link = await this.stripe.createConnectPaymentLink(tenant.stripeAccountId, {
       label: dto.label.trim(),
       amount: dto.amount,
       tenantId,
+      applicationFeeAmount,
     });
 
     return this.prisma.paymentLink.create({
@@ -60,6 +69,8 @@ export class ComiuPayService {
         amount: dto.amount,
         stripePaymentLinkId: link.id,
         url: link.url,
+        applicationFeeAmount: applicationFeeAmount ?? null,
+        applicationFeeRate: feeConfig.enabled ? feeConfig.feeRate : null,
       },
     });
   }
@@ -126,5 +137,43 @@ export class ComiuPayService {
 
     const total = payments.reduce((sum, p) => sum + p.amount, 0);
     return { payments, total };
+  }
+
+  async feeSummary(tenantId: string) {
+    const [reservations, refunds] = await Promise.all([
+      this.prisma.reservation.findMany({
+        where: {
+          tenantId,
+          applicationFeeAmount: { not: null },
+          status: { in: ['reserved', 'attended', 'cancelled'] },
+        },
+        select: {
+          applicationFeeAmount: true,
+          stripeFeeAmount: true,
+          finalPrice: true,
+        },
+      }),
+      this.prisma.refund.findMany({
+        where: { tenantId, feeRefundAmount: { not: null } },
+        select: { feeRefundAmount: true, amount: true },
+      }),
+    ]);
+
+    const totalApplicationFee = reservations.reduce((s, r) => s + (r.applicationFeeAmount ?? 0), 0);
+    const totalStripeFee = reservations.reduce((s, r) => s + (r.stripeFeeAmount ?? 0), 0);
+    const totalGross = reservations.reduce((s, r) => s + (r.finalPrice ?? 0), 0);
+    const totalRefund = refunds.reduce((s, r) => s + (r.amount ?? 0), 0);
+    const totalFeeRefund = refunds.reduce((s, r) => s + (r.feeRefundAmount ?? 0), 0);
+    // 純受取額 = 決済総額 - Stripe手数料 - COMIU手数料 - 返金額 + COMIU手数料返還額
+    const netReceived = totalGross - totalStripeFee - totalApplicationFee - totalRefund + totalFeeRefund;
+
+    return {
+      totalGross,
+      totalStripeFee,
+      totalApplicationFee,
+      totalRefund,
+      totalFeeRefund,
+      netReceived,
+    };
   }
 }

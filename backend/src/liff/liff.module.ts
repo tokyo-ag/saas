@@ -5,9 +5,10 @@ import { TenantCodeMiddleware } from './tenant-code.middleware';
 import { StripeModule } from '../stripe/stripe.module';
 import { LiffGuard } from '../auth/liff.guard';
 import { EventSocialProofModule } from '../event-social-proof/event-social-proof.module';
+import { AppFeeModule } from '../app-fee/app-fee.module';
 
 @Module({
-  imports: [StripeModule, EventSocialProofModule],
+  imports: [StripeModule, EventSocialProofModule, AppFeeModule],
   controllers: [LiffController],
   providers: [LiffService, TenantCodeMiddleware, LiffGuard],
 })

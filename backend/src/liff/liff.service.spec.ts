@@ -48,6 +48,7 @@ describe('LiffService reservation message preview', () => {
       lineMessaging as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -90,6 +91,7 @@ describe('LiffService identity invariants', () => {
       {} as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -172,6 +174,7 @@ describe('LiffService identity invariants', () => {
       lineMessaging as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -269,6 +272,7 @@ describe('LiffService identity invariants', () => {
       lineMessaging as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -358,6 +362,7 @@ describe('LiffService identity invariants', () => {
       lineMessaging as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -442,6 +447,7 @@ describe('LiffService identity invariants', () => {
       lineMessaging as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -523,6 +529,7 @@ describe('LiffService identity invariants', () => {
       { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -626,6 +633,7 @@ describe('LiffService identity invariants', () => {
       lineMessaging as never,
       {} as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -737,6 +745,7 @@ describe('LiffService effectivePrice / advancePrice', () => {
       { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
       { createCheckoutSession: mockCreateCheckoutSession } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
   }
 
@@ -919,6 +928,7 @@ describe('LiffService effectivePrice / advancePrice', () => {
       { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
       { createCheckoutSession: mockCreateCheckoutSession } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
     await service.createReservation('tenant-id', 'line-user', {
       eventId: 'event-id',
@@ -940,6 +950,7 @@ describe('LiffService effectivePrice / advancePrice', () => {
       { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
       { createCheckoutSession: mockCreateCheckoutSession } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
     await service.createReservation('tenant-id', 'line-user', {
       eventId: 'event-id',
@@ -968,6 +979,7 @@ describe('LiffService effectivePrice / advancePrice', () => {
       { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
       { createCheckoutSession: mockCreateCheckoutSession } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
     await svc.createReservation('tenant-id', 'line-user', {
       eventId: 'event-id',
@@ -1023,6 +1035,7 @@ describe('LiffService effectivePrice / advancePrice', () => {
       { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
       { createCheckoutSession: mockCreateCheckoutSession } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
     await expect(
       service.createReservation('other-tenant-id', 'line-user', {
@@ -1126,8 +1139,10 @@ describe('LiffService Connect mode checkout session', () => {
         createCheckoutSession: jest.fn(),
         getConnectAccount: mockGetConnectAccount,
         createConnectCheckoutSession: mockCreateConnectCheckoutSession,
+        getConnectAccountCapabilities: jest.fn().mockResolvedValue({}),
       } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: '' }), calculateFeeAmount: () => 0 } as never,
     );
   }
 
@@ -1157,8 +1172,10 @@ describe('LiffService Connect mode checkout session', () => {
         createCheckoutSession: jest.fn(),
         getConnectAccount: mockGetConnectAccount,
         createConnectCheckoutSession: mockCreateConnectCheckoutSession,
+        getConnectAccountCapabilities: jest.fn().mockResolvedValue({}),
       } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: '' }), calculateFeeAmount: () => 0 } as never,
     );
 
     await service.createReservation('tenant-id', 'line-user', {
@@ -1206,8 +1223,10 @@ describe('LiffService Connect mode checkout session', () => {
         createCheckoutSession: jest.fn(),
         getConnectAccount: mockGetConnectAccount,
         createConnectCheckoutSession: mockCreateConnectCheckoutSession,
+        getConnectAccountCapabilities: jest.fn().mockResolvedValue({}),
       } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: '' }), calculateFeeAmount: () => 0 } as never,
     );
 
     await expect(
@@ -1303,7 +1322,7 @@ describe('LiffService Flex Message routing', () => {
       sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
       sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
     };
-    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never);
+    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never, { getEffectiveFeeConfig: async () => ({ feeRate: 0, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never);
 
     await service.createReservation('tenant-code', 'line-user-id', { eventId: 'event-id', name: '田中' });
 
@@ -1319,7 +1338,7 @@ describe('LiffService Flex Message routing', () => {
       sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
       sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
     };
-    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never);
+    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never, { getEffectiveFeeConfig: async () => ({ feeRate: 0, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never);
 
     await service.createReservation('tenant-code', 'line-user-id', { eventId: 'event-id', name: '田中' });
 
@@ -1335,7 +1354,7 @@ describe('LiffService Flex Message routing', () => {
       sendReservationConfirmFlex: jest.fn().mockResolvedValue(undefined),
       sendReservationConfirm: jest.fn().mockResolvedValue(undefined),
     };
-    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never);
+    const service = new LiffService(prisma as never, lineMessaging as never, {} as never, {} as never, { getEffectiveFeeConfig: async () => ({ feeRate: 0, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never);
 
     await service.createReservation('tenant-code', 'line-user-id', { eventId: 'event-id', name: '田中' });
 
@@ -1430,6 +1449,7 @@ describe('LiffService paymentStatus in pricingSnapshot', () => {
       { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
       { createCheckoutSession: mockCreateCheckoutSession } as never,
       {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
     );
     return { prisma, service };
   }

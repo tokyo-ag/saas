@@ -81,6 +81,8 @@ model Tenant {
   deletedAt                  DateTime? @map("deleted_at")
   bannedAt                   DateTime? @map("banned_at")
 
+  paypayEnabled       Boolean   @default(false) @map("paypay_enabled")
+
   events              Event[]
   members             Member[]
   organizerAccounts   OrganizerAccount[]
@@ -92,6 +94,7 @@ model Tenant {
   subscriptionPlans   SubscriptionPlan[]
   memberSubscriptions MemberSubscription[]
   refunds             Refund[]
+  appFeeConfigs       AppFeeConfig[]
 
   @@map("tenants")
 }
@@ -466,11 +469,17 @@ model Reservation {
   paymentNotifiedAt       DateTime?         @map("payment_notified_at")
   paymentStatus           String?           @map("payment_status") @db.VarChar(30)
   paymentNotifyRetryCount Int               @default(0) @map("payment_notify_retry_count")
-  paymentNotifyRetryAt    DateTime?         @map("payment_notify_retry_at")
-  paymentNotifyFailedAt   DateTime?         @map("payment_notify_failed_at")
-  reservedAt              DateTime          @default(now()) @map("reserved_at")
-  referrer                String?           @db.VarChar(100)
-  staffNote               String?           @map("staff_note") @db.Text
+  paymentNotifyRetryAt        DateTime?         @map("payment_notify_retry_at")
+  paymentNotifyFailedAt       DateTime?         @map("payment_notify_failed_at")
+  applicationFeeAmount        Int?              @map("application_fee_amount")
+  applicationFeeRate          Decimal?          @map("application_fee_rate") @db.Decimal(5, 4)
+  stripeFeeAmount             Int?              @map("stripe_fee_amount")
+  stripeBalanceTransactionId  String?           @map("stripe_balance_transaction_id") @db.VarChar(100)
+  stripeApplicationFeeId      String?           @map("stripe_application_fee_id") @db.VarChar(100)
+  paymentMethodType           String?           @map("payment_method_type") @db.VarChar(30)
+  reservedAt                  DateTime          @default(now()) @map("reserved_at")
+  referrer                    String?           @db.VarChar(100)
+  staffNote                   String?           @map("staff_note") @db.Text
 
   event  Event  @relation(fields: [eventId], references: [id])
   member Member @relation(fields: [memberId], references: [id])
@@ -545,14 +554,16 @@ model ErrorLog {
 }
 
 model PaymentLink {
-  id                  String   @id @default(uuid())
-  tenantId            String   @map("tenant_id")
-  label               String   @db.VarChar(100)
-  amount              Int
-  stripePaymentLinkId String   @map("stripe_payment_link_id") @db.VarChar(100)
-  url                 String   @db.VarChar(500)
-  active              Boolean  @default(true)
-  createdAt           DateTime @default(now()) @map("created_at")
+  id                   String   @id @default(uuid())
+  tenantId             String   @map("tenant_id")
+  label                String   @db.VarChar(100)
+  amount               Int
+  stripePaymentLinkId  String   @map("stripe_payment_link_id") @db.VarChar(100)
+  url                  String   @db.VarChar(500)
+  active               Boolean  @default(true)
+  applicationFeeAmount Int?     @map("application_fee_amount")
+  applicationFeeRate   Decimal? @map("application_fee_rate") @db.Decimal(5, 4)
+  createdAt            DateTime @default(now()) @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
@@ -595,9 +606,10 @@ model MemberSubscription {
   stripeSubscriptionId String?   @map("stripe_subscription_id") @db.VarChar(100)
   stripeCustomerId     String?   @map("stripe_customer_id") @db.VarChar(100)
   currentPeriodEnd     DateTime? @map("current_period_end")
-  cancelledAt          DateTime? @map("cancelled_at")
-  createdAt            DateTime  @default(now()) @map("created_at")
-  updatedAt            DateTime  @updatedAt @map("updated_at")
+  cancelledAt           DateTime? @map("cancelled_at")
+  applicationFeePercent Decimal?  @map("application_fee_percent") @db.Decimal(5, 4)
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
 
   tenant Tenant           @relation(fields: [tenantId], references: [id])
   member Member           @relation(fields: [memberId], references: [id])
@@ -613,14 +625,16 @@ model Refund {
   id             String    @id @default(uuid())
   reservationId  String    @map("reservation_id")
   tenantId       String    @map("tenant_id")
-  stripeRefundId String?   @unique @map("stripe_refund_id") @db.VarChar(100)
-  amount         Int
-  reason         String?   @db.Text
-  status         String    @default("pending") @db.VarChar(20)
-  refundedAt     DateTime? @map("refunded_at")
-  adminAccountId String    @map("admin_account_id")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  stripeRefundId    String?   @unique @map("stripe_refund_id") @db.VarChar(100)
+  amount            Int
+  reason            String?   @db.Text
+  status            String    @default("pending") @db.VarChar(20)
+  refundedAt        DateTime? @map("refunded_at")
+  adminAccountId    String    @map("admin_account_id")
+  feeRefundAmount   Int?      @map("fee_refund_amount")
+  stripeFeeRefundId String?   @map("stripe_fee_refund_id") @db.VarChar(100)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
   reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Restrict)
   tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
@@ -642,4 +656,41 @@ model OAuthState {
   @@index([nonce])
   @@index([expiresAt])
   @@map("oauth_states")
+}
+
+// ─── Application Fee設定 ──────────────────────────────────────────────────────
+
+model AppFeeConfig {
+  id          String   @id @default(uuid())
+  tenantId    String?  @map("tenant_id")
+  paymentType String   @map("payment_type") @db.VarChar(30)
+  feeRate     Decimal  @map("fee_rate") @db.Decimal(5, 4)
+  enabled     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant    Tenant?              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  histories AppFeeConfigHistory[]
+
+  @@unique([tenantId, paymentType])
+  @@map("app_fee_configs")
+}
+
+model AppFeeConfigHistory {
+  id          String   @id @default(uuid())
+  configId    String   @map("config_id")
+  tenantId    String?  @map("tenant_id")
+  paymentType String   @map("payment_type") @db.VarChar(30)
+  oldFeeRate  Decimal? @map("old_fee_rate") @db.Decimal(5, 4)
+  newFeeRate  Decimal  @map("new_fee_rate") @db.Decimal(5, 4)
+  oldEnabled  Boolean? @map("old_enabled")
+  newEnabled  Boolean  @map("new_enabled")
+  changedBy   String   @map("changed_by") @db.VarChar(100)
+  changedAt   DateTime @default(now()) @map("changed_at")
+
+  config AppFeeConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+
+  @@index([configId])
+  @@index([tenantId])
+  @@map("app_fee_config_histories")
 }

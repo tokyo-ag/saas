@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { StripeService } from '../stripe/stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { AppFeeService } from '../app-fee/app-fee.service';
 import { LiffGuard } from '../auth/liff.guard';
 import { LiffUser } from '../auth/liff-user.decorator';
 
@@ -15,6 +16,7 @@ export class SubscriptionLiffController {
   constructor(
     private readonly stripe: StripeService,
     private readonly prisma: PrismaService,
+    private readonly appFee: AppFeeService,
   ) {}
 
   private async resolveMember(tenantId: string, lineUserId: string) {
@@ -116,6 +118,10 @@ export class SubscriptionLiffController {
     });
     if (existing) throw new BadRequestException('既にこのプランに加入しています。');
 
+    // Application Fee設定を取得（subscriptionタイプ）
+    const feeConfig = await this.appFee.getEffectiveFeeConfig(tenantId, 'subscription');
+    const applicationFeePercent = feeConfig.enabled ? feeConfig.feeRate : undefined;
+
     const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
     const session = await this.stripe.createSubscriptionCheckoutSession(
       tenant.stripeAccountId,
@@ -126,6 +132,7 @@ export class SubscriptionLiffController {
         tenantId,
         successUrl: `${frontendUrl}/liff/${tenantId}/subscriptions?success=1`,
         cancelUrl: `${frontendUrl}/liff/${tenantId}/subscriptions`,
+        applicationFeePercent,
       },
     );
 

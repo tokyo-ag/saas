@@ -192,6 +192,7 @@ export class SuperadminService implements OnApplicationBootstrap {
         stripeCustomerId: true,
         stripeSubscriptionId: true,
         lineChannelAccessToken: true,
+        paypayEnabled: true,
         _count: { select: { members: true } },
         organizerAccounts: { select: { email: true }, take: 1 },
       },
@@ -342,6 +343,16 @@ export class SuperadminService implements OnApplicationBootstrap {
         ...(dto.liffId !== undefined && { liffId: dto.liffId || null }),
       },
       select: { id: true, name: true, code: true, plan: true, updatedAt: true, lineChannelId: true, liffId: true },
+    });
+  }
+
+  async togglePaypay(id: string, enabled: boolean) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id } });
+    if (!tenant) throw new NotFoundException('Tenant not found');
+    return this.prisma.tenant.update({
+      where: { id },
+      data: { paypayEnabled: enabled },
+      select: { id: true, name: true, paypayEnabled: true },
     });
   }
 

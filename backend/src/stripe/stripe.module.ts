@@ -4,9 +4,10 @@ import { StripeWebhookController } from './stripe-webhook.controller';
 import { StripeConnectController } from './stripe-connect.controller';
 import { RefundController } from './refund.controller';
 import { PrismaModule } from '../prisma/prisma.module';
+import { AppFeeModule } from '../app-fee/app-fee.module';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, AppFeeModule],
   controllers: [StripeWebhookController, StripeConnectController, RefundController],
   providers: [StripeService],
   exports: [StripeService],

@@ -15,6 +15,7 @@ import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminGuard } from '../auth/admin.guard';
 import { TenantId } from '../auth/tenant-id.decorator';
+import { AppFeeService } from '../app-fee/app-fee.service';
 
 const AdminId = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): string => {
@@ -37,6 +38,7 @@ export class RefundController {
   constructor(
     private readonly stripe: StripeService,
     private readonly prisma: PrismaService,
+    private readonly appFee: AppFeeService,
   ) {}
 
   @Get()
@@ -76,6 +78,8 @@ export class RefundController {
         stripePaymentIntentId: true,
         finalPrice: true,
         paidAt: true,
+        applicationFeeAmount: true,
+        stripeApplicationFeeId: true,
       },
     });
     if (!reservation) {
@@ -133,6 +137,39 @@ export class RefundController {
       throw new BadRequestException(`Stripe返金エラー: ${msg}`);
     }
 
+    // Application Fee比例返還（C: 返金額に対して元の手数料率で計算）
+    let feeRefundAmount = 0;
+    let stripeFeeRefundId: string | null = null;
+    if (
+      reservation.applicationFeeAmount &&
+      reservation.applicationFeeAmount > 0 &&
+      reservation.stripeApplicationFeeId &&
+      reservation.finalPrice &&
+      reservation.finalPrice > 0 &&
+      tenant?.stripeAccountId
+    ) {
+      feeRefundAmount = Math.floor(
+        (amount / reservation.finalPrice) * reservation.applicationFeeAmount,
+      );
+      if (feeRefundAmount > 0) {
+        const feeIdempotencyKey = `fee-refund-${reservationId}-${amount}-${alreadyRefunded}`;
+        try {
+          const feeRefund = await this.stripe.createApplicationFeeRefund(
+            reservation.stripeApplicationFeeId,
+            feeRefundAmount,
+            { idempotencyKey: feeIdempotencyKey },
+          );
+          stripeFeeRefundId = feeRefund.id;
+          this.logger.log(
+            `ApplicationFee refunded: ${feeRefund.id} amount=${feeRefundAmount}`,
+          );
+        } catch (err) {
+          this.logger.error(`ApplicationFee refund failed — continuing without fee refund`, err);
+          feeRefundAmount = 0;
+        }
+      }
+    }
+
     // DB記録: stripeRefundId UNIQUE制約が並行リクエストの二重記録を防ぐ
     try {
       const refund = await (this.prisma.refund as any).create({
@@ -145,6 +182,8 @@ export class RefundController {
           status: stripeRefund.status,
           refundedAt: new Date(),
           adminAccountId,
+          feeRefundAmount: feeRefundAmount > 0 ? feeRefundAmount : null,
+          stripeFeeRefundId: stripeFeeRefundId ?? null,
         },
       });
       this.logger.log(`Refund created: ${refund.id} stripe=${stripeRefund.id}`);

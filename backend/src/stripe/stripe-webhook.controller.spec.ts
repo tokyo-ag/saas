@@ -12,8 +12,13 @@ jest.mock('stripe', () => ({
 
 const mockLineMessaging = { sendPaymentComplete: jest.fn().mockResolvedValue(undefined) };
 
+const mockStripeService = {
+  constructEvent: mockConstructEvent,
+  getPaymentIntentWithFees: jest.fn().mockResolvedValue({ stripeFeeAmount: null, balanceTxnId: null, applicationFeeId: null }),
+};
+
 function makeCtrl(prisma: Record<string, unknown>) {
-  return new StripeWebhookController({} as never, prisma as never, mockLineMessaging as never);
+  return new StripeWebhookController(mockStripeService as never, prisma as never, mockLineMessaging as never);
 }
 
 function withEvent(event: Record<string, unknown>) {
@@ -586,10 +591,12 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
     await ctrl.handleConnectWebhook(withEvent(event) as never, 'sig');
     await ctrl.handleConnectWebhook(withEvent(event) as never, 'sig');
 
-    expect(updateMany).toHaveBeenCalledTimes(2);
-    for (const call of updateMany.mock.calls) {
-      expect(call[0].where.status).toBe(ReservationStatus.waiting_payment);
-    }
+    // waiting_payment条件付きの呼び出しは2回（各イベント1回）
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const guardedCalls = updateMany.mock.calls.filter(
+      (call: any[]) => call[0]?.where?.status === ReservationStatus.waiting_payment,
+    );
+    expect(guardedCalls).toHaveLength(2);
   });
 });
 
@@ -1137,7 +1144,7 @@ describe('StripeWebhookController LINE決済通知 - 重複防止', () => {
         eventId: 'event-1',
       });
     const ctrl = new StripeWebhookController(
-      {} as never,
+      mockStripeService as never,
       {
         tenant: { findFirst },
         reservation: {
@@ -1181,7 +1188,7 @@ describe('StripeWebhookController LINE決済通知 - 重複防止', () => {
       .mockResolvedValueOnce({ id: 'tenant-1', lineChannelAccessToken: 'token' });
     const update = jest.fn().mockResolvedValue({});
     const ctrl = new StripeWebhookController(
-      {} as never,
+      mockStripeService as never,
       {
         tenant: { findFirst },
         reservation: {

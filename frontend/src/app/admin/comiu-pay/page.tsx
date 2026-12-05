@@ -34,10 +34,20 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function OverviewTab({ links, payments, totalRevenue, loading }: {
+type FeeSummary = {
+  totalGross: number;
+  totalStripeFee: number;
+  totalApplicationFee: number;
+  totalRefund: number;
+  totalFeeRefund: number;
+  netReceived: number;
+};
+
+function OverviewTab({ links, payments, totalRevenue, feeSummary, loading }: {
   links: PaymentLink[];
   payments: ComiuPayment[];
   totalRevenue: number;
+  feeSummary: FeeSummary | null;
   loading: boolean;
 }) {
   const activeLinks = links.filter((l) => l.active);
@@ -53,6 +63,35 @@ function OverviewTab({ links, payments, totalRevenue, loading }: {
           <p className="mt-1 text-2xl font-bold text-[#06C755]">{loading ? '…' : formatAmount(totalRevenue)}</p>
         </div>
       </div>
+      {feeSummary && (feeSummary.totalGross > 0) && (
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <p className="text-xs font-bold text-gray-700 mb-3">手数料内訳（事前決済）</p>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-gray-500">総売上</span>
+              <span className="text-sm font-bold text-gray-900">{formatAmount(feeSummary.totalGross)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-gray-500">Stripe手数料</span>
+              <span className="text-sm text-gray-600">-{formatAmount(feeSummary.totalStripeFee)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-gray-500">COMIU手数料</span>
+              <span className="text-sm text-gray-600">-{formatAmount(feeSummary.totalApplicationFee)}</span>
+            </div>
+            {feeSummary.totalRefund > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-gray-500">返金額</span>
+                <span className="text-sm text-red-500">-{formatAmount(feeSummary.totalRefund)}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2 mt-1">
+              <span className="text-xs font-bold text-gray-700">純受取額（概算）</span>
+              <span className="text-sm font-bold text-[#06C755]">{formatAmount(feeSummary.netReceived)}</span>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="rounded-xl border border-gray-200 bg-white p-4">
         <p className="text-xs text-gray-500 mb-2">直近の決済（3件）</p>
         {loading ? <p className="text-sm text-gray-400">読み込み中...</p> : payments.slice(0, 3).length === 0 ? (
@@ -433,16 +472,19 @@ export default function ComiuPayPage() {
   const [links, setLinks] = useState<PaymentLink[]>([]);
   const [payments, setPayments] = useState<ComiuPayment[]>([]);
   const [totalRevenue, setTotalRevenue] = useState(0);
+  const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       api.comiuPay.listLinks(),
       api.comiuPay.listPayments(),
-    ]).then(([linksData, paymentsData]) => {
+      api.comiuPay.feeSummary().catch(() => null),
+    ]).then(([linksData, paymentsData, feeData]) => {
       setLinks(linksData);
       setPayments(paymentsData.payments);
       setTotalRevenue(paymentsData.total);
+      setFeeSummary(feeData);
     }).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
@@ -478,7 +520,7 @@ export default function ComiuPayPage() {
       </div>
 
       {activeTab === '概要' && (
-        <OverviewTab links={links} payments={payments} totalRevenue={totalRevenue} loading={loading} />
+        <OverviewTab links={links} payments={payments} totalRevenue={totalRevenue} feeSummary={feeSummary} loading={loading} />
       )}
       {activeTab === 'イベント事前決済' && <AdvancePaymentTab />}
       {activeTab === '手動決済リンク' && <ManualLinkTab links={links} loading={loading} />}

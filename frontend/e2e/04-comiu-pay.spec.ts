@@ -51,4 +51,22 @@ test.describe('COMIU PAY 全タブ', () => {
     const val = await amountInput.inputValue();
     expect(val).toBe('1500');
   });
+
+  test('概要タブ: 手数料内訳セクションが表示される', async ({ page }) => {
+    // モックは totalGross: 10000 を返すため手数料内訳セクションが表示される
+    await expect(page.locator('p:has-text("手数料内訳")')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('概要タブ: 純受取額が表示される', async ({ page }) => {
+    // span要素でレンダリング
+    await expect(page.locator('span:has-text("純受取額")').first()).toBeVisible({ timeout: 10000 });
+  });
+
+  test('概要タブ: Stripe手数料行が表示される', async ({ page }) => {
+    await expect(page.locator('span:has-text("Stripe手数料")')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('概要タブ: COMIU手数料行が表示される', async ({ page }) => {
+    await expect(page.locator('span:has-text("COMIU手数料")')).toBeVisible({ timeout: 10000 });
+  });
 });

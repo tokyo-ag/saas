@@ -56,7 +56,8 @@ describe('RefundController', () => {
   ) {
     const prisma = makePrisma(reservation, tenant, alreadyRefunded);
     const stripe = stripeOverride ?? makeStripe();
-    const ctrl = new RefundController(stripe as never, prisma as never);
+    const appFee = { getEffectiveFeeConfig: jest.fn(), calculateFeeAmount: jest.fn().mockReturnValue(0) };
+    const ctrl = new RefundController(stripe as never, prisma as never, appFee as never);
     return { ctrl, prisma, stripe };
   }
 

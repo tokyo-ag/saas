@@ -6,7 +6,7 @@ or finishing.
 
 ## Current objective
 
-payment flow feature デプロイ完了（2026-12-05）。次回作業不要。
+Application Fee・PayPay管理・サブスクAppFee 全検証完了（2026-12-05）。mainへのpush実施済み。
 
 ## Status
 
@@ -16,6 +16,35 @@ payment flow feature デプロイ完了（2026-12-05）。次回作業不要。
   - Stripe Connect/Direct対応・COMIU PAY管理画面
   - 全テスト合格: TSC✓、unit✓、functional E2E 10/10、Playwright E2E 44/44
   - 実DB結合テスト 15/15、並行処理テスト 5/5、migration BOM checksum一致
+- **Application Fee + PayPay管理 + サブスクAppFee: 全検証完了・push済み（2026-12-05）**
+  - 標準料率: event_advance=0.9%、payment_link=0.9%、subscription=0.7%（全てdisabled初期値）
+  - DBマイグレーション: `backend/prisma/migrations/20261205100000_add_app_fee/migration.sql`
+  - 追加: `backend/src/app-fee/app-fee.service.ts`, `app-fee.module.ts`, `app-fee.service.spec.ts`
+  - 変更: stripe.service.ts, stripe-webhook.controller.ts, comiu-pay.service.ts, liff.service.ts, refund.controller.ts
+  - 変更: superadmin.controller.ts, superadmin.service.ts（togglePaypay追加）
+  - 変更: subscription-liff.controller.ts（AppFeeService注入・applicationFeePercent連携）
+  - フロント: `frontend/src/app/superadmin/fees/page.tsx`（新規）、`superadmin/page.tsx`（PayPay ON/OFFトグル）
+  - フロント: `frontend/src/app/admin/comiu-pay/page.tsx`（概要タブに手数料内訳追加）
+  - E2E: `frontend/e2e/07-fees.spec.ts`（新規7件）、`04-comiu-pay.spec.ts`（4件追加）
+  - **全検証結果（2026-12-05）**:
+    - TSC: backend✓ frontend✓（エラー0）
+    - backend本番ビルド: `nest build` exit 0 ✓
+    - frontend本番ビルド: `npm run build` exit 0 ✓（NODE_OPTIONS=--max-old-space-size=3072）
+    - unit tests: 379件以上全合格（全specファイル）
+      - app-fee.service.spec: 20件（新規）
+      - comiu-pay.service.spec: 19件（うち5件新規: 徴収ON/OFF、非遡及、feeSummary）
+      - superadmin.service.spec: 6件（うち3件新規: togglePaypay）
+      - subscription-liff.controller.spec: 9件（うち2件新規: AppFee ON/OFF）
+      - 他specファイル: 全合格
+    - functional E2E: 10/10 ✓
+    - 実DB結合テスト: 20/20 ✓
+    - 並行処理テスト: 5/5 ✓
+    - Playwright E2E: 55/55 ✓（07-fees.spec含む）
+    - 114→115アップグレードマイグレーション: migration_upgrade_test 115件適用確認 ✓
+    - テーブル確認: app_fee_configs, app_fee_config_histories, tenants.paypay_enabled ✓
+  - **既知の事前存在問題（今回の変更で導入していない）**:
+    - `20261201200000_add_flex_message_enabled/migration.sql` にBOM（EF BB BF）→ フレッシュDB時にのみ影響
+    - 本番DBは既存マイグレーション完適用済みのため影響なし
 - FONE 12月イベント10件を本番DBに投入済み（2026-11-18）
 - **comiu.link → Vercel正常化: 完了**（2026-11-24、commit b978190）
 - **LINE予約認証400エラー根本修正: 完了**（2026-11-24、commit fc96090e）
@@ -23,17 +52,19 @@ payment flow feature デプロイ完了（2026-12-05）。次回作業不要。
   - 修正: `@line/liff` v2.28.0 → v2.32.0 にアップデート
   - 副次対応: Railway旧フロントエンドURLをcomiu.linkへ308リダイレクト（commit 714f8eaf）
 
-## インフラ構成（2026-11-24時点・正規構成）
+## インフラ構成（2026-12-05時点・正規構成）
 
 | レイヤー | サービス | 用途 |
 |---------|---------|------|
 | ドメイン契約・更新 | お名前.com | comiu.link |
 | DNS管理 | Vercel DNS（ns1/ns2.vercel-dns.com） | comiu.linkのNS |
-| フロントエンド | **Vercel Pro** | Next.js（comiu-aodc0fi7k デプロイ） |
-| バックエンド | Railway（saasサービス） | NestJS API |
+| フロントエンド | **Railway** | Next.js（frontendサービス） |
+| バックエンド | **Railway** | NestJS API（backendサービス） |
 | DB | Railway（Postgresサービス） | PostgreSQL |
 | 画像 | Vercel Blob | pc2eyeqk22ch6su6.public.blob.vercel-storage.com |
 | ソースコード | GitHub（tokyo-ag/saas） | mainブランチ |
+
+**重要**: Frontend・Backendともに Railway で稼働。Vercelはドメイン/DNS/Blob のみ使用。
 
 **DNS設定（comiu.link）：**
 - NS: `ns1.vercel-dns.com` / `ns2.vercel-dns.com`
@@ -53,6 +84,14 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 ```
 
 ## Next action
+
+### Application Fee + PayPay管理 + サブスクAppFee（push済み）
+
+Railway自動デプロイ後に確認:
+1. 最新SHAがデプロイされていること
+2. 本番DBマイグレーション適用確認（`20261205100000_add_app_fee`）
+3. superadmin/feesページで料率確認（有効化は告知後）
+4. superadminページでPayPay ON/OFFトグルが表示されること（現状全テナントOFF）
 
 ### 未完了タスク（後日）
 

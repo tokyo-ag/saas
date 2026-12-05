@@ -1,8 +1,12 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SubscriptionLiffController } from './subscription-liff.controller';
 
-function makeCtrl(prisma: Record<string, unknown>, stripe: Record<string, unknown> = {}) {
-  return new SubscriptionLiffController(stripe as never, prisma as never);
+const mockAppFee = {
+  getEffectiveFeeConfig: jest.fn().mockResolvedValue({ feeRate: 0.007, enabled: false, configId: '' }),
+};
+
+function makeCtrl(prisma: Record<string, unknown>, stripe: Record<string, unknown> = {}, appFee = mockAppFee) {
+  return new SubscriptionLiffController(stripe as never, prisma as never, appFee as never);
 }
 
 const baseMember = { id: 'member-1', lineDisplayName: 'テスト太郎' };
@@ -166,6 +170,62 @@ describe('SubscriptionLiffController.startCheckout', () => {
         planId: 'plan-1',
         tenantId: 'tenant-a',
       }),
+    );
+  });
+
+  it('Application Fee有効時: applicationFeePercent=0.007がStripeに渡される（サブスク0.7%）', async () => {
+    const createSubscriptionCheckoutSession = jest.fn().mockResolvedValue({
+      url: 'https://checkout.stripe.com/pay/fee_session',
+    });
+    const appFeeOn = {
+      getEffectiveFeeConfig: jest.fn().mockResolvedValue({ feeRate: 0.007, enabled: true, configId: 'cfg-g' }),
+    };
+
+    const ctrl = makeCtrl(
+      {
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test', paymentMode: 'connect' }),
+        },
+        subscriptionPlan: { findFirst: jest.fn().mockResolvedValue(basePlan) },
+        member: { findUnique: jest.fn().mockResolvedValue(baseMember) },
+        memberSubscription: { findFirst: jest.fn().mockResolvedValue(null) },
+      },
+      { createSubscriptionCheckoutSession },
+      appFeeOn,
+    );
+
+    await ctrl.startCheckout('tenant-a', 'plan-1', 'U_line_123');
+
+    // applicationFeePercent=0.007 → stripe.service.ts が *100 して 0.7% をStripeへ渡す
+    expect(createSubscriptionCheckoutSession).toHaveBeenCalledWith(
+      'acct_test',
+      expect.objectContaining({ applicationFeePercent: 0.007 }),
+    );
+  });
+
+  it('Application Fee無効時: applicationFeePercentはundefined（徴収しない）', async () => {
+    const createSubscriptionCheckoutSession = jest.fn().mockResolvedValue({
+      url: 'https://checkout.stripe.com/pay/no_fee_session',
+    });
+
+    const ctrl = makeCtrl(
+      {
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test', paymentMode: 'connect' }),
+        },
+        subscriptionPlan: { findFirst: jest.fn().mockResolvedValue(basePlan) },
+        member: { findUnique: jest.fn().mockResolvedValue(baseMember) },
+        memberSubscription: { findFirst: jest.fn().mockResolvedValue(null) },
+      },
+      { createSubscriptionCheckoutSession },
+      // mockAppFee default: enabled=false
+    );
+
+    await ctrl.startCheckout('tenant-a', 'plan-1', 'U_line_123');
+
+    expect(createSubscriptionCheckoutSession).toHaveBeenCalledWith(
+      'acct_test',
+      expect.objectContaining({ applicationFeePercent: undefined }),
     );
   });
 

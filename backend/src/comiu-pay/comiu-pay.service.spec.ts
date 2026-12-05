@@ -1,11 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
 import { ComiuPayService } from './comiu-pay.service';
 
+const mockAppFee = {
+  getEffectiveFeeConfig: jest.fn().mockResolvedValue({ feeRate: 0.009, enabled: false, configId: '' }),
+  calculateFeeAmount: jest.fn().mockReturnValue(0),
+};
+
 function makeService(
   prisma: Record<string, unknown>,
   stripe: Record<string, unknown> = {},
+  appFee: Record<string, unknown> = mockAppFee,
 ) {
-  return new ComiuPayService(prisma as never, stripe as never);
+  return new ComiuPayService(prisma as never, stripe as never, appFee as never);
 }
 
 describe('ComiuPayService.listLinks', () => {
@@ -168,6 +174,148 @@ describe('ComiuPayService.deactivateLink', () => {
     expect(findFirst).toHaveBeenCalledWith({
       where: { id: 'link-999', tenantId: 'tenant-a' },
     });
+  });
+});
+
+describe('ComiuPayService.createLink — Application Fee', () => {
+  it('徴収OFF（enabled=false）のとき applicationFeeAmount を Stripe に渡さない', async () => {
+    const createConnectPaymentLink = jest.fn().mockResolvedValue({ id: 'plink_x', url: 'https://buy.stripe.com/x' });
+    const prismaCreate = jest.fn().mockResolvedValue({});
+    const appFeeOff = {
+      getEffectiveFeeConfig: jest.fn().mockResolvedValue({ feeRate: 0.009, enabled: false, configId: 'cfg-g' }),
+      calculateFeeAmount: jest.fn().mockReturnValue(90),
+    };
+
+    const service = makeService(
+      {
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) },
+        paymentLink: { create: prismaCreate },
+      },
+      {
+        getConnectAccount: jest.fn().mockResolvedValue({ charges_enabled: true, payouts_enabled: true }),
+        createConnectPaymentLink,
+      },
+      appFeeOff,
+    );
+
+    await service.createLink('tenant-a', { label: '参加費', amount: 10000 });
+
+    expect(createConnectPaymentLink).toHaveBeenCalledWith(
+      'acct_test',
+      expect.objectContaining({ applicationFeeAmount: undefined }),
+    );
+    // DBには applicationFeeAmount=null で保存
+    expect(prismaCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ applicationFeeAmount: null }),
+      }),
+    );
+  });
+
+  it('徴収ON（enabled=true）のとき applicationFeeAmount を Stripe に渡す', async () => {
+    const createConnectPaymentLink = jest.fn().mockResolvedValue({ id: 'plink_y', url: 'https://buy.stripe.com/y' });
+    const prismaCreate = jest.fn().mockResolvedValue({});
+    const appFeeOn = {
+      getEffectiveFeeConfig: jest.fn().mockResolvedValue({ feeRate: 0.009, enabled: true, configId: 'cfg-t' }),
+      calculateFeeAmount: jest.fn().mockReturnValue(90),
+    };
+
+    const service = makeService(
+      {
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) },
+        paymentLink: { create: prismaCreate },
+      },
+      {
+        getConnectAccount: jest.fn().mockResolvedValue({ charges_enabled: true, payouts_enabled: true }),
+        createConnectPaymentLink,
+      },
+      appFeeOn,
+    );
+
+    await service.createLink('tenant-a', { label: '参加費', amount: 10000 });
+
+    expect(createConnectPaymentLink).toHaveBeenCalledWith(
+      'acct_test',
+      expect.objectContaining({ applicationFeeAmount: 90 }),
+    );
+    // DBには applicationFeeAmount=90, applicationFeeRate=0.009 で保存
+    expect(prismaCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          applicationFeeAmount: 90,
+          applicationFeeRate: 0.009,
+        }),
+      }),
+    );
+  });
+
+  it('非遡及性: 既存決済リンクの手数料は作成時の値で固定（再取得しない）', () => {
+    // 決済リンクのapplicationFeeAmountはDB保存時に確定する
+    // createLink呼び出し時点の設定が使われ、後から料率を変更しても既存リンクに影響しない
+    // → DBに applicationFeeAmount カラムで永続化されているため、後から getEffectiveFeeConfig を
+    //    再呼び出しすることなくそのまま保持される (設計上の保証)
+    // このテストはリンク作成時に applicationFeeRate が保存されることを確認する
+    const createConnectPaymentLink = jest.fn().mockResolvedValue({ id: 'plink_z', url: 'https://buy.stripe.com/z' });
+    const prismaCreate = jest.fn().mockResolvedValue({});
+    const appFeeOn = {
+      getEffectiveFeeConfig: jest.fn().mockResolvedValue({ feeRate: 0.005, enabled: true, configId: 'cfg-special' }),
+      calculateFeeAmount: jest.fn((price: number, rate: number) => Math.round(price * rate)),
+    };
+
+    const service = makeService(
+      {
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) },
+        paymentLink: { create: prismaCreate },
+      },
+      {
+        getConnectAccount: jest.fn().mockResolvedValue({ charges_enabled: true, payouts_enabled: true }),
+        createConnectPaymentLink,
+      },
+      appFeeOn,
+    );
+
+    return service.createLink('tenant-a', { label: '特別料率', amount: 10000 }).then(() => {
+      // 作成時点の料率 0.5% がDBに記録される
+      expect(prismaCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ applicationFeeRate: 0.005 }),
+        }),
+      );
+    });
+  });
+});
+
+describe('ComiuPayService.feeSummary', () => {
+  it('手数料合計・純受取額を正しく計算する', async () => {
+    const findMany = jest.fn()
+      .mockResolvedValueOnce([
+        { applicationFeeAmount: 90, stripeFeeAmount: 300, finalPrice: 10000 },
+        { applicationFeeAmount: 45, stripeFeeAmount: 150, finalPrice: 5000 },
+      ])
+      .mockResolvedValueOnce([
+        { feeRefundAmount: 45, amount: 5000 },
+      ]);
+
+    const service = makeService({ reservation: { findMany }, refund: { findMany } });
+    const result = await service.feeSummary('tenant-a');
+
+    expect(result.totalGross).toBe(15000);
+    expect(result.totalStripeFee).toBe(450);
+    expect(result.totalApplicationFee).toBe(135);
+    expect(result.totalRefund).toBe(5000);
+    expect(result.totalFeeRefund).toBe(45);
+    // netReceived = 15000 - 450 - 135 - 5000 + 45 = 9460
+    expect(result.netReceived).toBe(9460);
+  });
+
+  it('決済・返金なし → 全て0', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = makeService({ reservation: { findMany }, refund: { findMany } });
+    const result = await service.feeSummary('tenant-no-data');
+
+    expect(result.totalGross).toBe(0);
+    expect(result.totalApplicationFee).toBe(0);
+    expect(result.netReceived).toBe(0);
   });
 });
 

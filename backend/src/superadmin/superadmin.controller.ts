@@ -10,7 +10,11 @@ import {
   Query,
   UseGuards,
   BadRequestException,
+  Req,
+  createParamDecorator,
+  ExecutionContext,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { SuperadminGuard } from '../auth/superadmin.guard';
 import {
   SuperadminService,
@@ -21,11 +25,29 @@ import {
   UpsertOfficialArticleDto,
   UpsertAreaHubSettingDto,
 } from './superadmin.service';
+import { AppFeeService, PaymentType } from '../app-fee/app-fee.service';
+
+const SuperadminId = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): string => {
+    const req = ctx.switchToHttp().getRequest<{ user?: { sub: string } }>();
+    return req.user?.sub ?? 'superadmin';
+  },
+);
+
+class UpsertFeeConfigDto {
+  tenantId!: string;
+  paymentType!: PaymentType;
+  feeRate!: number;
+  enabled!: boolean;
+}
 
 @UseGuards(SuperadminGuard)
 @Controller('superadmin')
 export class SuperadminController {
-  constructor(private readonly service: SuperadminService) {}
+  constructor(
+    private readonly service: SuperadminService,
+    private readonly appFee: AppFeeService,
+  ) {}
 
   @Get('tenants')
   list() {
@@ -60,6 +82,14 @@ export class SuperadminController {
   @Delete('tenants/:id')
   purge(@Param('id') id: string) {
     return this.service.deleteTenant(id);
+  }
+
+  @Patch('tenants/:id/paypay')
+  togglePaypay(
+    @Param('id') id: string,
+    @Body('enabled') enabled: boolean,
+  ) {
+    return this.service.togglePaypay(id, Boolean(enabled));
   }
 
   @Get('tenants/:id/impersonate')
@@ -220,5 +250,52 @@ export class SuperadminController {
   @Put('public-pages/backfill-card-colors')
   backfillPublicPageCardColors() {
     return this.service.backfillPublicPageCardColors();
+  }
+
+  // ─── Application Fee管理 ─────────────────────────────────────────────────
+
+  @Get('fee-configs')
+  listFeeConfigs() {
+    return this.appFee.listAllConfigs();
+  }
+
+  @Get('fee-configs/:tenantId')
+  listTenantFeeConfigs(@Param('tenantId') tenantId: string) {
+    return this.appFee.listTenantConfigs(tenantId);
+  }
+
+  @Put('fee-configs')
+  upsertFeeConfig(
+    @Body() dto: UpsertFeeConfigDto,
+    @SuperadminId() changedBy: string,
+  ) {
+    if (!dto.tenantId || !dto.paymentType) {
+      throw new BadRequestException('tenantId と paymentType は必須です');
+    }
+    return this.appFee.upsertTenantConfig(
+      dto.tenantId,
+      dto.paymentType,
+      dto.feeRate,
+      dto.enabled,
+      changedBy,
+    );
+  }
+
+  @Get('fee-history')
+  getFeeHistory(@Query('tenantId') tenantId?: string) {
+    return this.appFee.getConfigHistory(tenantId ?? undefined);
+  }
+
+  @Get('revenue-report')
+  getRevenueReport(@Query('from') from: string, @Query('to') to: string) {
+    if (!from || !to) {
+      throw new BadRequestException('from と to クエリパラメータは必須です（ISO8601形式）');
+    }
+    const fromDate = new Date(from);
+    const toDate = new Date(to);
+    if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+      throw new BadRequestException('日付形式が不正です（ISO8601形式で指定してください）');
+    }
+    return this.appFee.getRevenueReport(fromDate, toDate);
   }
 }

@@ -71,7 +71,7 @@ export class StripeService {
 
   async createConnectPaymentLink(
     accountId: string,
-    opts: { label: string; amount: number; tenantId: string },
+    opts: { label: string; amount: number; tenantId: string; applicationFeeAmount?: number },
   ) {
     const stripe = this.getPlatformClient();
     const product = await stripe.products.create(
@@ -86,6 +86,9 @@ export class StripeService {
       {
         line_items: [{ price: price.id, quantity: 1 }],
         metadata: { tenantId: opts.tenantId },
+        ...(opts.applicationFeeAmount != null && opts.applicationFeeAmount > 0
+          ? { application_fee_amount: opts.applicationFeeAmount }
+          : {}),
       },
       { stripeAccount: accountId },
     );
@@ -100,6 +103,8 @@ export class StripeService {
       tenantId: string;
       successUrl: string;
       cancelUrl: string;
+      applicationFeeAmount?: number;
+      paymentMethodTypes?: string[];
     },
   ) {
     const stripe = this.getPlatformClient();
@@ -119,6 +124,13 @@ export class StripeService {
         success_url: opts.successUrl,
         cancel_url: opts.cancelUrl,
         metadata: { reservationId: opts.reservationId, tenantId: opts.tenantId },
+        ...(opts.applicationFeeAmount != null && opts.applicationFeeAmount > 0
+          ? { payment_intent_data: { application_fee_amount: opts.applicationFeeAmount } }
+          : {}),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ...(opts.paymentMethodTypes && opts.paymentMethodTypes.length > 0
+          ? { payment_method_types: opts.paymentMethodTypes as any }
+          : {}),
       },
       { stripeAccount: accountId },
     );
@@ -206,6 +218,7 @@ export class StripeService {
       successUrl: string;
       cancelUrl: string;
       customerEmail?: string;
+      applicationFeePercent?: number;
     },
   ) {
     const stripe = this.getPlatformClient();
@@ -228,6 +241,9 @@ export class StripeService {
             planId: opts.planId,
             tenantId: opts.tenantId,
           },
+          ...(opts.applicationFeePercent != null && opts.applicationFeePercent > 0
+            ? { application_fee_percent: opts.applicationFeePercent * 100 }
+            : {}),
         },
       },
       { stripeAccount: accountId },
@@ -273,5 +289,54 @@ export class StripeService {
   async listConnectInvoices(accountId: string, limit = 50) {
     const stripe = this.getPlatformClient();
     return stripe.invoices.list({ limit }, { stripeAccount: accountId });
+  }
+
+  async getPaymentIntentWithFees(
+    paymentIntentId: string,
+    accountId: string,
+  ): Promise<{ stripeFeeAmount: number | null; balanceTxnId: string | null; applicationFeeId: string | null }> {
+    const stripe = this.getPlatformClient();
+    try {
+      const pi = await stripe.paymentIntents.retrieve(
+        paymentIntentId,
+        { expand: ['latest_charge.balance_transaction'] },
+        { stripeAccount: accountId },
+      );
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const piAny = pi as any;
+      const charge = piAny.latest_charge ?? null;
+      const bt = charge?.balance_transaction ?? null;
+      const appFee = piAny.application_fee ?? null;
+      const applicationFeeId =
+        typeof appFee === 'string' ? appFee : (appFee?.id ?? null);
+      return {
+        stripeFeeAmount: typeof bt?.fee === 'number' ? bt.fee : null,
+        balanceTxnId: bt?.id ?? null,
+        applicationFeeId,
+      };
+    } catch {
+      return { stripeFeeAmount: null, balanceTxnId: null, applicationFeeId: null };
+    }
+  }
+
+  async createApplicationFeeRefund(
+    applicationFeeId: string,
+    amount: number,
+    opts: { idempotencyKey?: string } = {},
+  ): Promise<{ id: string; status: string }> {
+    const stripe = this.getPlatformClient();
+    const refund = await stripe.applicationFees.createRefund(
+      applicationFeeId,
+      { amount },
+      { idempotencyKey: opts.idempotencyKey },
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { id: refund.id, status: (refund as any).status ?? 'pending' };
+  }
+
+  async getConnectAccountCapabilities(accountId: string) {
+    const stripe = this.getPlatformClient();
+    const account = await stripe.accounts.retrieve(accountId, { expand: ['capabilities'] });
+    return account.capabilities ?? {};
   }
 }

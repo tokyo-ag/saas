@@ -15,12 +15,27 @@ export const TEST_TOKEN = makeFakeJwt({
   isSuperadmin: false,
 });
 
+export const SUPERADMIN_TOKEN = makeFakeJwt({
+  sub: 'test-superadmin-id',
+  email: 'superadmin@comiu.link',
+  isSuperadmin: true,
+});
+
 /** localStorage + cookie にテスト用トークンをセットし、ログイン済み状態にする */
 export async function setAuthToken(page: Page) {
   await page.evaluate((token) => {
     localStorage.setItem('organizer_token', token);
     document.cookie = `admin_token=${token}; path=/; max-age=3600; SameSite=Lax`;
   }, TEST_TOKEN);
+}
+
+/** スーパー管理者トークンをセットする（middleware が sa_token クッキーを確認する） */
+export async function setSuperadminToken(page: Page) {
+  await page.evaluate((token) => {
+    localStorage.setItem('organizer_token', token);
+    // middleware.ts は sa_token クッキーを参照する（admin_token とは別）
+    document.cookie = `sa_token=${token}; path=/; max-age=3600; SameSite=Lax`;
+  }, SUPERADMIN_TOKEN);
 }
 
 /** テナント情報モックレスポンス */

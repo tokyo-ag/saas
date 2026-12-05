@@ -84,6 +84,7 @@ export default function SuperadminPage() {
           <Link href="/superadmin/articles" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">記事管理</Link>
           <Link href="/superadmin/support" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">COMIU サポート</Link>
           <Link href="/superadmin/collab-events" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">コラボイベント</Link>
+          <Link href="/superadmin/fees" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">手数料設定</Link>
           {tab === 'tenants' ? (
             <button
               onClick={() => setShowCreate(true)}
@@ -194,6 +195,21 @@ export default function SuperadminPage() {
                         }}
                         className="text-sm text-[#06C755] hover:underline"
                       >管理画面 →</button>
+                    )}
+                    {!t.deletedAt && !isBanned && (
+                      <button
+                        onClick={async () => {
+                          const next = !t.paypayEnabled;
+                          if (!confirm(`「${t.name}」のPayPay決済を${next ? '有効' : '無効'}にしますか？\n※有効化してもStripe側でpaypay_payments capabilityが未取得の場合は実際には使用されません。`)) return;
+                          try {
+                            await api.superadmin.togglePaypay(t.id, next);
+                            setTenants(prev => prev.map(x => x.id === t.id ? { ...x, paypayEnabled: next } : x));
+                          } catch (e: any) {
+                            alert(e.message ?? 'PayPay設定の変更に失敗しました');
+                          }
+                        }}
+                        className={`text-xs px-2 py-0.5 rounded border ${t.paypayEnabled ? 'border-blue-400 text-blue-600 bg-blue-50' : 'border-gray-300 text-gray-400'}`}
+                      >PayPay {t.paypayEnabled ? 'ON' : 'OFF'}</button>
                     )}
                     {!isBanned && <button onClick={() => setEditTarget(t)} className="text-sm text-gray-600 hover:underline">編集</button>}
                     {!isBanned && !t.deletedAt && (

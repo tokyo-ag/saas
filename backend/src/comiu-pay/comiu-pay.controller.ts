@@ -40,4 +40,9 @@ export class ComiuPayController {
   listPayments(@TenantId() tenantId: string) {
     return this.comiuPayService.listPayments(tenantId);
   }
+
+  @Get('fee-summary')
+  feeSummary(@TenantId() tenantId: string) {
+    return this.comiuPayService.feeSummary(tenantId);
+  }
 }
