@@ -493,7 +493,7 @@ export default function SubscriptionsSettingsPage() {
         </p>
       </div>
 
-      {liffJoinUrl && (
+      {liffJoinUrl ? (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
           <p className="text-sm font-medium text-blue-800 mb-2">会員加入ページURL</p>
           <div className="flex items-center gap-2">
@@ -510,6 +510,14 @@ export default function SubscriptionsSettingsPage() {
             </button>
           </div>
           <p className="text-xs text-blue-600 mt-1">このURLをLINEで会員に共有すると加入できます</p>
+        </div>
+      ) : tenant && !tenant.liffId && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+          <p className="text-sm font-medium text-yellow-800 mb-1">LIFF ID が未設定です</p>
+          <p className="text-xs text-yellow-700">
+            会員加入URLを生成するには、LINE設定でLIFF IDを登録してください。
+            スーパー管理者に設定を依頼してください。
+          </p>
         </div>
       )}
 

@@ -33,7 +33,7 @@ export default function LiffSubscriptionsPage() {
   const success = searchParams.get('success');
 
   useEffect(() => {
-    initLiff(tenantId)
+    initLiff()
       .then(async () => {
         await loginIfNeeded();
         syncLiffApiToken();
