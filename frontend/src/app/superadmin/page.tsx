@@ -85,6 +85,8 @@ export default function SuperadminPage() {
           <Link href="/superadmin/support" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">COMIU サポート</Link>
           <Link href="/superadmin/collab-events" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">コラボイベント</Link>
           <Link href="/superadmin/fees" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">手数料設定</Link>
+          <Link href="/superadmin/competitors" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">他社比較</Link>
+          <Link href="/superadmin/feature-definitions" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">比較項目</Link>
           {tab === 'tenants' ? (
             <button
               onClick={() => setShowCreate(true)}

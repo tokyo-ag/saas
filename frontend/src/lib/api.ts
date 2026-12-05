@@ -632,6 +632,45 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ enabled }),
       }),
+    // --- 競合比較CMS ---
+    listCompetitors: (status?: string) =>
+      request<CompetitorSummary[]>(`/superadmin/competitors${status ? `?status=${status}` : ''}`),
+    getCompetitor: (id: string) =>
+      request<Competitor>(`/superadmin/competitors/${id}`),
+    createCompetitor: (data: CreateCompetitorInput) =>
+      request<Competitor>('/superadmin/competitors', { method: 'POST', body: JSON.stringify(data) }),
+    updateCompetitor: (id: string, data: Partial<CreateCompetitorInput>) =>
+      request<Competitor>(`/superadmin/competitors/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deleteCompetitor: (id: string) =>
+      request<{ ok: boolean }>(`/superadmin/competitors/${id}`, { method: 'DELETE' }),
+    createPlan: (competitorId: string, data: CreatePlanInput) =>
+      request<CompetitorPlan>(`/superadmin/competitors/${competitorId}/plans`, { method: 'POST', body: JSON.stringify(data) }),
+    updatePlan: (competitorId: string, planId: string, data: Partial<CreatePlanInput>) =>
+      request<CompetitorPlan>(`/superadmin/competitors/${competitorId}/plans/${planId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deletePlan: (competitorId: string, planId: string) =>
+      request<{ ok: boolean }>(`/superadmin/competitors/${competitorId}/plans/${planId}`, { method: 'DELETE' }),
+    createPaymentFee: (competitorId: string, planId: string, data: CreatePaymentFeeInput) =>
+      request<CompetitorPaymentFee>(`/superadmin/competitors/${competitorId}/plans/${planId}/payment-fees`, { method: 'POST', body: JSON.stringify(data) }),
+    updatePaymentFee: (competitorId: string, planId: string, feeId: string, data: Partial<CreatePaymentFeeInput>) =>
+      request<CompetitorPaymentFee>(`/superadmin/competitors/${competitorId}/plans/${planId}/payment-fees/${feeId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deletePaymentFee: (competitorId: string, planId: string, feeId: string) =>
+      request<{ ok: boolean }>(`/superadmin/competitors/${competitorId}/plans/${planId}/payment-fees/${feeId}`, { method: 'DELETE' }),
+    upsertFeatures: (competitorId: string, features: UpsertFeatureInput[]) =>
+      request<CompetitorFeature[]>(`/superadmin/competitors/${competitorId}/features`, { method: 'PUT', body: JSON.stringify(features) }),
+    listFeatureCategories: () =>
+      request<CompetitorFeatureCategory[]>('/superadmin/feature-categories'),
+    createFeatureCategory: (data: { slug: string; label: string; sortOrder?: number }) =>
+      request<CompetitorFeatureCategory>('/superadmin/feature-categories', { method: 'POST', body: JSON.stringify(data) }),
+    updateFeatureCategory: (id: string, data: Partial<{ slug: string; label: string; sortOrder: number }>) =>
+      request<CompetitorFeatureCategory>(`/superadmin/feature-categories/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deleteFeatureCategory: (id: string) =>
+      request<{ ok: boolean }>(`/superadmin/feature-categories/${id}`, { method: 'DELETE' }),
+    createFeatureDefinition: (categoryId: string, data: { key: string; label: string; description?: string; sortOrder?: number }) =>
+      request<CompetitorFeatureDefinition>(`/superadmin/feature-categories/${categoryId}/definitions`, { method: 'POST', body: JSON.stringify(data) }),
+    updateFeatureDefinition: (id: string, data: Partial<{ key: string; label: string; description: string; sortOrder: number }>) =>
+      request<CompetitorFeatureDefinition>(`/superadmin/feature-definitions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deleteFeatureDefinition: (id: string) =>
+      request<{ ok: boolean }>(`/superadmin/feature-definitions/${id}`, { method: 'DELETE' }),
   },
   comiuPay: {
     listLinks: () => request<PaymentLink[]>('/admin/comiu-pay/links'),
@@ -691,6 +730,11 @@ export const api = {
       request<{ url: string }>(`/liff/${tenantId}/subscriptions/${planId}/checkout`, { method: 'POST' }),
     cancel: (tenantId: string, planId: string) =>
       request<{ success: boolean }>(`/liff/${tenantId}/subscriptions/${planId}/cancel`, { method: 'POST' }),
+  },
+  publicCompetitors: {
+    list: () => request<Competitor[]>('/public/competitors'),
+    get: (slug: string) => request<Competitor>(`/public/competitors/${slug}`),
+    featureDefinitions: () => request<CompetitorFeatureCategory[]>('/public/feature-definitions'),
   },
 };
 
@@ -2028,6 +2072,156 @@ export interface PublicEvent {
     linePictureUrl?: string;
     iconUrl?: string;
   };
+}
+
+// ─── 競合比較CMS ────────────────────────────────────────────────────────────
+
+export type FeatureStatus = 'support' | 'unsupported' | 'conditional' | 'unconfirmed';
+export type CompetitorStatus = 'draft' | 'published' | 'archived';
+export type PlanType = 'free' | 'paid' | 'enterprise';
+export type PaymentTypeKey = 'event_advance' | 'payment_link' | 'subscription' | 'card' | 'paypay' | 'other';
+
+export interface CompetitorPaymentFee {
+  id: string;
+  planId: string;
+  paymentType: PaymentTypeKey;
+  paymentMethod: string | null;
+  feeRate: string | null;
+  fixedFeeJpy: number | null;
+  withdrawalFeeJpy: number | null;
+  minFeeJpy: number | null;
+  feePaidBy: string | null;
+  applicableCondition: string | null;
+  taxIncluded: boolean;
+  sourceUrl: string | null;
+  confirmedAt: string | null;
+  notes: string | null;
+  sortOrder: number;
+}
+
+export interface CompetitorPlan {
+  id: string;
+  competitorId: string;
+  planName: string;
+  planType: PlanType;
+  initialFeeJpy: number | null;
+  monthlyFeeJpy: number | null;
+  contractPeriod: string | null;
+  taxIncluded: boolean;
+  notes: string | null;
+  sourceUrl: string | null;
+  confirmedAt: string | null;
+  sortOrder: number;
+  paymentFees: CompetitorPaymentFee[];
+  features?: CompetitorFeature[];
+}
+
+export interface CompetitorFeature {
+  id: string;
+  competitorId: string;
+  planId: string | null;
+  featureKey: string;
+  status: FeatureStatus;
+  note: string | null;
+  sourceUrl: string | null;
+  confirmedAt: string | null;
+}
+
+export interface Competitor {
+  id: string;
+  slug: string;
+  name: string;
+  officialUrl: string | null;
+  logoUrl: string | null;
+  tagline: string | null;
+  summary: string | null;
+  targetAudience: string | null;
+  sortOrder: number;
+  status: CompetitorStatus;
+  surveyedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  plans: CompetitorPlan[];
+  features: CompetitorFeature[];
+}
+
+export interface CompetitorSummary {
+  id: string;
+  slug: string;
+  name: string;
+  status: CompetitorStatus;
+  surveyedAt: string | null;
+  sortOrder: number;
+  plans: { id: string; planName: string; planType: PlanType }[];
+  _count?: { features: number };
+}
+
+export interface CompetitorFeatureDefinition {
+  id: string;
+  categoryId: string;
+  key: string;
+  label: string;
+  description: string | null;
+  sortOrder: number;
+}
+
+export interface CompetitorFeatureCategory {
+  id: string;
+  slug: string;
+  label: string;
+  sortOrder: number;
+  definitions: CompetitorFeatureDefinition[];
+}
+
+export interface CreateCompetitorInput {
+  slug: string;
+  name: string;
+  officialUrl?: string;
+  logoUrl?: string;
+  tagline?: string;
+  summary?: string;
+  targetAudience?: string;
+  sortOrder?: number;
+  status?: CompetitorStatus;
+  surveyedAt?: string;
+}
+
+export interface CreatePlanInput {
+  planName: string;
+  planType: PlanType;
+  initialFeeJpy?: number | null;
+  monthlyFeeJpy?: number | null;
+  contractPeriod?: string;
+  taxIncluded?: boolean;
+  notes?: string;
+  sourceUrl?: string;
+  confirmedAt?: string;
+  sortOrder?: number;
+}
+
+export interface CreatePaymentFeeInput {
+  paymentType: PaymentTypeKey;
+  paymentMethod?: string;
+  feeRate?: number | null;
+  fixedFeeJpy?: number | null;
+  withdrawalFeeJpy?: number | null;
+  minFeeJpy?: number | null;
+  feePaidBy?: string;
+  applicableCondition?: string;
+  taxIncluded?: boolean;
+  sourceUrl?: string;
+  confirmedAt?: string;
+  notes?: string;
+  sortOrder?: number;
+}
+
+export interface UpsertFeatureInput {
+  featureKey: string;
+  planId?: string | null;
+  status: FeatureStatus;
+  note?: string;
+  sourceUrl?: string;
+  confirmedAt?: string;
 }
 
 export function formatDateShort(dateStr: string): string {

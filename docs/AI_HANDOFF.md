@@ -128,7 +128,81 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 
 ## Next action
 
-特になし。次回変更まで現状維持。
+競合比較CMSの実装が全完了（ローカル・検証用DB）。本番デプロイには別途承認が必要。
+
+### 競合比較CMS実装（ローカル検証完了・未デプロイ・2026-12-06）
+
+**概要:** 競合12社（Lステップ/エルメ/Peatix/メンバーペイ/サブスクライン/SelectType/STORES予約/RESERVA/Sgrum/hacomono/Wix/ペライチ）の機能比較CMSを実装。
+
+**実装範囲（ローカル・integration_test DB検証済み）:**
+
+**Backend（完了）:**
+- `backend/prisma/schema.prisma`: 6モデル追加（Competitor/CompetitorPlan/CompetitorPaymentFee/CompetitorFeatureCategory/CompetitorFeatureDefinition/CompetitorFeature）
+- `backend/prisma/migrations/20261206100000_add_competitor_cms/migration.sql`: 6テーブル・partial unique index・seedデータ（5カテゴリ30機能定義）
+- `backend/src/competitor/`: NestJSモジュール一式（module/service/controller×2/dto×9）
+- `backend/src/app.module.ts`: CompetitorModule追加
+- `backend/apply_competitor_migration.cjs`: integration_test DBへの直接マイグレーション適用スクリプト
+- `backend/prisma/seed_competitors.sql`: 12社シードデータ（40プラン・24決済手数料）
+
+**Frontend（完了）:**
+- `frontend/src/lib/api.ts`: Competitor関連型定義・api.superadmin関数20+件・api.publicCompetitors追加
+- `frontend/src/app/superadmin/page.tsx`: 他社比較・比較項目のナビリンク追加
+- `frontend/src/app/superadmin/competitors/page.tsx`: 一覧ページ（ステータスフィルタ付き）
+- `frontend/src/app/superadmin/competitors/new/page.tsx`: 新規作成フォーム
+- `frontend/src/app/superadmin/competitors/[id]/page.tsx`: 詳細4タブ（基本情報・料金プラン・機能比較・関連記事）
+- `frontend/src/app/superadmin/feature-definitions/page.tsx`: 機能定義カテゴリ管理
+- `frontend/src/components/FeeSimulator.tsx`: 手数料シミュレーター（applicationFeeRate prop、公開ページは0.009固定）
+- `frontend/src/app/compare/page.tsx`: 公開比較一覧（SSR・ISR・JSON-LD BreadcrumbList・FAQ・SEO/AEO対応）
+- `frontend/src/app/compare/[slug]/page.tsx`: 公開比較詳細（generateStaticParams・generateMetadata・JSON-LD 4種・FAQ・FeeSimulator）
+- `frontend/src/app/api/revalidate/route.ts`: ISRキャッシュ再検証API（REVALIDATE_SECRET認証・パスホワイトリスト `^\/compare(\/[a-z0-9-]+)?$`）
+- `frontend/src/app/admin/settings/stripe/page.tsx`: FeeSimulator追加（実際の適用料率）
+- `frontend/src/app/pricing/page.tsx`: FeeSimulator追加（標準料率）
+
+**全テスト結果（2026-12-06）:**
+- Backend TSC: エラー0 ✓
+- Frontend TSC: エラー0 ✓
+- Backend本番ビルド: `nest build` exit 0 ✓
+- Frontend本番ビルド: `npm run build` exit 0 ✓（全競合ページ含む）
+- ユニットテスト: **308件/23スイート全合格** ✓
+- HTTP経由DTOバリデーション回帰（dto-validation.e2e-spec）: **52件全合格** ✓（うち競合CRUD・権限テスト13件新規）
+- 実DB結合テスト（integration.e2e-spec）: **20件/1スイート全合格** ✓
+- 並行処理テスト（concurrency.e2e-spec）: **5件/1スイート全合格** ✓
+- Functional E2E（functional.e2e-spec）: **10件/1スイート全合格** ✓
+- Playwright E2E: **85件/8スイート全合格** ✓
+- sitemap: `/compare` ページを追加 ✓
+
+**公式情報調査結果（2026-12-06）:**
+
+| 社 | 状態 | 月額料金 | 決済手数料 |
+|---|---|---|---|
+| Lステップ | draft（確認済み） | ¥0〜¥32,780 | 決済機能なし |
+| エルメ | draft（URL未確認） | - | - |
+| Peatix | draft（確認済み） | 無料 | 未取得（公式ページ変更）|
+| メンバーペイ | draft（確認済み） | 0円（成果報酬） | 月額5.5% / 単発7.0%|
+| サブスクライン | draft（確認済み） | ¥0〜¥98,000 | 14.9%〜4.9% |
+| SelectType | draft（確認済み） | ¥0〜¥11,000 | 4.6%〜5.6% |
+| STORES予約 | draft（確認済み） | ¥0〜¥66,000 | 3.3%〜5.2% |
+| RESERVA | draft（403・未確認） | - | - |
+| Sgrum | draft（情報なし） | - | - |
+| hacomono | draft（確認済み） | ¥35,000/月 | 非公開 |
+| Wix | draft（JS・未確認） | - | - |
+| ペライチ | draft（403・未確認） | - | - |
+
+**注意: 新規環境変数が必要**
+- `REVALIDATE_SECRET`: ISRキャッシュ再検証API用（バックエンドCMSがpublish時にPOST /api/revalidateを呼ぶために使用）
+- 本番デプロイ時にRailwayのfrontendサービスに追加が必要
+
+**本番デプロイ前チェックリスト:**
+- [ ] 本番DBへのマイグレーション適用（`prisma migrate deploy`）承認
+- [ ] `REVALIDATE_SECRET` をRailway frontendに設定
+- [ ] 12社データの公式確認・published化（現在全てdraft）
+- [ ] mainへのpush承認
+
+**禁止事項（本タスク）:**
+- 既存決済処理・AppFee・Stripe Billing・PayPay設定の変更
+- 適用済みマイグレーション変更
+- Dockerfile・railway.toml変更
+- mainへのpush・本番DBマイグレーション・本番デプロイ（別途承認必要）
 
 ### PayPay CMS設定実装（commit 7020918b・本番デプロイ済み・2026-12-06）
 

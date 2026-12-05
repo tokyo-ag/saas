@@ -23,6 +23,7 @@ import { MobileManageModule } from './mobile-manage/mobile-manage.module';
 import { CollabModule } from './collab/collab.module';
 import { ComiuPayModule } from './comiu-pay/comiu-pay.module';
 import { SubscriptionModule } from './subscription/subscription.module';
+import { CompetitorModule } from './competitor/competitor.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -48,6 +49,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
     CollabModule,
     ComiuPayModule,
     SubscriptionModule,
+    CompetitorModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

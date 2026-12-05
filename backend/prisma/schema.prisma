@@ -695,3 +695,116 @@ model AppFeeConfigHistory {
   @@index([tenantId])
   @@map("app_fee_config_histories")
 }
+
+// --- COMIU公式サイト 競合比較CMS ---
+
+model Competitor {
+  id             String    @id @default(uuid()) @db.Uuid
+  slug           String    @unique @db.VarChar(80)
+  name           String    @db.VarChar(100)
+  officialUrl    String?   @map("official_url") @db.VarChar(500)
+  logoUrl        String?   @map("logo_url") @db.Text
+  tagline        String?   @db.VarChar(200)
+  summary        String?   @db.Text
+  targetAudience String?   @map("target_audience") @db.VarChar(200)
+  sortOrder      Int       @default(0) @map("sort_order")
+  status         String    @default("draft") @db.VarChar(20)
+  surveyedAt     DateTime? @map("surveyed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  plans    CompetitorPlan[]
+  features CompetitorFeature[]
+
+  @@map("competitors")
+}
+
+model CompetitorPlan {
+  id               String    @id @default(uuid()) @db.Uuid
+  competitorId     String    @map("competitor_id") @db.Uuid
+  planName         String    @map("plan_name") @db.VarChar(100)
+  planType         String    @default("paid") @map("plan_type") @db.VarChar(20)
+  initialFeeJpy    Int?      @map("initial_fee_jpy")
+  monthlyFeeJpy    Int?      @map("monthly_fee_jpy")
+  contractPeriod   String?   @map("contract_period") @db.VarChar(100)
+  taxIncluded      Boolean   @default(true) @map("tax_included")
+  notes            String?   @db.Text
+  sourceUrl        String?   @map("source_url") @db.VarChar(500)
+  confirmedAt      DateTime? @map("confirmed_at")
+  sortOrder        Int       @default(0) @map("sort_order")
+
+  competitor  Competitor             @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  paymentFees CompetitorPaymentFee[]
+  features    CompetitorFeature[]
+
+  @@index([competitorId])
+  @@map("competitor_plans")
+}
+
+model CompetitorPaymentFee {
+  id                   String    @id @default(uuid()) @db.Uuid
+  planId               String    @map("plan_id") @db.Uuid
+  paymentType          String    @map("payment_type") @db.VarChar(40)
+  paymentMethod        String?   @map("payment_method") @db.VarChar(40)
+  feeRate              Decimal?  @map("fee_rate") @db.Decimal(6, 4)
+  fixedFeeJpy          Int?      @map("fixed_fee_jpy")
+  withdrawalFeeJpy     Int?      @map("withdrawal_fee_jpy")
+  minFeeJpy            Int?      @map("min_fee_jpy")
+  feePaidBy            String?   @map("fee_paid_by") @db.VarChar(20)
+  applicableCondition  String?   @map("applicable_condition") @db.VarChar(300)
+  taxIncluded          Boolean   @default(true) @map("tax_included")
+  sourceUrl            String?   @map("source_url") @db.VarChar(500)
+  confirmedAt          DateTime? @map("confirmed_at")
+  notes                String?   @db.Text
+  sortOrder            Int       @default(0) @map("sort_order")
+
+  plan CompetitorPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+  @@map("competitor_payment_fees")
+}
+
+model CompetitorFeatureCategory {
+  id        String @id @default(uuid()) @db.Uuid
+  slug      String @unique @db.VarChar(60)
+  label     String @db.VarChar(100)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  definitions CompetitorFeatureDefinition[]
+
+  @@map("competitor_feature_categories")
+}
+
+model CompetitorFeatureDefinition {
+  id          String  @id @default(uuid()) @db.Uuid
+  categoryId  String  @map("category_id") @db.Uuid
+  key         String  @unique @db.VarChar(60)
+  label       String  @db.VarChar(100)
+  description String? @db.VarChar(300)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  category CompetitorFeatureCategory @relation(fields: [categoryId], references: [id])
+  features CompetitorFeature[]
+
+  @@index([categoryId])
+  @@map("competitor_feature_definitions")
+}
+
+model CompetitorFeature {
+  id           String    @id @default(uuid()) @db.Uuid
+  competitorId String    @map("competitor_id") @db.Uuid
+  planId       String?   @map("plan_id") @db.Uuid
+  featureKey   String    @map("feature_key") @db.VarChar(60)
+  status       String    @default("unconfirmed") @db.VarChar(20)
+  note         String?   @db.VarChar(300)
+  sourceUrl    String?   @map("source_url") @db.VarChar(500)
+  confirmedAt  DateTime? @map("confirmed_at")
+
+  competitor Competitor                  @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  plan       CompetitorPlan?             @relation(fields: [planId], references: [id], onDelete: SetNull)
+  definition CompetitorFeatureDefinition @relation(fields: [featureKey], references: [key])
+
+  @@index([competitorId])
+  @@index([planId])
+  @@map("competitor_features")
+}

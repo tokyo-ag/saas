@@ -499,3 +499,122 @@ describe('PATCH /admin/tenant/paypay — 認証・バリデーション', () => 
     await prisma.tenant.delete({ where: { id: freeTenant.id } });
   });
 });
+
+// ─── 8. 競合CMS (Superadmin) ─────────────────────────────────────────────────
+
+describe('競合CMS CRUD — 認証・DTO・公開制御', () => {
+  let createdCompetitorId: string;
+  const TS2 = Date.now().toString(36).toUpperCase() + 'C';
+
+  it('未認証アクセスで 401 を返すこと（GET /superadmin/competitors）', async () => {
+    const res = await request(app.getHttpServer()).get('/superadmin/competitors');
+    expect(res.status).toBe(401);
+  });
+
+  it('管理者トークンで 403 を返すこと（Superadmin専用）', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/superadmin/competitors')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('slug が不正（大文字含む）で 400 を返すこと', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/superadmin/competitors')
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({ slug: 'Invalid_Slug', name: 'Test' });
+    expect(res.status).toBe(400);
+  });
+
+  it('必須フィールド（name）なしで 400 を返すこと', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/superadmin/competitors')
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({ slug: `test-${TS2.toLowerCase()}` });
+    expect(res.status).toBe(400);
+  });
+
+  it('有効なデータで競合を作成できること（draft）', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/superadmin/competitors')
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({ slug: `test-${TS2.toLowerCase()}`, name: `Test-${TS2}`, status: 'draft' });
+    expect(res.status).toBe(201);
+    expect(res.body.id).toBeTruthy();
+    expect(res.body.slug).toBe(`test-${TS2.toLowerCase()}`);
+    createdCompetitorId = res.body.id;
+  });
+
+  it('draft競合は一般公開APIに含まれないこと', async () => {
+    const res = await request(app.getHttpServer()).get('/public/competitors');
+    expect(res.status).toBe(200);
+    const ids = (res.body as Array<{ id: string }>).map((c) => c.id);
+    expect(ids).not.toContain(createdCompetitorId);
+  });
+
+  it('status=invalid で 400 を返すこと', async () => {
+    if (!createdCompetitorId) return;
+    const res = await request(app.getHttpServer())
+      .patch(`/superadmin/competitors/${createdCompetitorId}`)
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({ status: 'invalid_status' });
+    expect(res.status).toBe(400);
+  });
+
+  it('published に変更後は一般公開APIに含まれること', async () => {
+    if (!createdCompetitorId) return;
+    const patch = await request(app.getHttpServer())
+      .patch(`/superadmin/competitors/${createdCompetitorId}`)
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({ status: 'published' });
+    expect(patch.status).toBe(200);
+
+    const pub = await request(app.getHttpServer()).get('/public/competitors');
+    expect(pub.status).toBe(200);
+    const ids = (pub.body as Array<{ id: string }>).map((c) => c.id);
+    expect(ids).toContain(createdCompetitorId);
+  });
+
+  it('archived に変更後は一般公開APIに含まれないこと', async () => {
+    if (!createdCompetitorId) return;
+    await request(app.getHttpServer())
+      .patch(`/superadmin/competitors/${createdCompetitorId}`)
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({ status: 'archived' });
+
+    const pub = await request(app.getHttpServer()).get('/public/competitors');
+    expect(pub.status).toBe(200);
+    const ids = (pub.body as Array<{ id: string }>).map((c) => c.id);
+    expect(ids).not.toContain(createdCompetitorId);
+  });
+
+  it('機能比較UpsertでplanId=nullのfeatureを登録できること', async () => {
+    if (!createdCompetitorId) return;
+    const res = await request(app.getHttpServer())
+      .put(`/superadmin/competitors/${createdCompetitorId}/features`)
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({
+        features: [
+          { featureKey: 'homepage', status: 'support' },
+          { featureKey: 'subscription', status: 'unsupported' },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.upserted).toBe(2);
+  });
+
+  it('feature status が不正値で 400 を返すこと', async () => {
+    if (!createdCompetitorId) return;
+    const res = await request(app.getHttpServer())
+      .put(`/superadmin/competitors/${createdCompetitorId}/features`)
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .send({ features: [{ featureKey: 'homepage', status: 'invalid_status' }] });
+    expect(res.status).toBe(400);
+  });
+
+  afterAll(async () => {
+    if (createdCompetitorId) {
+      await prisma.competitor.delete({ where: { id: createdCompetitorId } }).catch(() => {});
+    }
+  });
+});

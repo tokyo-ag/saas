@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, Tenant, TenantFeeDisplayInfo } from '@/lib/api';
 import { SaveToast } from '@/components/ui/SaveToast';
+import FeeSimulator from '@/components/FeeSimulator';
 
 type ConnectStatus = {
   connected: boolean;
@@ -153,6 +154,17 @@ function FeeSection() {
           をご確認ください。
         </p>
       </div>
+
+      {!loading && !fetchError && info && (
+        <div className="mt-5">
+          <FeeSimulator
+            applicationFeeRate={
+              info.configs.find((c) => c.paymentType === 'event_advance')?.feeRate ?? 0.009
+            }
+            title="手数料シミュレーター（現在の適用料率）"
+          />
+        </div>
+      )}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link';
 
 import PublicFooter from '@/components/public/PublicFooter';
+import FeeSimulator from '@/components/FeeSimulator';
 import { SITE_URL } from '@/lib/config';
 
 export const metadata: Metadata = {
@@ -309,6 +310,15 @@ export default function PricingPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* 手数料シミュレーター */}
+          <div className="max-w-3xl mx-auto mt-16">
+            <h2 className="text-xl font-bold text-gray-900 mb-4 text-center">決済手数料シミュレーター</h2>
+            <p className="text-sm text-gray-500 text-center mb-6">
+              イベント売上に対する決済手数料を主要サービスと比較できます。
+            </p>
+            <FeeSimulator applicationFeeRate={0.009} />
           </div>
 
           {/* フッターCTA */}
