@@ -6,12 +6,16 @@ or finishing.
 
 ## Current objective
 
-LINE予約認証400エラー根本修正完了。次回作業不要。
+payment flow feature デプロイ完了（2026-12-05）。次回作業不要。
 
 ## Status
 
 - **バックアップ基盤: 完成**（復元テスト2026-11-18合格、詳細は下記）
-- 課金管理機能デプロイ済み（commit 3c0315a）。Stripe本番切り替えは保留。
+- **payment flow feature: デプロイ済み（commit 344692cd）**
+  - 事前決済・男女別料金・LINE通知・返金管理・サブスクリプション管理
+  - Stripe Connect/Direct対応・COMIU PAY管理画面
+  - 全テスト合格: TSC✓、unit✓、functional E2E 10/10、Playwright E2E 44/44
+  - 実DB結合テスト 15/15、並行処理テスト 5/5、migration BOM checksum一致
 - FONE 12月イベント10件を本番DBに投入済み（2026-11-18）
 - **comiu.link → Vercel正常化: 完了**（2026-11-24、commit b978190）
 - **LINE予約認証400エラー根本修正: 完了**（2026-11-24、commit fc96090e）
