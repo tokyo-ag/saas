@@ -83,10 +83,7 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
-## 現在の稼働基準SHA: `5e648248`
-
-**正常稼働確認日**: 2026-12-05  
-**デプロイID**: Frontend `de3ac8ae` / Backend `33627479`（同時デプロイ 23:38 JST）
+## 旧稼働基準SHA: `5e648248`（前回デプロイ 2026-12-05）
 
 ## Task B 完了記録（2026-12-05）
 
@@ -124,11 +121,16 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 - **DTOバリデーション**: POST /api/admin/comiu-pay/links, /api/admin/subscriptions/plans, /api/admin/refunds, PUT /api/superadmin/fee-configs → 認証なし時に全て`{"statusCode":401,"message":"認証が必要です"}`（Guardが先行動作、ValidationPipe設定正常）
 - **【未検証】**: 手動決済リンク発行の実際の操作（Stripe Connect/認証が必要）、サブスクプラン作成・編集の実操作、Application Fee設定画面の表示・操作、返金管理画面の表示、既存イベント予約フロー、LINE/LIFF認証フロー。認証付き画面の実操作はすべて本番ログイン環境が必要。
 
+## 現在の稼働基準SHA: `7020918b`
+
+**正常稼働確認日**: 2026-12-06  
+**デプロイID**: Frontend `bd481e1e` / Backend `79a3b6ef`（GitHub push自動デプロイ）
+
 ## Next action
 
-PayPay CMS設定実装（ローカル検証完了・mainへのpush・本番デプロイは別途承認待ち）
+特になし。次回変更まで現状維持。
 
-### PayPay CMS設定実装（ローカル実装完了・未コミット・2026-12-05）
+### PayPay CMS設定実装（commit 7020918b・本番デプロイ済み・2026-12-06）
 
 **背景:**
 スーパー管理者の `paypayEnabled` ON/OFFだけでなく、団体管理者も自分でPayPayを使いたいかどうかを設定できるようにした。
@@ -165,10 +167,25 @@ PayPay CMS設定実装（ローカル検証完了・mainへのpush・本番デ�
 **PayPay有効化条件（コードロジック）:**
 `paypayEnabled（superadmin）&& paypayWanted（tenant）&& paypay_payments=active（Stripe）`
 
-**承認待ち事項:**
-- mainへのpush
-- 本番マイグレーション: `ALTER TABLE tenants ADD COLUMN IF NOT EXISTS paypay_wanted BOOLEAN NOT NULL DEFAULT FALSE`
-- 本番デプロイ
+**全テスト結果（2026-12-06）:**
+- Backend TSC: エラー0 ✓
+- Frontend TSC: エラー0 ✓
+- Backend 本番ビルド: `nest build` exit 0 ✓
+- Frontend 本番ビルド: `npm run build` exit 0 ✓
+- ユニットテスト: **308/308** ✓
+- E2Eテスト（dto含む全5スイート）: **77/77** ✓
+- Playwright E2E: **85/85** ✓
+- マイグレーション 115→116: 適用成功・paypay_wanted確認 ✓
+
+**PayPay有効化条件（コードロジック）:**
+`plan=pro && paypayEnabled（superadmin）&& paypayWanted（tenant）&& paypay_payments=active（Stripe）`
+
+**本番稼働確認（2026-12-06）:**
+- Frontend: Online ✓ (comiu.link, deployment `bd481e1e`)
+- Backend: Online ✓ (comiu.up.railway.app, deployment `79a3b6ef`)
+- `GET /api/admin/tenant/fee-configs` → 401（認証正常）✓
+- `PATCH /api/admin/tenant/paypay` → 401（新エンドポイント登録済み）✓
+- マイグレーション: prisma migrate deploy exit 0 ✓（startCommand経由）
 
 ### Stripe設定画面手数料表記修正（commit 5e648248・本番デプロイ済み）
 
