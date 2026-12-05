@@ -9,8 +9,8 @@ type Plan = 'free' | 'standard' | 'pro';
 
 const PLAN_INFO: Record<Plan, { name: string; price: string; color: string; badgeColor: string }> = {
   free: { name: 'フリー', price: '¥0', color: 'border-gray-200 bg-gray-50', badgeColor: 'bg-gray-100 text-gray-600' },
-  standard: { name: 'スタンダード', price: '¥2,980', color: 'border-[#06C755] bg-green-50/40', badgeColor: 'bg-[#06C755]/10 text-[#06C755]' },
-  pro: { name: 'プロ', price: '¥6,980', color: 'border-gray-800 bg-gray-50', badgeColor: 'bg-gray-900 text-white' },
+  standard: { name: 'スタンダード', price: '¥2,980', color: 'border-gray-200 bg-gray-50', badgeColor: 'bg-gray-100 text-gray-700' },
+  pro: { name: 'PRO', price: '¥6,980', color: 'border-gray-800 bg-gray-50', badgeColor: 'bg-gray-900 text-white' },
 };
 
 const tabs = [
@@ -22,13 +22,17 @@ const tabs = [
 
 const FEATURES: { label: string; free: string; standard: string; pro: string }[] = [
   { label: 'イベント作成', free: '月2件', standard: '無制限', pro: '無制限' },
-  { label: '参加者・予約上限', free: '50人', standard: '無制限', pro: '無制限' },
+  { label: 'メンバー登録', free: '50人', standard: '無制限', pro: '無制限' },
   { label: 'リマインド通知', free: '-', standard: '利用可', pro: '利用可' },
-  { label: 'CSVエクスポート', free: '-', standard: '利用可', pro: '利用可' },
-  { label: '複数管理者', free: '-', standard: '2名まで', pro: '3名まで' },
+  { label: 'CSVエクスポート', free: '利用可', standard: '利用可', pro: '利用可' },
   { label: '公式LINE API設定', free: '-', standard: '-', pro: '利用可' },
-  { label: 'Stripe事前決済', free: '-', standard: '-', pro: '利用可' },
-  { label: '優先サポート', free: '-', standard: '-', pro: '利用可' },
+  { label: 'LIFF予約管理', free: '-', standard: '-', pro: '利用可' },
+  { label: 'LINE自動通知', free: '-', standard: '-', pro: '利用可' },
+  { label: 'Flex Message', free: '-', standard: '-', pro: '利用可' },
+  { label: 'COMIU PAY（事前決済）', free: '-', standard: '-', pro: '利用可' },
+  { label: '手動決済リンク発行', free: '-', standard: '-', pro: '利用可' },
+  { label: 'サブスク・月謝管理', free: '-', standard: '-', pro: '利用可' },
+  { label: '売上・返金管理', free: '-', standard: '-', pro: '利用可' },
 ];
 
 function SettingsTabs() {
@@ -161,15 +165,15 @@ function PlanSettingsPageInner() {
 
         {currentPlan === 'free' && (
           <div className="space-y-3">
-            <PlanCta plan="standard" title="スタンダードにアップグレード" description="イベント・参加者無制限、リマインド、複数管理者（2名）が使えます。" price="¥2,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
-            <PlanCta dark plan="pro" title="プロにアップグレード" description="LINE API・Stripe決済連携、複数管理者（3名）、優先サポートが使えます。" price="¥6,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
+            <PlanCta plan="standard" title="スタンダードにアップグレード" description="イベント・メンバー無制限、リマインド通知、CSVエクスポートが使えます。" price="¥2,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
+            <PlanCta dark plan="pro" title="PROにアップグレード" description="LINE API連携・COMIU PAY・事前決済・サブスク管理・売上管理など団体運営に必要な機能が揃います。" price="¥6,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
             <p className="text-center text-xs text-gray-400">決済はStripeで安全に処理されます。いつでもキャンセルできます。</p>
           </div>
         )}
 
         {currentPlan === 'standard' && (
           <div className="space-y-3">
-            <PlanCta dark plan="pro" title="プロにアップグレード" description="LINE API・Stripe決済連携、複数管理者（3名）、優先サポートを追加できます。" price="¥6,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
+            <PlanCta dark plan="pro" title="PROにアップグレード" description="月額+¥4,000でLINE API連携・COMIU PAY・事前決済・サブスク管理・売上管理が追加できます。" price="¥6,980 / 月" upgrading={upgrading} onUpgrade={handleUpgrade} />
             <ManagePortalButton loading={openingPortal} onClick={handleManagePortal} />
           </div>
         )}
@@ -177,8 +181,8 @@ function PlanSettingsPageInner() {
         {currentPlan === 'pro' && (
           <div className="space-y-3">
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 text-center">
-              <p className="font-semibold text-gray-800">プロプランをご利用中です</p>
-              <p className="mt-1 text-sm text-gray-500">すべての機能をご利用いただけます。</p>
+              <p className="font-semibold text-gray-800">PROプランをご利用中です</p>
+              <p className="mt-1 text-sm text-gray-500">LINE連携・COMIU PAY・サブスク管理を含む全機能をご利用いただけます。</p>
             </div>
             <ManagePortalButton loading={openingPortal} onClick={handleManagePortal} />
           </div>
