@@ -249,18 +249,22 @@ export class StripeService {
   async createRefund(
     paymentIntentId: string,
     amount: number,
-    opts: { stripeAccount?: string; secretKey?: string },
+    opts: { stripeAccount?: string; secretKey?: string; idempotencyKey?: string },
   ): Promise<{ id: string; status: string }> {
+    const idempotencyKey = opts.idempotencyKey;
     if (opts.stripeAccount) {
       const stripe = this.getPlatformClient();
       const refund = await stripe.refunds.create(
         { payment_intent: paymentIntentId, amount },
-        { stripeAccount: opts.stripeAccount },
+        { stripeAccount: opts.stripeAccount, idempotencyKey },
       );
       return { id: refund.id, status: refund.status ?? 'pending' };
     } else if (opts.secretKey) {
       const stripe = this.getClient(opts.secretKey);
-      const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, amount });
+      const refund = await stripe.refunds.create(
+        { payment_intent: paymentIntentId, amount },
+        { idempotencyKey },
+      );
       return { id: refund.id, status: refund.status ?? 'pending' };
     }
     throw new Error('Stripe設定が不足しています');

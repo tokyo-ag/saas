@@ -164,21 +164,37 @@ export class SubscriptionController {
       select: { stripeAccountId: true },
     });
     if (!tenant?.stripeAccountId) return [];
+
+    // COMIU管理下のサブスクリプションIDのみに絞り込む（他のStripe利用分を除外）
+    const managedSubs = await this.prisma.memberSubscription.findMany({
+      where: { tenantId, stripeSubscriptionId: { not: null } },
+      select: { stripeSubscriptionId: true },
+    });
+    const managedSubIds = new Set(managedSubs.map(s => s.stripeSubscriptionId).filter(Boolean));
+
     const result = await this.stripe.listConnectInvoices(tenant.stripeAccountId);
-    // subscriptionフィールドがあるもののみ（サブスク以外の請求を除外）
-    return result.data.filter(inv => !!(inv as { subscription?: unknown }).subscription).map(inv => ({
-      id: inv.id,
-      status: inv.status,
-      amount_paid: inv.amount_paid,
-      amount_due: inv.amount_due,
-      currency: inv.currency,
-      created: inv.created,
-      period_end: inv.period_end,
-      customer_email: inv.customer_email,
-      hosted_invoice_url: inv.hosted_invoice_url,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      subscription: typeof (inv as any).subscription === 'string' ? (inv as any).subscription : ((inv as any).subscription as { id?: string } | null)?.id ?? null,
-    }));
+    return result.data
+      .filter(inv => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const subId: string | null = typeof (inv as any).subscription === 'string'
+          ? (inv as any).subscription
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          : ((inv as any).subscription as { id?: string } | null)?.id ?? null;
+        return subId && managedSubIds.has(subId);
+      })
+      .map(inv => ({
+        id: inv.id,
+        status: inv.status,
+        amount_paid: inv.amount_paid,
+        amount_due: inv.amount_due,
+        currency: inv.currency,
+        created: inv.created,
+        period_end: inv.period_end,
+        customer_email: inv.customer_email,
+        hosted_invoice_url: inv.hosted_invoice_url,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        subscription: typeof (inv as any).subscription === 'string' ? (inv as any).subscription : ((inv as any).subscription as { id?: string } | null)?.id ?? null,
+      }));
   }
 
   // ─── 会員サブスク一覧 ──────────────────────────────────────────────────────

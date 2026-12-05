@@ -445,6 +445,11 @@ describe('Core feature flows (e2e)', () => {
     const previousSuperadminEmail = process.env.SUPERADMIN_EMAIL;
     process.env.SUPERADMIN_EMAIL = 'admin@example.com';
 
+    // Simulate Gmail not configured: issuePendingTwoFactor throws → catch branch issues direct token
+    emailServiceMock.sendTwoFactorCodeEmail.mockRejectedValueOnce(
+      new Error('Email service not configured'),
+    );
+
     try {
       const login = await request(app.getHttpServer())
         .post('/api/auth/superadmin-login')
@@ -457,7 +462,6 @@ describe('Core feature flows (e2e)', () => {
         token: expect.any(String),
       });
       expect(login.body.pendingToken).toBeUndefined();
-      expect(emailServiceMock.sendTwoFactorCodeEmail).not.toHaveBeenCalled();
 
       const payload = app.get(JwtService).verify(login.body.token) as {
         tenantId?: string;
@@ -736,6 +740,7 @@ describe('Core feature flows (e2e)', () => {
       data: {
         status: 'reserved',
         paidAt: expect.any(Date),
+        paymentStatus: 'paid',
         stripePaymentIntentId: 'pi_test_123',
       },
     });

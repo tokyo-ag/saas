@@ -31,7 +31,7 @@ export class SchedulerService {
         status: ReservationStatus.waiting_payment,
         reservedAt: { lt: cutoff },
       },
-      data: { status: ReservationStatus.cancelled },
+      data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
     });
     if (result.count > 0) {
       this.logger.log(
@@ -152,14 +152,26 @@ export class SchedulerService {
       });
       if (!tenant?.lineChannelAccessToken || !r.member.lineUserId) continue;
 
-      try {
-        // 並行実行・Webhook再送による重複防止: 送信直前に再確認
-        const fresh = await this.prisma.reservation.findUnique({
-          where: { id: r.id },
-          select: { paymentNotifiedAt: true },
-        });
-        if (fresh?.paymentNotifiedAt) continue;
+      // アトミックな処理権取得: retryAt を楽観的ロックとして使用
+      // 別レプリカが先に処理中の場合、retryAt が変化しているため count=0 になる
+      const claimed = await this.prisma.reservation.updateMany({
+        where: {
+          id: r.id,
+          paymentNotifiedAt: null,
+          paymentNotifyRetryAt: r.paymentNotifyRetryAt,
+          paymentNotifyFailedAt: null,
+        },
+        data: {
+          // retryAt を60秒後に押し出して他インスタンスのクレームを防ぐ
+          paymentNotifyRetryAt: new Date(now.getTime() + 60 * 1000),
+        },
+      });
+      if (claimed.count === 0) {
+        this.logger.log(`[RetryNotify] 他インスタンスが先に処理権取得 res=${r.id}`);
+        continue;
+      }
 
+      try {
         await this.lineMessaging.sendPaymentComplete(
           tenant.lineChannelAccessToken,
           r.member.lineUserId,

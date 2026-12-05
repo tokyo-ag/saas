@@ -8,11 +8,20 @@ import {
   BadRequestException,
   ConflictException,
   InternalServerErrorException,
+  createParamDecorator,
+  ExecutionContext,
 } from '@nestjs/common';
 import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminGuard } from '../auth/admin.guard';
 import { TenantId } from '../auth/tenant-id.decorator';
+
+const AdminId = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): string => {
+    const req = ctx.switchToHttp().getRequest<{ user?: { sub: string } }>();
+    return req.user?.sub ?? 'unknown';
+  },
+);
 
 class CreateRefundDto {
   reservationId!: string;
@@ -54,6 +63,7 @@ export class RefundController {
   @Post()
   async createRefund(
     @TenantId() tenantId: string,
+    @AdminId() adminAccountId: string,
     @Body() dto: CreateRefundDto,
   ) {
     const { reservationId, amount, reason } = dto;
@@ -78,27 +88,41 @@ export class RefundController {
       throw new BadRequestException('返金額は1円以上である必要があります');
     }
 
+    // 返金可能残額チェック（過返金防止）
+    const previousRefunds = await (this.prisma.refund as any).aggregate({
+      where: { reservationId, tenantId },
+      _sum: { amount: true },
+    });
+    const alreadyRefunded: number = previousRefunds._sum.amount ?? 0;
+    const maxRefundable = (reservation.finalPrice ?? 0) - alreadyRefunded;
+    if (amount > maxRefundable) {
+      throw new BadRequestException(
+        `返金額が上限を超えています。返金可能残額: ${maxRefundable}円（決済額: ${reservation.finalPrice ?? 0}円、返金済: ${alreadyRefunded}円）`,
+      );
+    }
+
     // テナントのStripe設定を取得
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { stripeAccountId: true, stripeSecretKey: true },
     });
 
+    // 冪等性キー: 同一リクエストの重複実行を防止
+    const idempotencyKey = `refund-${reservationId}-${amount}-${alreadyRefunded}`;
+
     let stripeRefund: { id: string; status: string };
     try {
       if (tenant?.stripeAccountId) {
-        // Connect モード
         stripeRefund = await this.stripe.createRefund(
           reservation.stripePaymentIntentId,
           amount,
-          { stripeAccount: tenant.stripeAccountId },
+          { stripeAccount: tenant.stripeAccountId, idempotencyKey },
         );
       } else if (tenant?.stripeSecretKey) {
-        // Direct モード
         stripeRefund = await this.stripe.createRefund(
           reservation.stripePaymentIntentId,
           amount,
-          { secretKey: tenant.stripeSecretKey },
+          { secretKey: tenant.stripeSecretKey, idempotencyKey },
         );
       } else {
         throw new InternalServerErrorException('Stripe設定が未完了です');
@@ -109,7 +133,7 @@ export class RefundController {
       throw new BadRequestException(`Stripe返金エラー: ${msg}`);
     }
 
-    // 二重返金防止: stripe_refund_id UNIQUE制約
+    // DB記録: stripeRefundId UNIQUE制約が並行リクエストの二重記録を防ぐ
     try {
       const refund = await (this.prisma.refund as any).create({
         data: {
@@ -120,7 +144,7 @@ export class RefundController {
           reason: reason ?? null,
           status: stripeRefund.status,
           refundedAt: new Date(),
-          adminAccountId: tenantId,
+          adminAccountId,
         },
       });
       this.logger.log(`Refund created: ${refund.id} stripe=${stripeRefund.id}`);

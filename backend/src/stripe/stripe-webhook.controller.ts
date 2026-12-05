@@ -321,6 +321,7 @@ export class StripeWebhookController {
           data: {
             status: ReservationStatus.reserved,
             paidAt: new Date(),
+            paymentStatus: 'paid',
             stripePaymentIntentId:
               (session.payment_intent as string | null) ?? null,
           },

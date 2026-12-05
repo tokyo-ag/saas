@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, SubscriptionPlan, SubscriptionPlanInput, MemberSubscriptionRecord, Tenant, InvoiceRecord } from '@/lib/api';
+import { buildLiffUrl } from '@/lib/config';
 import { SaveToast } from '@/components/ui/SaveToast';
 
 type Tab = 'plans' | 'members' | 'invoices';
@@ -476,8 +477,11 @@ export default function SubscriptionsSettingsPage() {
     api.tenant.get().then(setTenant).catch(() => {});
   }, []);
 
-  const liffJoinUrl = tenant?.liffId
-    ? `https://liff.line.me/${tenant.liffId}?page=subscriptions`
+  const liffJoinUrl = tenant?.liffId && tenant?.id
+    ? buildLiffUrl(`/liff/${tenant.id}/subscriptions`, {
+        liffId: tenant.liffId,
+        endpointPath: '/',
+      })
     : null;
 
   return (

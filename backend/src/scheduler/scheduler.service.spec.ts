@@ -18,14 +18,13 @@ describe('SchedulerService retryPaymentNotifications', () => {
     };
   }
 
-  function makePrisma(reservations: ReturnType<typeof makeReservation>[]) {
+  function makePrisma(reservations: ReturnType<typeof makeReservation>[], claimCount = 1) {
     const prisma = {
       reservation: {
         findMany: jest.fn().mockResolvedValue(reservations),
-        // 並行実行チェック: paymentNotifiedAt=null を返してスキップしない
-        findUnique: jest.fn().mockResolvedValue({ paymentNotifiedAt: null }),
         update: jest.fn().mockResolvedValue({}),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        // アトミック処理権取得: デフォルトは成功(count=1)
+        updateMany: jest.fn().mockResolvedValue({ count: claimCount }),
       },
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
@@ -124,6 +123,41 @@ describe('SchedulerService retryPaymentNotifications', () => {
     expect(lineMessaging.sendPaymentComplete).not.toHaveBeenCalled();
     expect(prisma.reservation.update).not.toHaveBeenCalled();
   });
+
+  it('skips notification when another instance already claimed the lock (updateMany returns count=0)', async () => {
+    const r = makeReservation();
+    const prisma = makePrisma([r], 0); // クレーム失敗
+    const lineMessaging = {
+      sendPaymentComplete: jest.fn(),
+      sendRemind: jest.fn(),
+    };
+    const service = new SchedulerService(prisma as never, lineMessaging as never);
+
+    await service.retryPaymentNotifications();
+
+    expect(lineMessaging.sendPaymentComplete).not.toHaveBeenCalled();
+    expect(prisma.reservation.update).not.toHaveBeenCalled();
+  });
+
+  it('uses optimistic lock: updateMany WHERE includes exact paymentNotifyRetryAt', async () => {
+    const retryAt = new Date(Date.now() - 1000);
+    const r = makeReservation({ paymentNotifyRetryAt: retryAt });
+    const prisma = makePrisma([r]);
+    const lineMessaging = { sendPaymentComplete: jest.fn().mockResolvedValue(undefined), sendRemind: jest.fn() };
+    const service = new SchedulerService(prisma as never, lineMessaging as never);
+
+    await service.retryPaymentNotifications();
+
+    expect(prisma.reservation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: r.id,
+          paymentNotifiedAt: null,
+          paymentNotifyRetryAt: retryAt,
+        }),
+      }),
+    );
+  });
 });
 
 describe('SchedulerService retryPaymentNotifications — double-refund prevention', () => {
@@ -132,7 +166,7 @@ describe('SchedulerService retryPaymentNotifications — double-refund preventio
       reservation: {
         findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       tenant: { findUnique: jest.fn() },
       event: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
