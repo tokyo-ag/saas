@@ -51,7 +51,7 @@ beforeAll(async () => {
   await prisma.$connect();
 
   // テスト用テナント作成
-  const t = await prisma.tenant.create({ data: { name: `DtoTest-${TS}` } });
+  const t = await prisma.tenant.create({ data: { name: `DtoTest-${TS}`, plan: 'pro' } });
   tenantId = t.id;
 
   // 管理者トークン（AdminGuard 通過用）
@@ -449,5 +449,53 @@ describe('GET /admin/tenant/fee-configs — 認証・テナント分離・レス
 
     await prisma.appFeeConfig.deleteMany({ where: { tenantId } });
     await prisma.tenant.delete({ where: { id: tenant2.id } });
+  });
+});
+
+// ─── 7. PATCH /admin/tenant/paypay ───────────────────────────────────────────
+
+describe('PATCH /admin/tenant/paypay — 認証・バリデーション', () => {
+  const url = '/admin/tenant/paypay';
+
+  it('未認証アクセスを拒否すること（401）', async () => {
+    const res = await request(app.getHttpServer()).patch(url).send({ wanted: true });
+    expect(res.status).toBe(401);
+  });
+
+  it('wanted=true で 200 を返しpaypayWanted=trueになること', async () => {
+    const res = await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ wanted: true });
+    expect(res.status).toBe(200);
+    expect(res.body.paypayWanted).toBe(true);
+  });
+
+  it('wanted=false で 200 を返しpaypayWanted=falseになること', async () => {
+    const res = await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ wanted: false });
+    expect(res.status).toBe(200);
+    expect(res.body.paypayWanted).toBe(false);
+  });
+
+  it('wanted が boolean でないとき 400 を返すこと', async () => {
+    const res = await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ wanted: 'yes' });
+    expect(res.status).toBe(400);
+  });
+
+  it('非PROプランのテナントは 403 を返すこと', async () => {
+    const freeTenant = await prisma.tenant.create({ data: { name: `DtoTestFree-${TS}`, plan: 'free' } });
+    const freeToken = jwtService.sign({ sub: `free-admin-${TS}`, tenantId: freeTenant.id });
+    const res = await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${freeToken}`)
+      .send({ wanted: true });
+    expect(res.status).toBe(403);
+    await prisma.tenant.delete({ where: { id: freeTenant.id } });
   });
 });

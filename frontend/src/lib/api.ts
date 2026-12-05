@@ -487,6 +487,11 @@ export const api = {
         method: 'POST',
       }),
     feeConfigs: () => request<TenantFeeDisplayInfo>('/admin/tenant/fee-configs'),
+    updatePaypay: (wanted: boolean) =>
+      request<{ id: string; paypayWanted: boolean }>('/admin/tenant/paypay', {
+        method: 'PATCH',
+        body: JSON.stringify({ wanted }),
+      }),
   },
   auth: {
     reconfirm: (email: string, password: string) =>
@@ -1362,6 +1367,7 @@ export interface AppFeeConfig {
 
 export interface TenantFeeDisplayInfo {
   paypayStatus: 'disabled' | 'capability_pending' | 'unavailable' | 'available';
+  paypayWanted: boolean;
   configs: Array<{
     paymentType: 'event_advance' | 'payment_link' | 'subscription';
     feeRate: number;

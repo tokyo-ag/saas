@@ -148,6 +148,7 @@ export class AppFeeService {
 
   async getAdminFeeDisplayInfo(tenantId: string): Promise<{
     paypayEnabled: boolean;
+    paypayWanted: boolean;
     stripeAccountId: string | null;
     configs: Array<{
       paymentType: PaymentType;
@@ -162,7 +163,7 @@ export class AppFeeService {
     const [tenant, tenantSpecificConfigs, globalConfigRows] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
-        select: { paypayEnabled: true, stripeAccountId: true },
+        select: { paypayEnabled: true, paypayWanted: true, stripeAccountId: true },
       }),
       this.prisma.appFeeConfig.findMany({
         where: { tenantId },
@@ -192,6 +193,7 @@ export class AppFeeService {
 
     return {
       paypayEnabled: tenant?.paypayEnabled ?? false,
+      paypayWanted: tenant?.paypayWanted ?? false,
       stripeAccountId: tenant?.stripeAccountId ?? null,
       configs,
     };

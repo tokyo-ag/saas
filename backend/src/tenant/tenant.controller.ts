@@ -48,8 +48,20 @@ export class TenantController {
 
     return {
       paypayStatus,
+      paypayWanted: info.paypayWanted,
       configs: info.configs,
     };
+  }
+
+  @Patch('paypay')
+  async updatePaypay(
+    @TenantId() tenantId: string,
+    @Body('wanted') wanted: boolean,
+  ) {
+    if (typeof wanted !== 'boolean') {
+      throw new BadRequestException('wanted は boolean で指定してください');
+    }
+    return this.tenantService.updatePaypayWanted(tenantId, wanted);
   }
 
   @Get()

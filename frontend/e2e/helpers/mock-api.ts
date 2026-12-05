@@ -30,11 +30,18 @@ export async function mockAdminApis(page: Page) {
     } else if (url.includes('/fee-configs')) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         paypayStatus: 'disabled',
+        paypayWanted: false,
         configs: [
           { paymentType: 'event_advance', feeRate: 0.009, standardFeeRate: 0.009, enabled: false, isCustom: false },
           { paymentType: 'payment_link', feeRate: 0.009, standardFeeRate: 0.009, enabled: false, isCustom: false },
           { paymentType: 'subscription', feeRate: 0.007, standardFeeRate: 0.007, enabled: false, isCustom: false },
         ],
+      })});
+    } else if (url.includes('/paypay') && method === 'PATCH') {
+      const body = JSON.parse(route.request().postData() ?? '{}');
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'test-tenant-id',
+        paypayWanted: body.wanted ?? false,
       })});
     } else if (method === 'POST') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_TENANT) });

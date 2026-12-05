@@ -188,7 +188,17 @@ const PAYPAY_STATUS_CONFIG: Record<Exclude<PaypayStatus, null>, { dot: string; t
   },
 };
 
-function PayPaySection({ paypayStatus }: { paypayStatus: PaypayStatus }) {
+function PayPaySection({
+  paypayStatus,
+  paypayWanted,
+  onWantedChange,
+  saving,
+}: {
+  paypayStatus: PaypayStatus;
+  paypayWanted: boolean;
+  onWantedChange: (v: boolean) => void;
+  saving: boolean;
+}) {
   if (paypayStatus === null) {
     return (
       <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
@@ -199,14 +209,63 @@ function PayPaySection({ paypayStatus }: { paypayStatus: PaypayStatus }) {
   }
 
   const cfg = PAYPAY_STATUS_CONFIG[paypayStatus];
+
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
       <h2 className="mb-2 text-sm font-semibold text-gray-900">PayPay決済</h2>
-      <div className="flex items-center gap-2 mb-2">
+
+      {/* 利用資格ステータス */}
+      <div className="flex items-center gap-2 mb-3">
         <span className={`h-2 w-2 rounded-full inline-block ${cfg.dot}`} />
         <span className={`text-sm ${cfg.text}`}>{cfg.label}</span>
       </div>
-      <p className="text-xs text-gray-500 leading-relaxed">{cfg.desc}</p>
+      <p className="text-xs text-gray-500 leading-relaxed mb-4">{cfg.desc}</p>
+
+      {/* スーパー管理者制限中の場合はトグル非表示 */}
+      {paypayStatus === 'disabled' ? (
+        <p className="text-xs text-gray-400">PayPay決済はCOMIUにより利用制限されています。</p>
+      ) : paypayStatus === 'unavailable' ? (
+        <p className="text-xs text-gray-400">Stripe側でPayPay決済が利用不可のため、設定を変更できません。</p>
+      ) : (
+        <>
+          {/* PayPay ON/OFF トグル */}
+          <div className="flex items-center justify-between py-3 border-t border-gray-100">
+            <div>
+              <p className="text-sm font-medium text-gray-800">PayPay決済を使用する</p>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {paypayStatus === 'available'
+                  ? 'ONにするとイベント事前決済と手動決済リンクでPayPayが選択肢として表示されます。'
+                  : 'Stripe側の利用資格が有効になったときに自動で適用されます。'}
+              </p>
+            </div>
+            <button
+              role="switch"
+              aria-checked={paypayWanted}
+              disabled={saving}
+              onClick={() => onWantedChange(!paypayWanted)}
+              className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:opacity-50 ${
+                paypayWanted ? 'bg-gray-900' : 'bg-gray-200'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                  paypayWanted ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* 手数料の注記 */}
+          {paypayWanted && (
+            <div className="mt-3 rounded-lg bg-amber-50 border border-amber-200 p-3">
+              <p className="text-xs text-amber-800 leading-relaxed">
+                PayPayをONにすると、Stripe手数料（PayPay利用条件による）とCOMIU手数料（標準0.9%）が別途発生します。
+                既存のカード決済には影響しません。
+              </p>
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -481,13 +540,30 @@ function SettingsTabs() {
 export default function StripeSettingsPage() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [paypayStatus, setPaypayStatus] = useState<PaypayStatus>(null);
+  const [paypayWanted, setPaypayWanted] = useState(false);
+  const [savingPaypay, setSavingPaypay] = useState(false);
 
   useEffect(() => {
     api.tenant.get().then(setTenant);
     api.tenant.feeConfigs()
-      .then((info) => setPaypayStatus(info.paypayStatus))
+      .then((info) => {
+        setPaypayStatus(info.paypayStatus);
+        setPaypayWanted(info.paypayWanted ?? false);
+      })
       .catch(() => setPaypayStatus(null));
   }, []);
+
+  async function handlePaypayToggle(wanted: boolean) {
+    setSavingPaypay(true);
+    try {
+      await api.tenant.updatePaypay(wanted);
+      setPaypayWanted(wanted);
+    } catch {
+      // 失敗時は元に戻す（state変更なし）
+    } finally {
+      setSavingPaypay(false);
+    }
+  }
 
   if (!tenant) {
     return <div className="px-4 py-12 text-center text-sm text-gray-400">読み込み中...</div>;
@@ -529,7 +605,12 @@ export default function StripeSettingsPage() {
 
           <ConnectSection />
           <FeeSection />
-          <PayPaySection paypayStatus={paypayStatus} />
+          <PayPaySection
+            paypayStatus={paypayStatus}
+            paypayWanted={paypayWanted}
+            onWantedChange={handlePaypayToggle}
+            saving={savingPaypay}
+          />
         </div>
       </div>
     </div>

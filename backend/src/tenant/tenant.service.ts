@@ -201,6 +201,21 @@ export class TenantService {
     return this.toSafeTenant(tenant);
   }
 
+  async updatePaypayWanted(tenantId: string, wanted: boolean) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { plan: true },
+    });
+    if (tenant?.plan !== 'pro') {
+      throw new ForbiddenException('PayPay設定はPROプランの機能です');
+    }
+    return this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { paypayWanted: wanted },
+      select: { id: true, paypayWanted: true },
+    });
+  }
+
   async toggleStaffView(tenantId: string, enabled: boolean) {
     const current = await this.prisma.tenant.findUnique({
       where: { id: tenantId },

@@ -43,7 +43,7 @@ export class ComiuPayService {
 
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { stripeAccountId: true },
+      select: { stripeAccountId: true, paypayEnabled: true, paypayWanted: true, plan: true },
     });
 
     if (!tenant?.stripeAccountId) {
@@ -65,11 +65,21 @@ export class ComiuPayService {
       ? this.appFee.calculateFeeAmount(dto.amount, feeConfig.feeRate)
       : undefined;
 
+    // PayPay対応: PROプラン + Connect連携済み + スーパー管理者許可 + 団体希望 + Stripe資格有効の場合のみ
+    let paymentMethodTypes: string[] | undefined;
+    if (tenant.plan === 'pro' && tenant.paypayEnabled && tenant.paypayWanted) {
+      const capabilities = await this.stripe.getConnectAccountCapabilities(tenant.stripeAccountId);
+      if ((capabilities as Record<string, string>)['paypay_payments'] === 'active') {
+        paymentMethodTypes = ['card', 'paypay'];
+      }
+    }
+
     const link = await this.stripe.createConnectPaymentLink(tenant.stripeAccountId, {
       label: dto.label.trim(),
       amount: dto.amount,
       tenantId,
       applicationFeeAmount,
+      paymentMethodTypes,
     });
 
     return this.prisma.paymentLink.create({

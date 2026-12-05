@@ -16,6 +16,7 @@ const MOCK_CONNECT_STATUS_CONNECTED = {
 
 const MOCK_FEE_DISPLAY = {
   paypayStatus: 'disabled',
+  paypayWanted: false,
   configs: [
     { paymentType: 'event_advance', feeRate: 0.009, standardFeeRate: 0.009, enabled: false, isCustom: false },
     { paymentType: 'payment_link', feeRate: 0.009, standardFeeRate: 0.009, enabled: false, isCustom: false },
@@ -133,5 +134,39 @@ test.describe('Stripe決済設定画面（paypayStatus=unavailable）', () => {
 
   test('paypayStatus=unavailableのとき「利用不可」と表示される', async ({ page }) => {
     await expect(page.locator('text=利用不可').first()).toBeVisible({ timeout: 10000 });
+  });
+});
+
+test.describe('Stripe決済設定画面（PayPayトグル）', () => {
+  test('paypayStatus=availableのときトグルが表示される', async ({ page }) => {
+    await setupPage(page, { ...MOCK_FEE_DISPLAY, paypayStatus: 'available', paypayWanted: false });
+    await expect(page.locator('button[role="switch"]').first()).toBeVisible({ timeout: 10000 });
+  });
+
+  test('paypayStatus=disabledのときトグルが表示されない', async ({ page }) => {
+    await setupPage(page, { ...MOCK_FEE_DISPLAY, paypayStatus: 'disabled', paypayWanted: false });
+    await expect(page.locator('button[role="switch"]')).toHaveCount(0);
+  });
+
+  test('paypayStatus=availableでトグルをクリックするとAPIが呼ばれる', async ({ page }) => {
+    let patchCalled = false;
+    await setupPage(page, { ...MOCK_FEE_DISPLAY, paypayStatus: 'available', paypayWanted: false });
+    await page.route('**/api/backend/admin/tenant/paypay', async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patchCalled = true;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'test', paypayWanted: true }) });
+      } else {
+        await route.continue();
+      }
+    });
+    await page.locator('button[role="switch"]').first().click();
+    await page.waitForTimeout(500);
+    expect(patchCalled).toBe(true);
+  });
+
+  test('paypayStatus=capability_pendingのとき案内文が表示される', async ({ page }) => {
+    await setupPage(page, { ...MOCK_FEE_DISPLAY, paypayStatus: 'capability_pending', paypayWanted: false });
+    await expect(page.locator('text=利用資格確認待ち').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('button[role="switch"]').first()).toBeVisible({ timeout: 10000 });
   });
 });

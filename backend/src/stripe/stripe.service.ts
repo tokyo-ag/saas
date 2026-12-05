@@ -71,7 +71,7 @@ export class StripeService {
 
   async createConnectPaymentLink(
     accountId: string,
-    opts: { label: string; amount: number; tenantId: string; applicationFeeAmount?: number },
+    opts: { label: string; amount: number; tenantId: string; applicationFeeAmount?: number; paymentMethodTypes?: string[] },
   ) {
     const stripe = this.getPlatformClient();
     const product = await stripe.products.create(
@@ -88,6 +88,10 @@ export class StripeService {
         metadata: { tenantId: opts.tenantId },
         ...(opts.applicationFeeAmount != null && opts.applicationFeeAmount > 0
           ? { application_fee_amount: opts.applicationFeeAmount }
+          : {}),
+        ...(opts.paymentMethodTypes && opts.paymentMethodTypes.length > 0
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          ? { payment_method_types: opts.paymentMethodTypes as any[] }
           : {}),
       },
       { stripeAccount: accountId },

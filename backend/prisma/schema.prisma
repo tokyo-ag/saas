@@ -82,6 +82,7 @@ model Tenant {
   bannedAt                   DateTime? @map("banned_at")
 
   paypayEnabled       Boolean   @default(false) @map("paypay_enabled")
+  paypayWanted        Boolean   @default(false) @map("paypay_wanted")
 
   events              Event[]
   members             Member[]

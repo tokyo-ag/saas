@@ -871,9 +871,13 @@ export class LiffService {
             ? this.appFeeService.calculateFeeAmount(effectivePrice, feeConfig.feeRate)
             : undefined;
 
-          // PayPay対応: テナントがPayPay有効かつStripeアカウントでpaypay_payments有効の場合のみ
+          // PayPay対応: PROプラン + Connect連携済み + スーパー管理者許可 + 団体希望 + Stripe資格有効の場合のみ
           let paymentMethodTypes: string[] | undefined;
-          if ((tenant as unknown as { paypayEnabled?: boolean }).paypayEnabled) {
+          if (
+            tenant?.plan === 'pro' &&
+            (tenant as unknown as { paypayEnabled?: boolean; paypayWanted?: boolean }).paypayEnabled &&
+            (tenant as unknown as { paypayEnabled?: boolean; paypayWanted?: boolean }).paypayWanted
+          ) {
             const capabilities = await this.stripeService.getConnectAccountCapabilities(tenant.stripeAccountId);
             if ((capabilities as Record<string, string>)['paypay_payments'] === 'active') {
               paymentMethodTypes = ['card', 'paypay'];

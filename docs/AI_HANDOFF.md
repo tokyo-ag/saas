@@ -126,7 +126,49 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 
 ## Next action
 
-特になし。次回変更まで現状維持。
+PayPay CMS設定実装（ローカル検証完了・mainへのpush・本番デプロイは別途承認待ち）
+
+### PayPay CMS設定実装（ローカル実装完了・未コミット・2026-12-05）
+
+**背景:**
+スーパー管理者の `paypayEnabled` ON/OFFだけでなく、団体管理者も自分でPayPayを使いたいかどうかを設定できるようにした。
+
+**DBスキーマ変更:**
+- `tenants` テーブルに `paypay_wanted boolean NOT NULL DEFAULT false` カラム追加
+- マイグレーション: `backend/prisma/migrations/20261205120000_add_paypay_wanted/migration.sql`
+- integration_test DBには直接SQLで適用済み
+- **本番DBへの適用は別途承認が必要**
+
+**変更ファイル（10件）:**
+1. `backend/prisma/schema.prisma`: `paypayWanted Boolean @default(false) @map("paypay_wanted")` 追加
+2. `backend/src/app-fee/app-fee.service.ts`: `getAdminFeeDisplayInfo()` の戻り値に `paypayWanted` 追加
+3. `backend/src/tenant/tenant.controller.ts`: `getFeeConfigs()` に `paypayWanted` 追加、`PATCH /admin/tenant/paypay` エンドポイント追加
+4. `backend/src/tenant/tenant.service.ts`: `updatePaypayWanted(tenantId, wanted)` メソッド追加
+5. `backend/src/liff/liff.service.ts`: PayPay チェックを `paypayEnabled && paypayWanted` に変更
+6. `backend/src/stripe/stripe.service.ts`: `createConnectPaymentLink()` に `paymentMethodTypes?: string[]` 追加
+7. `backend/src/comiu-pay/comiu-pay.service.ts`: PayPay capability確認＋`paymentMethodTypes` 渡す処理追加
+8. `frontend/src/lib/api.ts`: `TenantFeeDisplayInfo.paypayWanted: boolean` 追加、`api.tenant.updatePaypay()` 追加
+9. `frontend/src/app/admin/settings/stripe/page.tsx`: `PayPaySection` にトグルUI追加、`handlePaypayToggle` 追加
+10. `frontend/e2e/helpers/mock-api.ts`: `fee-configs` モックに `paypayWanted` 追加、`PATCH /paypay` モック追加
+
+**追加テスト:**
+- `backend/test/dto-validation.e2e-spec.ts`: `PATCH /admin/tenant/paypay` テスト4件追加（計76件）
+- `frontend/e2e/08-stripe-settings.spec.ts`: トグルテスト5件追加（計16件）
+
+**全テスト結果（2026-12-05）:**
+- Backend TSC: エラー0 ✓
+- Frontend TSC: エラー0 ✓
+- ユニットテスト: app-fee.service.spec 25件 ✓
+- E2Eテスト（dto-validation含む全5スイート）: **76/76** ✓
+- Playwright E2E（08-stripe-settings）: **16/16** ✓
+
+**PayPay有効化条件（コードロジック）:**
+`paypayEnabled（superadmin）&& paypayWanted（tenant）&& paypay_payments=active（Stripe）`
+
+**承認待ち事項:**
+- mainへのpush
+- 本番マイグレーション: `ALTER TABLE tenants ADD COLUMN IF NOT EXISTS paypay_wanted BOOLEAN NOT NULL DEFAULT FALSE`
+- 本番デプロイ
 
 ### Stripe設定画面手数料表記修正（commit 5e648248・本番デプロイ済み）
 
