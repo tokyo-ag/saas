@@ -14,6 +14,7 @@ import {
   createParamDecorator,
   ExecutionContext,
 } from '@nestjs/common';
+import { IsString, IsNotEmpty, IsEnum, IsNumber, Min, Max, IsBoolean } from 'class-validator';
 import { Request } from 'express';
 import { SuperadminGuard } from '../auth/superadmin.guard';
 import {
@@ -35,9 +36,21 @@ const SuperadminId = createParamDecorator(
 );
 
 class UpsertFeeConfigDto {
+  @IsString()
+  @IsNotEmpty({ message: 'tenantId は必須です' })
   tenantId!: string;
-  paymentType!: PaymentType;
+
+  @IsEnum(['event_advance', 'payment_link', 'subscription'], {
+    message: 'paymentType は event_advance / payment_link / subscription のいずれかです',
+  })
+  paymentType!: string;
+
+  @IsNumber({}, { message: 'feeRate は数値で指定してください' })
+  @Min(0, { message: 'feeRate は0以上です' })
+  @Max(1, { message: 'feeRate は1以下です' })
   feeRate!: number;
+
+  @IsBoolean({ message: 'enabled は boolean です' })
   enabled!: boolean;
 }
 
@@ -274,7 +287,7 @@ export class SuperadminController {
     }
     return this.appFee.upsertTenantConfig(
       dto.tenantId,
-      dto.paymentType,
+      dto.paymentType as PaymentType,
       dto.feeRate,
       dto.enabled,
       changedBy,

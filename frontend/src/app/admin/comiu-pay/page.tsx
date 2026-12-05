@@ -183,13 +183,22 @@ function ManualLinkTab({ links, loading }: { links: PaymentLink[]; loading: bool
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setCreateError('');
-    if (!label.trim() || !amount || Number(amount) < 100) {
-      setCreateError('ラベルと金額（100円以上）を入力してください');
+    if (!label.trim()) {
+      setCreateError('ラベルを入力してください');
+      return;
+    }
+    const amountNum = Number(amount);
+    if (!amount || isNaN(amountNum) || amountNum < 100) {
+      setCreateError('金額は100円以上で入力してください');
+      return;
+    }
+    if (amountNum % 100 !== 0) {
+      setCreateError('金額は100円単位で入力してください');
       return;
     }
     setCreating(true);
     try {
-      const link = await api.comiuPay.createLink({ label: label.trim(), amount: Number(amount) });
+      const link = await api.comiuPay.createLink({ label: label.trim(), amount: amountNum });
       setLocalLinks((prev) => [link, ...prev]);
       setLabel('');
       setAmount('');

@@ -92,6 +92,107 @@ test.describe('サブスク加入ルートの存在確認', () => {
   });
 });
 
+test.describe('サブスクプラン作成フォーム - 回帰テスト', () => {
+  // 回帰テスト:
+  // 1. 特典欄（features）を削除し説明欄に統合（特典欄は表示されない）
+  // 2. 月額料金・会員参加費は100円単位のみ（バリデーション）
+  // 3. バックエンドDTOのwhitelistバグ修正（フロントから features を送らない）
+
+  test.beforeEach(async ({ page }) => {
+    await mockAdminApis(page);
+    await page.goto('/admin/subscriptions');
+    await setAuthToken(page);
+    await page.goto('/admin/subscriptions');
+    await page.waitForLoadState('networkidle');
+  });
+
+  async function openCreateForm(page: import('@playwright/test').Page) {
+    const createBtn = page.locator('button:has-text("プランを作成")').first();
+    await expect(createBtn).toBeVisible({ timeout: 10000 });
+    await createBtn.click();
+    await page.waitForTimeout(300);
+  }
+
+  test('プラン作成フォームに特典欄（features）が存在しない', async ({ page }) => {
+    // 修正前: 「特典」ラベルのtextareaがあり、送信時にfeaturesとしてAPIに送られていた
+    // 修正後: 特典欄削除、説明欄に統合（featuresは送らない）
+    await openCreateForm(page);
+    const bodyText = await page.textContent('body') ?? '';
+    // 「特典」ラベルがフォームに存在しない
+    // ※「月額特典」「特典内容」等の複合語は除き、単独の「特典」欄がないことを確認
+    const formEl = page.locator('form').first();
+    const formText = await formEl.textContent() ?? '';
+    expect(formText).not.toMatch(/^特典$/m);
+    // 説明欄は存在する
+    await expect(page.locator('textarea').first()).toBeVisible();
+    void bodyText; // unused
+  });
+
+  test('プラン作成フォームに説明（textarea）が存在する', async ({ page }) => {
+    await openCreateForm(page);
+    const textarea = page.locator('textarea').first();
+    await expect(textarea).toBeVisible({ timeout: 5000 });
+    // プレースホルダーで改行が使えることを示唆している
+    const placeholder = await textarea.getAttribute('placeholder') ?? '';
+    expect(placeholder.length).toBeGreaterThan(0);
+  });
+
+  test('月額料金に100円単位でない値を入力するとエラーが表示される', async ({ page }) => {
+    await openCreateForm(page);
+    const nameInput = page.locator('input[placeholder="例: プレミアム会員"]').first();
+    const priceInput = page.locator('input[type="number"][placeholder="例: 1000"]').first();
+    await expect(nameInput).toBeVisible({ timeout: 5000 });
+    await nameInput.fill('テストプラン');
+    await priceInput.fill('150'); // 100円単位でない
+    // HTML5ネイティブバリデーション(step=100)を無効化してReactのバリデーションを実行させる
+    await page.evaluate(() => {
+      document.querySelectorAll('form').forEach(f => { f.noValidate = true; });
+    });
+    await page.locator('button:has-text("プランを作成")').first().click();
+    await page.waitForTimeout(300);
+    const bodyText = await page.textContent('body') ?? '';
+    expect(bodyText).toContain('100円単位');
+  });
+
+  test('月額料金のstepが100に設定されている', async ({ page }) => {
+    await openCreateForm(page);
+    const priceInput = page.locator('input[type="number"][placeholder="例: 1000"]').first();
+    await expect(priceInput).toBeVisible({ timeout: 5000 });
+    const step = await priceInput.getAttribute('step');
+    expect(step).toBe('100');
+  });
+
+  test('会員イベント参加費に100円単位でない値を入力するとエラーが表示される', async ({ page }) => {
+    await openCreateForm(page);
+    const nameInput = page.locator('input[placeholder="例: プレミアム会員"]').first();
+    const priceInput = page.locator('input[type="number"][placeholder="例: 1000"]').first();
+    const malePriceInput = page.locator('input[placeholder="空白 = 通常料金"]').first();
+    await expect(nameInput).toBeVisible({ timeout: 5000 });
+    await nameInput.fill('テストプラン');
+    await priceInput.fill('1000'); // 100円単位OK
+    await malePriceInput.fill('50'); // 100円単位でない
+    // HTML5ネイティブバリデーション(step=100)を無効化してReactのバリデーションを実行させる
+    await page.evaluate(() => {
+      document.querySelectorAll('form').forEach(f => { f.noValidate = true; });
+    });
+    await page.locator('button:has-text("プランを作成")').first().click();
+    await page.waitForTimeout(300);
+    const bodyText = await page.textContent('body') ?? '';
+    expect(bodyText).toContain('100円単位');
+  });
+
+  test('プラン名なしで送信するとエラーが表示される', async ({ page }) => {
+    await openCreateForm(page);
+    const priceInput = page.locator('input[type="number"][placeholder="例: 1000"]').first();
+    await expect(priceInput).toBeVisible({ timeout: 5000 });
+    await priceInput.fill('1000');
+    await page.locator('button:has-text("プランを作成")').first().click();
+    await page.waitForTimeout(300);
+    const bodyText = await page.textContent('body') ?? '';
+    expect(bodyText).toContain('プラン名');
+  });
+});
+
 test.describe('サブスク加入URL生成 - LIFF ID回帰テスト', () => {
   // 回帰テスト: initLiff(tenantId) → initLiff() の修正を検証
   // テナントIDをLIFF IDとして誤用していたバグの再発防止

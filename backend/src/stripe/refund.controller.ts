@@ -11,6 +11,7 @@ import {
   createParamDecorator,
   ExecutionContext,
 } from '@nestjs/common';
+import { IsString, IsNotEmpty, IsInt, Min, IsOptional } from 'class-validator';
 import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminGuard } from '../auth/admin.guard';
@@ -25,8 +26,16 @@ const AdminId = createParamDecorator(
 );
 
 class CreateRefundDto {
+  @IsString()
+  @IsNotEmpty({ message: '予約IDは必須です' })
   reservationId!: string;
+
+  @IsInt()
+  @Min(1, { message: '返金額は1円以上である必要があります' })
   amount!: number;
+
+  @IsString()
+  @IsOptional()
   reason?: string;
 }
 

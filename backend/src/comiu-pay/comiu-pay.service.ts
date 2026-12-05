@@ -1,10 +1,17 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
+import { IsString, IsNotEmpty, IsInt, Min, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeService } from '../stripe/stripe.service';
 import { AppFeeService } from '../app-fee/app-fee.service';
 
 export class CreatePaymentLinkDto {
+  @IsString()
+  @IsNotEmpty({ message: 'ラベルを入力してください' })
+  @MaxLength(50)
   label: string;
+
+  @IsInt()
+  @Min(100, { message: '金額は100円以上を入力してください' })
   amount: number;
 }
 
@@ -27,8 +34,11 @@ export class ComiuPayService {
     if (!dto.label?.trim()) {
       throw new BadRequestException('ラベルを入力してください');
     }
-    if (!dto.amount || dto.amount < 1) {
-      throw new BadRequestException('金額は1円以上を入力してください');
+    if (!dto.amount || dto.amount < 100) {
+      throw new BadRequestException('金額は100円以上を入力してください');
+    }
+    if (dto.amount % 100 !== 0) {
+      throw new BadRequestException('金額は100円単位で入力してください');
     }
 
     const tenant = await this.prisma.tenant.findUnique({

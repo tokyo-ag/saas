@@ -192,7 +192,7 @@ export default function LiffSubscriptionsPage() {
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-gray-800">{plan.name}</p>
                       {plan.description && (
-                        <p className="text-xs text-gray-500 mt-0.5">{plan.description}</p>
+                        <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{plan.description}</p>
                       )}
                       <p className="text-sm font-bold text-gray-900 mt-2">
                         月額 ¥{plan.monthlyPrice.toLocaleString()}

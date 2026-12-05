@@ -3,26 +3,77 @@ import {
   UseGuards, BadRequestException, NotFoundException,
   Logger, HttpCode,
 } from '@nestjs/common';
+import {
+  IsString, IsNotEmpty, IsOptional, IsInt, Min, IsArray,
+  IsBoolean, MaxLength, ValidateIf,
+} from 'class-validator';
 import { StripeService } from '../stripe/stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminGuard } from '../auth/admin.guard';
 import { TenantId } from '../auth/tenant-id.decorator';
 
 class CreatePlanDto {
+  @IsString()
+  @IsNotEmpty({ message: 'プラン名は必須です' })
+  @MaxLength(100)
   name!: string;
+
+  @IsString()
+  @IsOptional()
   description?: string;
+
+  @IsInt()
+  @Min(100, { message: '月額料金は100円以上で設定してください' })
   monthlyPrice!: number;
+
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
   features?: string[];
+
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  @ValidateIf(o => o.memberEventPriceMale !== null)
   memberEventPriceMale?: number | null;
+
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  @ValidateIf(o => o.memberEventPriceFemale !== null)
   memberEventPriceFemale?: number | null;
 }
 
 class UpdatePlanDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  @IsOptional()
   name?: string;
+
+  @IsString()
+  @IsOptional()
   description?: string;
+
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
   features?: string[];
+
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  @ValidateIf(o => o.memberEventPriceMale !== null)
   memberEventPriceMale?: number | null;
+
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  @ValidateIf(o => o.memberEventPriceFemale !== null)
   memberEventPriceFemale?: number | null;
+
+  @IsBoolean()
+  @IsOptional()
   active?: boolean;
 }
 
@@ -70,6 +121,12 @@ export class SubscriptionController {
     if (!dto.name?.trim()) throw new BadRequestException('プラン名は必須です');
     if (!dto.monthlyPrice || dto.monthlyPrice < 100)
       throw new BadRequestException('月額料金は100円以上で設定してください');
+    if (dto.monthlyPrice % 100 !== 0)
+      throw new BadRequestException('月額料金は100円単位で設定してください');
+    if (dto.memberEventPriceMale != null && dto.memberEventPriceMale % 100 !== 0)
+      throw new BadRequestException('会員イベント参加費（男性）は100円単位で設定してください');
+    if (dto.memberEventPriceFemale != null && dto.memberEventPriceFemale % 100 !== 0)
+      throw new BadRequestException('会員イベント参加費（女性）は100円単位で設定してください');
 
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -118,6 +175,10 @@ export class SubscriptionController {
       where: { id, tenantId, deletedAt: null },
     });
     if (!plan) throw new NotFoundException('プランが見つかりません');
+    if (dto.memberEventPriceMale != null && dto.memberEventPriceMale % 100 !== 0)
+      throw new BadRequestException('会員イベント参加費（男性）は100円単位で設定してください');
+    if (dto.memberEventPriceFemale != null && dto.memberEventPriceFemale % 100 !== 0)
+      throw new BadRequestException('会員イベント参加費（女性）は100円単位で設定してください');
 
     const updated = await this.prisma.subscriptionPlan.update({
       where: { id },

@@ -70,3 +70,86 @@ test.describe('COMIU PAY 全タブ', () => {
     await expect(page.locator('span:has-text("COMIU手数料")')).toBeVisible({ timeout: 10000 });
   });
 });
+
+test.describe('手動決済リンク - バリデーション回帰テスト', () => {
+  // 回帰テスト: ValidationPipe whitelist + class-validator デコレータなしバグの再発防止
+  // 修正前: CreatePaymentLinkDto にデコレータなし → whitelist:true が全フィールド除去
+  //         → dto.label = undefined → 「ラベルを入力してください」がフロントで入力済みでも表示
+  // 修正後: デコレータ追加 + フロントバリデーション修正（ラベルと金額を別途検証）
+
+  async function openLinkTab(page: import('@playwright/test').Page) {
+    await mockAdminApis(page);
+    await page.goto('/admin/comiu-pay');
+    await setAuthToken(page);
+    await page.goto('/admin/comiu-pay');
+    await page.waitForLoadState('networkidle');
+    const linkTab = page.locator('button:has-text("手動決済リンク")').first();
+    await expect(linkTab).toBeVisible({ timeout: 10000 });
+    await linkTab.click();
+    await page.waitForTimeout(300);
+  }
+
+  test('ラベルと100円単位金額を入力するとフロントエラーが出ない', async ({ page }) => {
+    await openLinkTab(page);
+    // ラベルと金額を入力
+    const labelInput = page.locator('input[type="text"][placeholder="支払い用途を入力"]').first();
+    const amountInput = page.locator('input[type="number"][placeholder="1500"]').first();
+    await expect(labelInput).toBeVisible({ timeout: 5000 });
+    await labelInput.fill('VIP参加費');
+    await amountInput.fill('3000');
+    // フォームをsubmit（APIは失敗するがフロントバリデーションが先に走る）
+    await page.route('**/api/backend/admin/comiu-pay/links', async (route) => {
+      if (route.request().method() === 'POST') {
+        // Connect未設定エラーを返す（フロントバリデーションを通過したことを確認する）
+        await route.fulfill({ status: 400, contentType: 'application/json',
+          body: JSON.stringify({ message: 'Connect決済が有効になっていません。' }) });
+      } else {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+      }
+    });
+    await page.locator('button:has-text("発行する")').first().click();
+    await page.waitForTimeout(500);
+    // 「ラベルを入力してください」は出ない（ラベルは入力済み）
+    const bodyText = await page.textContent('body') ?? '';
+    expect(bodyText).not.toContain('ラベルを入力してください');
+    // 「100円単位」エラーも出ない（3000円は100円単位）
+    expect(bodyText).not.toContain('100円単位');
+  });
+
+  test('ラベル空欄で送信すると「ラベルを入力してください」エラーが表示される', async ({ page }) => {
+    await openLinkTab(page);
+    const amountInput = page.locator('input[type="number"][placeholder="1500"]').first();
+    await expect(amountInput).toBeVisible({ timeout: 5000 });
+    await amountInput.fill('1000');
+    // ラベルは空のまま送信
+    await page.locator('button:has-text("発行する")').first().click();
+    await page.waitForTimeout(300);
+    const bodyText = await page.textContent('body') ?? '';
+    expect(bodyText).toContain('ラベルを入力してください');
+  });
+
+  test('100円単位でない金額を入力すると「100円単位」エラーが表示される', async ({ page }) => {
+    await openLinkTab(page);
+    const labelInput = page.locator('input[type="text"][placeholder="支払い用途を入力"]').first();
+    const amountInput = page.locator('input[type="number"][placeholder="1500"]').first();
+    await expect(labelInput).toBeVisible({ timeout: 5000 });
+    await labelInput.fill('テスト');
+    await amountInput.fill('150');
+    // HTML5ネイティブバリデーション(step=100)を無効化してReactのバリデーションを実行させる
+    await page.evaluate(() => {
+      document.querySelectorAll('form').forEach(f => { f.noValidate = true; });
+    });
+    await page.locator('button:has-text("発行する")').first().click();
+    await page.waitForTimeout(300);
+    const bodyText = await page.textContent('body') ?? '';
+    expect(bodyText).toContain('100円単位');
+  });
+
+  test('金額フィールドのstepが100に設定されている', async ({ page }) => {
+    await openLinkTab(page);
+    const amountInput = page.locator('input[type="number"][placeholder="1500"]').first();
+    await expect(amountInput).toBeVisible({ timeout: 5000 });
+    const step = await amountInput.getAttribute('step');
+    expect(step).toBe('100');
+  });
+});

@@ -26,7 +26,6 @@ function PlanForm({
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [monthlyPrice, setMonthlyPrice] = useState(String(initial?.monthlyPrice ?? ''));
-  const [features, setFeatures] = useState((initial?.features ?? []).join('\n'));
   const [memberEventPriceMale, setMemberEventPriceMale] = useState(
     initial?.memberEventPriceMale != null ? String(initial.memberEventPriceMale) : '',
   );
@@ -42,15 +41,25 @@ function PlanForm({
     const price = parseInt(monthlyPrice, 10);
     if (!name.trim()) { setError('プラン名を入力してください。'); return; }
     if (isNaN(price) || price < 100) { setError('月額料金は100円以上で入力してください。'); return; }
+    if (price % 100 !== 0) { setError('月額料金は100円単位で入力してください。'); return; }
+    if (memberEventPriceMale !== '') {
+      const v = parseInt(memberEventPriceMale, 10);
+      if (isNaN(v) || v < 0) { setError('会員イベント参加費（男性）は0円以上で入力してください。'); return; }
+      if (v % 100 !== 0) { setError('会員イベント参加費（男性）は100円単位で入力してください。'); return; }
+    }
+    if (memberEventPriceFemale !== '') {
+      const v = parseInt(memberEventPriceFemale, 10);
+      if (isNaN(v) || v < 0) { setError('会員イベント参加費（女性）は0円以上で入力してください。'); return; }
+      if (v % 100 !== 0) { setError('会員イベント参加費（女性）は100円単位で入力してください。'); return; }
+    }
     setSaving(true);
     try {
       await onSave({
         name: name.trim(),
         description: description.trim() || undefined,
         monthlyPrice: price,
-        features: features.split('\n').map(s => s.trim()).filter(Boolean),
-        memberEventPriceMale: memberEventPriceMale ? parseInt(memberEventPriceMale, 10) : undefined,
-        memberEventPriceFemale: memberEventPriceFemale ? parseInt(memberEventPriceFemale, 10) : undefined,
+        memberEventPriceMale: memberEventPriceMale !== '' ? parseInt(memberEventPriceMale, 10) : undefined,
+        memberEventPriceFemale: memberEventPriceFemale !== '' ? parseInt(memberEventPriceFemale, 10) : undefined,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'エラーが発生しました。';
@@ -75,13 +84,13 @@ function PlanForm({
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">説明</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">説明（任意）</label>
         <textarea
           value={description}
           onChange={e => setDescription(e.target.value)}
-          className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-          rows={2}
-          placeholder="プランの説明（任意）"
+          className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+          rows={4}
+          placeholder="例: 優先予約権&#10;イベント参加費割引&#10;（改行で複数の特典を記載できます）"
         />
       </div>
       <div>
@@ -92,21 +101,12 @@ function PlanForm({
           onChange={e => setMonthlyPrice(e.target.value)}
           className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           min={100}
+          step={100}
           placeholder="例: 1000"
           required
           disabled={!!initial}
         />
         {initial && <p className="text-xs text-gray-500 mt-1">月額料金は作成後に変更できません（Stripe仕様）。</p>}
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">特典（1行1項目）</label>
-        <textarea
-          value={features}
-          onChange={e => setFeatures(e.target.value)}
-          className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-          rows={3}
-          placeholder="例:&#10;優先予約権&#10;イベント参加費割引"
-        />
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
@@ -117,6 +117,7 @@ function PlanForm({
             onChange={e => setMemberEventPriceMale(e.target.value)}
             className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             min={0}
+            step={100}
             placeholder="空白 = 通常料金"
           />
         </div>
@@ -128,6 +129,7 @@ function PlanForm({
             onChange={e => setMemberEventPriceFemale(e.target.value)}
             className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             min={0}
+            step={100}
             placeholder="空白 = 通常料金"
           />
         </div>

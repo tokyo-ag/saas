@@ -6,7 +6,7 @@ or finishing.
 
 ## Current objective
 
-Application Fee・PayPay管理・サブスクAppFee 全検証完了（2026-12-05）。mainへのpush実施済み。
+Task B（UI改善・バグ修正）**全検証合格・push実行中**（2026-12-05）。
 
 ## Status
 
@@ -83,15 +83,77 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
+## Task B 完了記録（2026-12-05）
+
+### 変更内容
+- **DTOバリデーション修正（根本原因修正）**: `ValidationPipe(whitelist:true)` により decoratorなしDTOのフィールドが全strip→意図せず400エラーが発生していた
+  - `CreatePaymentLinkDto`（comiu-pay.service.ts）: `@IsString @IsNotEmpty @IsInt @Min(100) @MaxLength` 追加
+  - `CreatePlanDto` / `UpdatePlanDto`（subscription.controller.ts）: 全フィールドにデコレータ追加
+  - `CreateRefundDto`（refund.controller.ts）: `@IsString @IsNotEmpty @IsInt @Min(1) @IsOptional` 追加
+  - `UpsertFeeConfigDto`（superadmin.controller.ts）: `@IsString @IsEnum @IsNumber @Min @Max @IsBoolean` 追加
+- **100円単位バリデーション**: サブスク月額・会員参加費・手動決済リンク金額（フロント+バックend、返金は除外）
+- **サブスクプランフォーム**: 特典欄削除→説明欄に統合、改行をLIFF加入ページに反映（`whitespace-pre-line`）
+- **手動決済リンクラベルバグ**: root cause修正によりVIPラベル+3,000円入力が正常動作
+- **新規テスト**: `backend/test/dto-validation.e2e-spec.ts`（29件）、Playwright回帰テスト追加
+
+### 最終検証結果（2026-12-05）
+- Backend TSC: エラー0 ✓
+- Frontend TSC: エラー0 ✓
+- Backend本番ビルド: `nest build` exit 0 ✓
+- Frontend本番ビルド: `npm run build` exit 0 ✓
+- ユニットテスト: **303件/23スイート全合格** ✓（379件は旧handoffの集計誤り）
+- app.e2e-spec.ts: 1/1 ✓（integration_test DB使用）
+- functional e2e: 10/10 ✓
+- 実DB結合テスト: 20/20 ✓
+- 並行処理テスト: 5/5 ✓
+- DTOバリデーション回帰テスト: **29/29** ✓
+- Playwright E2E: **69/69** ✓
+
 ## Next action
 
-### Application Fee + PayPay管理 + サブスクAppFee（push済み）
+Railway自動デプロイ確認（push後にbackend/frontendサービスのデプロイログを確認）。
 
-Railway自動デプロイ後に確認:
-1. 最新SHAがデプロイされていること
-2. 本番DBマイグレーション適用確認（`20261205100000_add_app_fee`）
-3. superadmin/feesページで料率確認（有効化は告知後）
-4. superadminページでPayPay ON/OFFトグルが表示されること（現状全テナントOFF）
+### 未コミットの変更（Task B・承認待ち）
+
+**根本原因:**  
+`ValidationPipe({ whitelist: true })` + DTOにclass-validatorデコレータ未設定 → `whitelist:true` が全フィールドを除去 → `dto.label = undefined` → ラベル入力済みでも「ラベルを入力してください」エラー発生。
+
+**変更ファイル（5件）:**
+1. `backend/src/comiu-pay/comiu-pay.service.ts`: `CreatePaymentLinkDto`にclass-validatorデコレータ追加、100円単位バリデーション追加
+2. `backend/src/subscription/subscription.controller.ts`: `CreatePlanDto`/`UpdatePlanDto`にclass-validatorデコレータ追加、100円単位バリデーション追加
+3. `frontend/src/app/admin/subscriptions/page.tsx`: 特典欄削除・説明欄統合・step=100・100円単位フロントバリデーション・LIFF ID未設定警告
+4. `frontend/src/app/admin/comiu-pay/page.tsx`: ラベル・金額の個別バリデーション・step=100・100円単位チェック
+5. `frontend/src/app/liff/[tenantId]/subscriptions/page.tsx`: 説明文に`whitespace-pre-line`追加（改行反映）
+
+**追加回帰テスト（2件）:**
+- `frontend/e2e/04-comiu-pay.spec.ts`: 手動決済リンクバリデーション回帰テスト4件追加
+- `frontend/e2e/05-subscriptions.spec.ts`: サブスクプラン作成フォーム回帰テスト6件追加
+
+**全テスト結果（2026-12-05）:**
+- Backend TSC: exit 0 ✓
+- Backend unit tests: 303/303 ✓
+- Frontend TSC: exit 0 ✓
+- Frontend 本番ビルド: exit 0 ✓
+- Playwright E2E: **69/69 ✓**（新規回帰テスト10件含む）
+
+**デプロイ不要事項:** DBスキーマ変更なし・マイグレーションなし
+
+### デプロイ済みコミット一覧（2026-12-05）
+
+- `1aa9d272` fix: pass no args to initLiff() in LIFF subscriptions page to fix LINE 400 error
+- `e2691e0e` feat: update pricing page and plan settings for STANDARD/PRO
+- `0bad9afe` feat: application fee, PayPay management, subscription AppFee
+- `ab7168e0` docs: update AI_HANDOFF for payment flow feature deployment
+
+### 正常稼働基準コミット
+
+- `1aa9d272`（2026-12-05・LIFF サブスクLINE 400エラー修正）
+
+### 確認済み事項
+- 公開料金ページ `/pricing`: FREE/STANDARD/PROの3プラン。おすすめバッジはPRO。Application Fee表と¥4,000差額セクション掲載
+- 管理画面 `/admin/settings/plan`: 機能表を実装と一致させた。複数管理者・メンバー人数制限の誤表記削除
+- Application Fee: disabled初期値。有効化は別途告知後に superadmin/fees で設定
+- PayPay: 全テナントOFF。Stripe側資格確認済み団体のみsuperadminでON可
 
 ### 未完了タスク（後日）
 
