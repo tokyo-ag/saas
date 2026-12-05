@@ -16,11 +16,41 @@ import type { Request } from 'express';
 import { AdminGuard } from '../auth/admin.guard';
 import { TenantService, UpdateTenantDto } from './tenant.service';
 import { TenantId } from '../auth/tenant-id.decorator';
+import { AppFeeService } from '../app-fee/app-fee.service';
+import { StripeService } from '../stripe/stripe.service';
 
 @UseGuards(AdminGuard)
 @Controller('admin/tenant')
 export class TenantController {
-  constructor(private readonly tenantService: TenantService) {}
+  constructor(
+    private readonly tenantService: TenantService,
+    private readonly appFee: AppFeeService,
+    private readonly stripeService: StripeService,
+  ) {}
+
+  @Get('fee-configs')
+  async getFeeConfigs(@TenantId() tenantId: string) {
+    const info = await this.appFee.getAdminFeeDisplayInfo(tenantId);
+
+    let paypayStatus: 'disabled' | 'capability_pending' | 'unavailable' | 'available';
+    if (!info.paypayEnabled) {
+      paypayStatus = 'disabled';
+    } else if (!info.stripeAccountId) {
+      paypayStatus = 'capability_pending';
+    } else {
+      try {
+        const caps = await this.stripeService.getConnectAccountCapabilities(info.stripeAccountId);
+        paypayStatus = (caps as Record<string, string>)['paypay_payments'] === 'active' ? 'available' : 'unavailable';
+      } catch {
+        paypayStatus = 'capability_pending';
+      }
+    }
+
+    return {
+      paypayStatus,
+      configs: info.configs,
+    };
+  }
 
   @Get()
   findOne(@TenantId() tenantId: string) {

@@ -126,9 +126,45 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 
 ## Next action
 
-特になし。次回変更まで現状維持。
+**Stripe設定画面手数料表記修正（ローカル実装完了・push承認待ち）**
 
-### 未コミットの変更（Task B・承認待ち）
+実装完了・全テスト合格。mainへのpushは別途承認が必要。
+
+### 未コミットの変更（Stripe設定画面手数料表記修正）
+
+**背景:**
+Application Fee実装後の仕様（標準料率0.9%/0.9%/0.7%）と画面表記（「COMIU手数料0%」）が一致していなかった。
+
+**変更ファイル（5件）:**
+1. `backend/src/app-fee/app-fee.service.ts`: `getAdminFeeDisplayInfo(tenantId)` メソッド追加
+2. `backend/src/tenant/tenant.module.ts`: `AppFeeModule` import追加
+3. `backend/src/tenant/tenant.controller.ts`: `GET /admin/tenant/fee-configs` エンドポイント追加
+4. `frontend/src/lib/api.ts`: `TenantFeeDisplayInfo` 型定義・`api.tenant.feeConfigs()` 追加
+5. `frontend/src/app/admin/settings/stripe/page.tsx`: 全面改修（FeeSection・PayPaySection追加、旧表記削除）
+
+**追加テスト（2件）:**
+- `backend/src/app-fee/app-fee.service.spec.ts`: `getAdminFeeDisplayInfo` 5件追加（計25件）
+- `frontend/e2e/08-stripe-settings.spec.ts`: Stripe設定画面E2E 9件（新規）
+
+**全テスト結果（2026-12-05）:**
+- Backend TSC: エラー0 ✓
+- Frontend TSC: エラー0 ✓
+- Backend本番ビルド: `nest build` exit 0 ✓（確認済み）
+- Frontend本番ビルド: `npm run build` exit 0 ✓
+- ユニットテスト: **308件/23スイート全合格** ✓
+- Playwright E2E: **78件全合格** ✓（08-stripe-settings.spec 9件含む）
+- 旧表記検索（`手数料はCOMIU側では0%` 等）: frontend全体で0件 ✓
+
+**禁止事項（継続）:**
+- Application Fee計算仕様変更
+- 既存団体の料率変更、徴収の有効化
+- Stripe Billing変更、DBスキーマ変更
+- Dockerfile/railway.toml/環境変数変更
+- 本番実課金・実返金・AppFee設定変更・PayPay有効化
+
+---
+
+### 未コミットの変更（Task B・承認待ち → 本番デプロイ済み commit 01f53095）
 
 **根本原因:**  
 `ValidationPipe({ whitelist: true })` + DTOにclass-validatorデコレータ未設定 → `whitelist:true` が全フィールドを除去 → `dto.label = undefined` → ラベル入力済みでも「ラベルを入力してください」エラー発生。

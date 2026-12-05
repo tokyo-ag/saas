@@ -144,6 +144,59 @@ export class AppFeeService {
     }
   }
 
+  // ─── 管理画面: テナントの手数料表示情報 ─────────────────────────────────────
+
+  async getAdminFeeDisplayInfo(tenantId: string): Promise<{
+    paypayEnabled: boolean;
+    stripeAccountId: string | null;
+    configs: Array<{
+      paymentType: PaymentType;
+      feeRate: number;
+      standardFeeRate: number;
+      enabled: boolean;
+      isCustom: boolean;
+    }>;
+  }> {
+    const paymentTypes: PaymentType[] = ['event_advance', 'payment_link', 'subscription'];
+
+    const [tenant, tenantSpecificConfigs, globalConfigRows] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { paypayEnabled: true, stripeAccountId: true },
+      }),
+      this.prisma.appFeeConfig.findMany({
+        where: { tenantId },
+        select: { paymentType: true },
+      }),
+      this.prisma.appFeeConfig.findMany({
+        where: { tenantId: null },
+        select: { paymentType: true, feeRate: true },
+      }),
+    ]);
+
+    const customTypes = new Set(tenantSpecificConfigs.map((c) => c.paymentType));
+    const globalRates = new Map(globalConfigRows.map((c) => [c.paymentType, Number(c.feeRate)]));
+
+    const configs = await Promise.all(
+      paymentTypes.map(async (pt) => {
+        const effective = await this.getEffectiveFeeConfig(tenantId, pt);
+        return {
+          paymentType: pt,
+          feeRate: effective.feeRate,
+          standardFeeRate: globalRates.get(pt) ?? DEFAULT_RATES[pt],
+          enabled: effective.enabled,
+          isCustom: customTypes.has(pt),
+        };
+      }),
+    );
+
+    return {
+      paypayEnabled: tenant?.paypayEnabled ?? false,
+      stripeAccountId: tenant?.stripeAccountId ?? null,
+      configs,
+    };
+  }
+
   async getConfigHistory(tenantId?: string | null) {
     const histories = await this.prisma.appFeeConfigHistory.findMany({
       where: tenantId !== undefined ? { tenantId } : {},

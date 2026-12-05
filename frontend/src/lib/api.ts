@@ -486,6 +486,7 @@ export const api = {
       request<Tenant>('/admin/tenant/staff-view/regenerate', {
         method: 'POST',
       }),
+    feeConfigs: () => request<TenantFeeDisplayInfo>('/admin/tenant/fee-configs'),
   },
   auth: {
     reconfirm: (email: string, password: string) =>
@@ -1357,6 +1358,17 @@ export interface AppFeeConfig {
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TenantFeeDisplayInfo {
+  paypayStatus: 'disabled' | 'capability_pending' | 'unavailable' | 'available';
+  configs: Array<{
+    paymentType: 'event_advance' | 'payment_link' | 'subscription';
+    feeRate: number;
+    standardFeeRate: number;
+    enabled: boolean;
+    isCustom: boolean;
+  }>;
 }
 
 export interface AppFeeConfigHistory {

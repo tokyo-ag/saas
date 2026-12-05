@@ -363,3 +363,91 @@ describe('PUT /superadmin/fee-configs — UpsertFeeConfigDto バリデーショ�
     }
   });
 });
+
+// ─── 6. GET /admin/tenant/fee-configs ─────────────────────────────────────────
+
+describe('GET /admin/tenant/fee-configs — 認証・テナント分離・レスポンス形式', () => {
+  const url = '/admin/tenant/fee-configs';
+
+  it('未認証アクセスを拒否すること（401）', async () => {
+    const res = await request(app.getHttpServer()).get(url);
+    expect(res.status).toBe(401);
+  });
+
+  it('管理者トークンで 200 を返すこと', async () => {
+    const res = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+  });
+
+  it('レスポンスに paypayStatus が含まれること', async () => {
+    const res = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    expect(['disabled', 'capability_pending', 'unavailable', 'available']).toContain(res.body.paypayStatus);
+  });
+
+  it('configs に 3 件（event_advance / payment_link / subscription）が含まれること', async () => {
+    const res = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.configs)).toBe(true);
+    expect(res.body.configs).toHaveLength(3);
+    const types = res.body.configs.map((c: { paymentType: string }) => c.paymentType).sort();
+    expect(types).toEqual(['event_advance', 'payment_link', 'subscription'].sort());
+  });
+
+  it('各 config に feeRate / standardFeeRate / enabled / isCustom が含まれること', async () => {
+    const res = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    for (const config of res.body.configs) {
+      expect(typeof config.feeRate).toBe('number');
+      expect(typeof config.standardFeeRate).toBe('number');
+      expect(typeof config.enabled).toBe('boolean');
+      expect(typeof config.isCustom).toBe('boolean');
+    }
+  });
+
+  it('テナント固有設定なしの場合 isCustom=false かつ standardFeeRate と feeRate が一致すること', async () => {
+    const res = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    for (const config of res.body.configs) {
+      if (!config.isCustom) {
+        expect(config.feeRate).toBe(config.standardFeeRate);
+      }
+    }
+  });
+
+  it('テナント分離: 別テナントのトークンでは別テナントのデータが返ること', async () => {
+    const tenant2 = await prisma.tenant.create({ data: { name: `DtoTest2-${TS}` } });
+    const adminToken2 = jwtService.sign({ sub: `admin2-${TS}`, tenantId: tenant2.id });
+
+    // 前回テスト実行の残留レコードを除去してから作成
+    await prisma.appFeeConfig.deleteMany({ where: { tenantId, paymentType: 'payment_link' } });
+    await prisma.appFeeConfig.create({
+      data: { tenantId, paymentType: 'payment_link', feeRate: 0.005, enabled: true },
+    });
+
+    const res1 = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken}`);
+    const plConfig1 = res1.body.configs.find((c: { paymentType: string }) => c.paymentType === 'payment_link');
+    expect(plConfig1.isCustom).toBe(true);
+
+    const res2 = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${adminToken2}`);
+    const plConfig2 = res2.body.configs.find((c: { paymentType: string }) => c.paymentType === 'payment_link');
+    expect(plConfig2.isCustom).toBe(false);
+
+    await prisma.appFeeConfig.deleteMany({ where: { tenantId } });
+    await prisma.tenant.delete({ where: { id: tenant2.id } });
+  });
+});

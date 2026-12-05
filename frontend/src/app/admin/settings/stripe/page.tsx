@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { api, Tenant } from '@/lib/api';
+import { api, Tenant, TenantFeeDisplayInfo } from '@/lib/api';
 import { SaveToast } from '@/components/ui/SaveToast';
 
 type ConnectStatus = {
@@ -25,6 +25,13 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   conflict: 'このStripeアカウントは別の団体に連携済みです。',
 };
 
+const PAYMENT_TYPE_LABELS: Record<string, string> = {
+  event_advance: 'イベント事前決済',
+  payment_link: '手動決済リンク',
+  subscription: 'サブスク・月謝',
+};
+
+
 function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
   return (
     <span className={`inline-flex items-center gap-1.5 text-sm ${ok ? 'text-green-700' : 'text-gray-500'}`}>
@@ -33,6 +40,178 @@ function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
     </span>
   );
 }
+
+// ─── 手数料セクション ───────────────────────────────────────────────────────────
+
+function FeeSection() {
+  const [info, setInfo] = useState<TenantFeeDisplayInfo | null>(null);
+  const [fetchError, setFetchError] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.tenant.feeConfigs()
+      .then(setInfo)
+      .catch(() => setFetchError(true))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+      <h2 className="mb-3 text-sm font-semibold text-gray-900">COMIU手数料（Application Fee）</h2>
+
+      {/* COMIU標準料率 */}
+      <div className="mb-4">
+        <p className="mb-2 text-xs font-medium text-gray-500">COMIU標準料率</p>
+        {!loading && !fetchError && info ? (
+          <div className="rounded-lg bg-gray-50 border border-gray-200 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-gray-200">
+                  <th className="text-left px-3 py-2 font-medium text-gray-500">決済種別</th>
+                  <th className="text-right px-3 py-2 font-medium text-gray-500">標準料率</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {info.configs.map((c) => (
+                  <tr key={c.paymentType}>
+                    <td className="px-3 py-2 text-gray-700">{PAYMENT_TYPE_LABELS[c.paymentType]}</td>
+                    <td className="px-3 py-2 text-right font-medium text-gray-900">
+                      {`${(c.standardFeeRate * 100).toFixed(2).replace(/\.?0+$/, '')}%`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : loading ? (
+          <p className="text-xs text-gray-400">読み込み中...</p>
+        ) : null}
+        <p className="mt-1.5 text-xs text-gray-400">
+          COMIUの固定手数料・振込手数料はありません。これとは別にStripe手数料（テナント負担）が発生します。
+        </p>
+      </div>
+
+      {/* 適用料率（動的） */}
+      <div>
+        <p className="mb-2 text-xs font-medium text-gray-500">現在の適用料率（この団体）</p>
+        {!loading && fetchError && (
+          <p className="text-xs text-orange-600 rounded-lg bg-orange-50 border border-orange-200 px-3 py-2">
+            適用料率を取得できませんでした。しばらく経ってから再読み込みしてください。
+          </p>
+        )}
+        {!loading && !fetchError && info && (
+          <>
+            <div className="rounded-lg bg-gray-50 border border-gray-200 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-gray-200">
+                    <th className="text-left px-3 py-2 font-medium text-gray-500">決済種別</th>
+                    <th className="text-right px-3 py-2 font-medium text-gray-500">適用料率</th>
+                    <th className="text-right px-3 py-2 font-medium text-gray-500">徴収</th>
+                    <th className="text-right px-3 py-2 font-medium text-gray-500">設定</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {info.configs.map((c) => (
+                    <tr key={c.paymentType}>
+                      <td className="px-3 py-2 text-gray-700">{PAYMENT_TYPE_LABELS[c.paymentType]}</td>
+                      <td className="px-3 py-2 text-right font-medium text-gray-900">
+                        {c.enabled ? `${(c.feeRate * 100).toFixed(2).replace(/\.?0+$/, '')}%` : '0%（徴収OFF）'}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {c.enabled
+                          ? <span className="text-green-700 font-medium">ON</span>
+                          : <span className="text-gray-400">OFF</span>}
+                      </td>
+                      <td className="px-3 py-2 text-right text-gray-400">
+                        {c.isCustom ? '個別設定' : 'デフォルト'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-1.5 text-xs text-gray-400">
+              ※この料率は新規決済に適用されます。既存契約・発行済みリンクでは異なる場合があります。
+            </p>
+          </>
+        )}
+      </div>
+
+      {/* Stripe手数料の説明 */}
+      <div className="mt-4 rounded-lg bg-blue-50 border border-blue-100 px-3 py-2.5">
+        <p className="text-xs text-blue-800 font-medium mb-0.5">Stripe手数料について</p>
+        <p className="text-xs text-blue-700 leading-relaxed">
+          Stripe手数料はCOMIU手数料とは別に発生します（テナント負担）。
+          決済手段・契約条件によって異なります。詳細は
+          <a
+            href="https://stripe.com/jp/pricing"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-blue-900"
+          >Stripeの料金ページ</a>
+          をご確認ください。
+        </p>
+      </div>
+    </section>
+  );
+}
+
+// ─── PayPayセクション ──────────────────────────────────────────────────────────
+
+type PaypayStatus = 'disabled' | 'capability_pending' | 'unavailable' | 'available' | null;
+
+const PAYPAY_STATUS_CONFIG: Record<Exclude<PaypayStatus, null>, { dot: string; text: string; label: string; desc: string }> = {
+  disabled: {
+    dot: 'bg-gray-300',
+    text: 'text-gray-500',
+    label: '無効',
+    desc: 'PayPay決済を利用するにはStripe側のPayPay利用資格とCOMIUスーパー管理者の設定が必要です。詳細はCOMIUサポートにお問い合わせください。',
+  },
+  capability_pending: {
+    dot: 'bg-amber-400',
+    text: 'text-amber-700',
+    label: '利用資格確認待ち',
+    desc: 'COMIUでPayPayが有効化されていますが、Stripe側の利用資格を確認できませんでした。Stripeアカウントとの連携状態を確認してください。',
+  },
+  unavailable: {
+    dot: 'bg-red-400',
+    text: 'text-red-700',
+    label: '利用不可',
+    desc: 'COMIUでPayPayが有効化されていますが、Stripe側でpaypay_payments capabilityが有効ではありません。Stripe側での申請・有効化が必要です。',
+  },
+  available: {
+    dot: 'bg-green-500',
+    text: 'text-green-700',
+    label: '利用可能',
+    desc: 'PayPay決済が利用可能です。Stripe Checkoutでの決済時にPayPayが選択肢として表示されます。Stripe手数料はPayPay利用条件に依存します。',
+  },
+};
+
+function PayPaySection({ paypayStatus }: { paypayStatus: PaypayStatus }) {
+  if (paypayStatus === null) {
+    return (
+      <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+        <h2 className="mb-1 text-sm font-semibold text-gray-900">PayPay決済</h2>
+        <p className="text-xs text-orange-600">PayPay設定情報を取得できませんでした。</p>
+      </section>
+    );
+  }
+
+  const cfg = PAYPAY_STATUS_CONFIG[paypayStatus];
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+      <h2 className="mb-2 text-sm font-semibold text-gray-900">PayPay決済</h2>
+      <div className="flex items-center gap-2 mb-2">
+        <span className={`h-2 w-2 rounded-full inline-block ${cfg.dot}`} />
+        <span className={`text-sm ${cfg.text}`}>{cfg.label}</span>
+      </div>
+      <p className="text-xs text-gray-500 leading-relaxed">{cfg.desc}</p>
+    </section>
+  );
+}
+
+// ─── Connect セクション ────────────────────────────────────────────────────────
 
 function ConnectSection() {
   const [status, setStatus] = useState<ConnectStatus | null>(null);
@@ -301,9 +480,13 @@ function SettingsTabs() {
 
 export default function StripeSettingsPage() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [paypayStatus, setPaypayStatus] = useState<PaypayStatus>(null);
 
   useEffect(() => {
     api.tenant.get().then(setTenant);
+    api.tenant.feeConfigs()
+      .then((info) => setPaypayStatus(info.paypayStatus))
+      .catch(() => setPaypayStatus(null));
   }, []);
 
   if (!tenant) {
@@ -340,11 +523,13 @@ export default function StripeSettingsPage() {
             <p className="mb-1 font-semibold">Stripe Connect（COMIU Pay）</p>
             <p className="leading-relaxed">
               Stripe Connectを使ったCOMIU標準の決済方式です。APIキーの入力は不要で、
-              Stripeアカウントと安全に連携できます。手数料はCOMIU側では0%です。
+              Stripeアカウントと安全に連携できます。
             </p>
           </div>
 
           <ConnectSection />
+          <FeeSection />
+          <PayPaySection paypayStatus={paypayStatus} />
         </div>
       </div>
     </div>

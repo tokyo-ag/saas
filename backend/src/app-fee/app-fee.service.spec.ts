@@ -267,3 +267,130 @@ describe('AppFeeService.getRevenueReport', () => {
     expect(result.byTenant).toHaveLength(0);
   });
 });
+
+
+// ─── getAdminFeeDisplayInfo ───────────────────────────────────────────────────
+
+describe('AppFeeService.getAdminFeeDisplayInfo', () => {
+  it('グローバルデフォルト設定のみの場合: isCustom=false、enabled=false、標準料率を返す', async () => {
+    const globalConfigs: Record<string, { id: string; feeRate: string; enabled: boolean }> = {
+      event_advance: { id: 'g1', feeRate: '0.0090', enabled: false },
+      payment_link:  { id: 'g2', feeRate: '0.0090', enabled: false },
+      subscription:  { id: 'g3', feeRate: '0.0070', enabled: false },
+    };
+    const findFirst = jest.fn().mockImplementation(async (args?: { where?: { tenantId?: string | null; paymentType?: string } }) => {
+      if (args?.where?.tenantId === 'tenant-a') return null; // テナント固有なし
+      return globalConfigs[args?.where?.paymentType ?? ''] ?? null;
+    });
+    const findMany = jest.fn().mockImplementation(async (args?: { where?: { tenantId?: string | null } }) => {
+      if (args?.where?.tenantId === null) {
+        // グローバルデフォルト
+        return [
+          { paymentType: 'event_advance', feeRate: '0.0090' },
+          { paymentType: 'payment_link', feeRate: '0.0090' },
+          { paymentType: 'subscription', feeRate: '0.0070' },
+        ];
+      }
+      return []; // テナント固有なし
+    });
+    const service = makeService({
+      tenant: { findUnique: jest.fn().mockResolvedValue({ paypayEnabled: false, stripeAccountId: null }) },
+      appFeeConfig: { findFirst, findMany },
+    });
+
+    const result = await service.getAdminFeeDisplayInfo('tenant-a');
+
+    expect(result.paypayEnabled).toBe(false);
+    expect(result.stripeAccountId).toBeNull();
+    expect(result.configs).toHaveLength(3);
+
+    const ea = result.configs.find((c) => c.paymentType === 'event_advance')!;
+    expect(ea.feeRate).toBe(0.009);
+    expect(ea.standardFeeRate).toBe(0.009);
+    expect(ea.enabled).toBe(false);
+    expect(ea.isCustom).toBe(false);
+
+    const sub = result.configs.find((c) => c.paymentType === 'subscription')!;
+    expect(sub.feeRate).toBe(0.007);
+    expect(sub.standardFeeRate).toBe(0.007);
+    expect(sub.isCustom).toBe(false);
+  });
+
+  it('テナント固有設定がある場合: isCustom=true、特別料率を返す', async () => {
+    const findFirst = jest.fn().mockImplementation(async (args?: { where?: { tenantId?: string | null; paymentType?: string } }) => {
+      if (args?.where?.tenantId === 'tenant-special' && args?.where?.paymentType === 'payment_link') {
+        return { id: 'custom1', feeRate: '0.0050', enabled: true };
+      }
+      return null;
+    });
+    const findMany = jest.fn().mockImplementation(async (args?: { where?: { tenantId?: string | null } }) => {
+      if (args?.where?.tenantId === null) return []; // グローバルデフォルトなし→ハードコード値を使用
+      return [{ paymentType: 'payment_link' }]; // テナント固有あり
+    });
+    const service = makeService({
+      tenant: { findUnique: jest.fn().mockResolvedValue({ paypayEnabled: false, stripeAccountId: null }) },
+      appFeeConfig: { findFirst, findMany },
+    });
+
+    const result = await service.getAdminFeeDisplayInfo('tenant-special');
+
+    const pl = result.configs.find((c) => c.paymentType === 'payment_link')!;
+    expect(pl.feeRate).toBe(0.005);
+    expect(pl.standardFeeRate).toBe(0.009); // ハードコード DEFAULT_RATES
+    expect(pl.enabled).toBe(true);
+    expect(pl.isCustom).toBe(true);
+
+    const ea = result.configs.find((c) => c.paymentType === 'event_advance')!;
+    expect(ea.isCustom).toBe(false);
+  });
+
+  it('paypayEnabled=true のテナントは true を返す', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = makeService({
+      tenant: { findUnique: jest.fn().mockResolvedValue({ paypayEnabled: true, stripeAccountId: 'acct_xxx' }) },
+      appFeeConfig: { findFirst, findMany },
+    });
+
+    const result = await service.getAdminFeeDisplayInfo('tenant-paypay');
+    expect(result.paypayEnabled).toBe(true);
+    expect(result.stripeAccountId).toBe('acct_xxx');
+  });
+
+  it('テナントが存在しない場合（null）: paypayEnabled=false にフォールバック', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = makeService({
+      tenant: { findUnique: jest.fn().mockResolvedValue(null) },
+      appFeeConfig: { findFirst, findMany },
+    });
+
+    const result = await service.getAdminFeeDisplayInfo('ghost-tenant');
+    expect(result.paypayEnabled).toBe(false);
+    expect(result.stripeAccountId).toBeNull();
+  });
+
+  it('徴収OFFのとき enabled=false が返る（有効料率=0%と扱う）', async () => {
+    const findFirst = jest.fn().mockImplementation(async (args?: { where?: { tenantId?: string | null; paymentType?: string } }) => {
+      if (args?.where?.tenantId === 'tenant-off') {
+        return { id: 'c1', feeRate: '0.0090', enabled: false };
+      }
+      return null;
+    });
+    const findMany = jest.fn().mockImplementation(async (args?: { where?: { tenantId?: string | null } }) => {
+      if (args?.where?.tenantId === null) return [];
+      return [
+        { paymentType: 'event_advance' },
+        { paymentType: 'payment_link' },
+        { paymentType: 'subscription' },
+      ];
+    });
+    const service = makeService({
+      tenant: { findUnique: jest.fn().mockResolvedValue({ paypayEnabled: false, stripeAccountId: null }) },
+      appFeeConfig: { findFirst, findMany },
+    });
+
+    const result = await service.getAdminFeeDisplayInfo('tenant-off');
+    result.configs.forEach((c) => expect(c.enabled).toBe(false));
+  });
+});
