@@ -83,10 +83,10 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
-## 現在の稼働基準SHA: `01f53095`
+## 現在の稼働基準SHA: `5e648248`
 
 **正常稼働確認日**: 2026-12-05  
-**デプロイID**: Frontend `aa27a2f2` / Backend `a7fc8e38`（同時デプロイ 22:57 JST）
+**デプロイID**: Frontend `de3ac8ae` / Backend `33627479`（同時デプロイ 23:38 JST）
 
 ## Task B 完了記録（2026-12-05）
 
@@ -126,11 +126,9 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 
 ## Next action
 
-**Stripe設定画面手数料表記修正（ローカル実装完了・push承認待ち）**
+特になし。次回変更まで現状維持。
 
-実装完了・全テスト合格。mainへのpushは別途承認が必要。
-
-### 未コミットの変更（Stripe設定画面手数料表記修正）
+### Stripe設定画面手数料表記修正（commit 5e648248・本番デプロイ済み）
 
 **背景:**
 Application Fee実装後の仕様（標準料率0.9%/0.9%/0.7%）と画面表記（「COMIU手数料0%」）が一致していなかった。
