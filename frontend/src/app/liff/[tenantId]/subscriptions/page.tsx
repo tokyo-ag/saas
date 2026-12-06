@@ -247,32 +247,35 @@ export default function LiffSubscriptionsPage() {
                     {/* 男女別料金：タップで性別選択+加入 */}
                     {plan.monthlyPriceMale != null && plan.monthlyPriceFemale != null && !isSubscribed && (
                       <div className="mt-3 space-y-2">
-                        {(!data.memberGender || data.memberGender === '男性') && (
-                          <button
-                            onClick={() => handleGenderCheckout(plan.id, '男性')}
-                            disabled={!!checkingOut}
-                            className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-left disabled:opacity-50 transition-opacity"
-                            style={{ borderColor: bg }}
-                          >
-                            <span className="text-sm font-medium text-gray-700">男性</span>
-                            <span className="text-sm font-bold text-gray-900">
-                              {checkingOut === `${plan.id}:男性` ? '処理中...' : `¥${plan.monthlyPriceMale.toLocaleString()}/月`}
-                            </span>
-                          </button>
-                        )}
-                        {(!data.memberGender || data.memberGender === '女性') && (
-                          <button
-                            onClick={() => handleGenderCheckout(plan.id, '女性')}
-                            disabled={!!checkingOut}
-                            className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-left disabled:opacity-50 transition-opacity"
-                            style={{ borderColor: bg }}
-                          >
-                            <span className="text-sm font-medium text-gray-700">女性</span>
-                            <span className="text-sm font-bold text-gray-900">
-                              {checkingOut === `${plan.id}:女性` ? '処理中...' : `¥${plan.monthlyPriceFemale.toLocaleString()}/月`}
-                            </span>
-                          </button>
-                        )}
+                        {(['男性', '女性'] as const).map(g => {
+                          const price = g === '男性' ? plan.monthlyPriceMale! : plan.monthlyPriceFemale!;
+                          const isMyGender = data.memberGender === g;
+                          const isOtherGender = data.memberGender && data.memberGender !== g;
+                          const isProcessing = checkingOut === `${plan.id}:${g}`;
+                          return (
+                            <button
+                              key={g}
+                              onClick={() => !isOtherGender && handleGenderCheckout(plan.id, g)}
+                              disabled={!!checkingOut || !!isOtherGender}
+                              className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-left transition-all"
+                              style={
+                                isOtherGender
+                                  ? { borderColor: '#e5e7eb', opacity: 0.45 }
+                                  : isMyGender
+                                    ? { borderColor: bg, backgroundColor: `${bg}10` }
+                                    : { borderColor: bg }
+                              }
+                            >
+                              <span className={`text-sm font-medium ${isOtherGender ? 'text-gray-400' : 'text-gray-700'}`}>
+                                {g}
+                                {isMyGender && <span className="ml-1.5 text-xs" style={{ color: bg }}>（あなた）</span>}
+                              </span>
+                              <span className={`text-sm font-bold ${isOtherGender ? 'text-gray-400' : 'text-gray-900'}`}>
+                                {isProcessing ? '処理中...' : `¥${price.toLocaleString()}/月`}
+                              </span>
+                            </button>
+                          );
+                        })}
                         {!data.memberGender && (
                           <p className="text-xs text-gray-400 text-center">※ 性別は一度登録すると変更できません</p>
                         )}
