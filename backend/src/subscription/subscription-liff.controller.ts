@@ -22,7 +22,7 @@ export class SubscriptionLiffController {
   private async resolveMember(tenantId: string, lineUserId: string) {
     const member = await this.prisma.member.findUnique({
       where: { tenantId_lineUserId: { tenantId, lineUserId } },
-      select: { id: true, lineDisplayName: true },
+      select: { id: true, lineDisplayName: true, gender: true },
     });
     if (!member) throw new BadRequestException('メンバー情報が見つかりません。');
     return member;
@@ -109,7 +109,17 @@ export class SubscriptionLiffController {
     if (!tenant?.stripeAccountId || tenant.paymentMode !== 'connect')
       throw new BadRequestException('Connect決済が有効になっていません。');
     if (!plan) throw new NotFoundException('プランが見つかりません。');
-    if (!plan.stripePriceId)
+
+    // 性別別料金の場合、会員の性別で価格を選択する
+    let selectedPriceId: string | null = null;
+    if (plan.stripePriceIdMale && plan.stripePriceIdFemale) {
+      if (member.gender === '男性') selectedPriceId = plan.stripePriceIdMale;
+      else if (member.gender === '女性') selectedPriceId = plan.stripePriceIdFemale;
+      else throw new BadRequestException('性別が登録されていません。プロフィールで性別を登録してから加入してください。');
+    } else {
+      selectedPriceId = plan.stripePriceId;
+    }
+    if (!selectedPriceId)
       throw new BadRequestException('このプランはまだ準備中です。');
 
     // ② active / past_due / incomplete のいずれかが存在する場合は二重課金防止でブロック
@@ -126,7 +136,7 @@ export class SubscriptionLiffController {
     const session = await this.stripe.createSubscriptionCheckoutSession(
       tenant.stripeAccountId,
       {
-        priceId: plan.stripePriceId,
+        priceId: selectedPriceId,
         memberId: member.id,
         planId: plan.id,
         tenantId,

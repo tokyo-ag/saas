@@ -151,17 +151,17 @@ describe('SubscriptionController.updatePlan', () => {
     expect(result.name).toBe('新プラン');
   });
 
-  it('会員料金（memberEventPriceMale）を更新できる', async () => {
+  it('activeフラグを更新できる', async () => {
     const findFirst = jest.fn().mockResolvedValue(basePlan);
-    const update = jest.fn().mockResolvedValue({ ...basePlan, memberEventPriceMale: 1500 });
+    const update = jest.fn().mockResolvedValue({ ...basePlan, active: false });
 
     const ctrl = makeCtrl({ subscriptionPlan: { findFirst, update } });
 
-    await ctrl.updatePlan('tenant-a', 'plan-1', { memberEventPriceMale: 1500 });
+    await ctrl.updatePlan('tenant-a', 'plan-1', { active: false });
 
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ memberEventPriceMale: 1500 }),
+        data: expect.objectContaining({ active: false }),
       }),
     );
   });

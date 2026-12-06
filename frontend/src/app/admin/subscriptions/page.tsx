@@ -25,12 +25,11 @@ function PlanForm({
 }) {
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
-  const [monthlyPrice, setMonthlyPrice] = useState(String(initial?.monthlyPrice ?? ''));
-  const [memberEventPriceMale, setMemberEventPriceMale] = useState(
-    initial?.memberEventPriceMale != null ? String(initial.memberEventPriceMale) : '',
+  const [monthlyPriceMale, setMonthlyPriceMale] = useState(
+    initial?.monthlyPriceMale != null ? String(initial.monthlyPriceMale) : '',
   );
-  const [memberEventPriceFemale, setMemberEventPriceFemale] = useState(
-    initial?.memberEventPriceFemale != null ? String(initial.memberEventPriceFemale) : '',
+  const [monthlyPriceFemale, setMonthlyPriceFemale] = useState(
+    initial?.monthlyPriceFemale != null ? String(initial.monthlyPriceFemale) : '',
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -38,28 +37,20 @@ function PlanForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    const price = parseInt(monthlyPrice, 10);
     if (!name.trim()) { setError('プラン名を入力してください。'); return; }
-    if (isNaN(price) || price < 100) { setError('月額料金は100円以上で入力してください。'); return; }
-    if (price % 100 !== 0) { setError('月額料金は100円単位で入力してください。'); return; }
-    if (memberEventPriceMale !== '') {
-      const v = parseInt(memberEventPriceMale, 10);
-      if (isNaN(v) || v < 0) { setError('会員イベント参加費（男性）は0円以上で入力してください。'); return; }
-      if (v % 100 !== 0) { setError('会員イベント参加費（男性）は100円単位で入力してください。'); return; }
-    }
-    if (memberEventPriceFemale !== '') {
-      const v = parseInt(memberEventPriceFemale, 10);
-      if (isNaN(v) || v < 0) { setError('会員イベント参加費（女性）は0円以上で入力してください。'); return; }
-      if (v % 100 !== 0) { setError('会員イベント参加費（女性）は100円単位で入力してください。'); return; }
-    }
+    const male = parseInt(monthlyPriceMale, 10);
+    const female = parseInt(monthlyPriceFemale, 10);
+    if (isNaN(male) || male < 100) { setError('月額料金（男性）は100円以上で入力してください。'); return; }
+    if (male % 100 !== 0) { setError('月額料金（男性）は100円単位で入力してください。'); return; }
+    if (isNaN(female) || female < 100) { setError('月額料金（女性）は100円以上で入力してください。'); return; }
+    if (female % 100 !== 0) { setError('月額料金（女性）は100円単位で入力してください。'); return; }
     setSaving(true);
     try {
       await onSave({
         name: name.trim(),
         description: description.trim() || undefined,
-        monthlyPrice: price,
-        memberEventPriceMale: memberEventPriceMale !== '' ? parseInt(memberEventPriceMale, 10) : undefined,
-        memberEventPriceFemale: memberEventPriceFemale !== '' ? parseInt(memberEventPriceFemale, 10) : undefined,
+        monthlyPriceMale: male,
+        monthlyPriceFemale: female,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'エラーが発生しました。';
@@ -93,47 +84,37 @@ function PlanForm({
           placeholder="例: 優先予約権&#10;イベント参加費割引&#10;（改行で複数の特典を記載できます）"
         />
       </div>
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">月額料金（円） <span className="text-red-500">*</span></label>
-        <input
-          type="number"
-          value={monthlyPrice}
-          onChange={e => setMonthlyPrice(e.target.value)}
-          className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          min={100}
-          step={100}
-          placeholder="例: 1000"
-          required
-          disabled={!!initial}
-        />
-        {initial && <p className="text-xs text-gray-500 mt-1">月額料金は作成後に変更できません（Stripe仕様）。</p>}
-      </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">会員イベント参加費・男性（円）</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">月額料金・男性（円） <span className="text-red-500">*</span></label>
           <input
             type="number"
-            value={memberEventPriceMale}
-            onChange={e => setMemberEventPriceMale(e.target.value)}
+            value={monthlyPriceMale}
+            onChange={e => setMonthlyPriceMale(e.target.value)}
             className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            min={0}
+            min={100}
             step={100}
-            placeholder="空白 = 通常料金"
+            placeholder="例: 1000"
+            required
+            disabled={!!initial}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">会員イベント参加費・女性（円）</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">月額料金・女性（円） <span className="text-red-500">*</span></label>
           <input
             type="number"
-            value={memberEventPriceFemale}
-            onChange={e => setMemberEventPriceFemale(e.target.value)}
+            value={monthlyPriceFemale}
+            onChange={e => setMonthlyPriceFemale(e.target.value)}
             className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            min={0}
+            min={100}
             step={100}
-            placeholder="空白 = 通常料金"
+            placeholder="例: 800"
+            required
+            disabled={!!initial}
           />
         </div>
       </div>
+      {initial && <p className="text-xs text-gray-500 -mt-2">月額料金は作成後に変更できません（Stripe仕様）。</p>}
       <div className="flex gap-3">
         <button
           type="submit"
@@ -230,7 +211,13 @@ function PlansTab() {
                   )}
                 </div>
                 {plan.description && <p className="text-sm text-gray-500 mt-0.5">{plan.description}</p>}
-                <p className="text-sm font-medium text-gray-800 mt-1">月額 ¥{plan.monthlyPrice.toLocaleString()}</p>
+                {plan.monthlyPriceMale != null && plan.monthlyPriceFemale != null ? (
+                  <p className="text-sm font-medium text-gray-800 mt-1">
+                    月額 男性 ¥{plan.monthlyPriceMale.toLocaleString()} / 女性 ¥{plan.monthlyPriceFemale.toLocaleString()}
+                  </p>
+                ) : (
+                  <p className="text-sm font-medium text-gray-800 mt-1">月額 ¥{plan.monthlyPrice.toLocaleString()}</p>
+                )}
                 {plan.features.length > 0 && (
                   <ul className="mt-2 space-y-0.5">
                     {plan.features.map((f, i) => (
@@ -239,13 +226,6 @@ function PlansTab() {
                       </li>
                     ))}
                   </ul>
-                )}
-                {(plan.memberEventPriceMale != null || plan.memberEventPriceFemale != null) && (
-                  <div className="mt-2 text-xs text-gray-500">
-                    会員参加費:
-                    {plan.memberEventPriceMale != null && ` 男性 ¥${plan.memberEventPriceMale.toLocaleString()}`}
-                    {plan.memberEventPriceFemale != null && ` 女性 ¥${plan.memberEventPriceFemale.toLocaleString()}`}
-                  </div>
                 )}
                 <div className="mt-2 text-xs text-gray-400">
                   加入者数: {plan.activeSubscriberCount ?? 0}人

@@ -6,10 +6,19 @@ or finishing.
 
 ## Current objective
 
-COMIU PAY利用規約同意機能 **本番デプロイ完了・稼働確認済み**（2026-12-06）。次のアクション: 利用規約の正式公開（別途承認が必要）。
+**性別情報統一・不正価格操作防止** (commit `179a031e`、2026-12-07) ローカルmainに完成、**push承認待ち**。
+直前完了: PayPayデフォルトON (commit `ea4e7e3f`) 本番デプロイ済み・稼働確認済み（2026-12-07）。
 
 ## Status
 
+- **性別情報統一・不正価格操作防止: 実装完了、push承認待ち（commit `179a031e`、2026-12-07）**
+  - 変更内容: liff.service.ts（予約upsert性別保護・性別未登録ブロック・updateProfile性別ロック）
+  - 変更内容: members.service.ts（updateGender + 変更履歴記録）
+  - 変更内容: members.controller.ts（PATCH /admin/members/:id/gender）
+  - 変更内容: prisma/schema.prisma（MemberGenderHistoryモデル追加）
+  - 変更内容: migration 20261207100000_gender_history
+  - 329 unit tests全合格
+- **PayPayデフォルトON: 本番デプロイ済み（commit `ea4e7e3f`、2026-12-07）**
 - **バックアップ基盤: 完成**（復元テスト2026-11-18合格、詳細は下記）
 - **payment flow feature: デプロイ済み（commit 344692cd）**
   - 事前決済・男女別料金・LINE通知・返金管理・サブスクリプション管理

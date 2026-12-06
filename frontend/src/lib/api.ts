@@ -1396,11 +1396,13 @@ export interface SubscriptionPlan {
   name: string;
   description?: string | null;
   monthlyPrice: number;
+  monthlyPriceMale?: number | null;
+  monthlyPriceFemale?: number | null;
   features: string[];
-  memberEventPriceMale?: number | null;
-  memberEventPriceFemale?: number | null;
   stripeProductId?: string | null;
   stripePriceId?: string | null;
+  stripePriceIdMale?: string | null;
+  stripePriceIdFemale?: string | null;
   active: boolean;
   activeSubscriberCount?: number;
   createdAt: string;
@@ -1409,10 +1411,10 @@ export interface SubscriptionPlan {
 export interface SubscriptionPlanInput {
   name: string;
   description?: string;
-  monthlyPrice: number;
+  monthlyPrice?: number;
+  monthlyPriceMale?: number;
+  monthlyPriceFemale?: number;
   features?: string[];
-  memberEventPriceMale?: number;
-  memberEventPriceFemale?: number;
 }
 
 export interface MemberSubscriptionRecord {

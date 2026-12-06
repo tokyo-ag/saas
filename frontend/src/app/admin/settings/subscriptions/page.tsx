@@ -26,12 +26,6 @@ function PlanForm({
   const [description, setDescription] = useState(initial?.description ?? '');
   const [monthlyPrice, setMonthlyPrice] = useState(String(initial?.monthlyPrice ?? ''));
   const [features, setFeatures] = useState((initial?.features ?? []).join('\n'));
-  const [memberEventPriceMale, setMemberEventPriceMale] = useState(
-    initial?.memberEventPriceMale != null ? String(initial.memberEventPriceMale) : '',
-  );
-  const [memberEventPriceFemale, setMemberEventPriceFemale] = useState(
-    initial?.memberEventPriceFemale != null ? String(initial.memberEventPriceFemale) : '',
-  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -48,8 +42,6 @@ function PlanForm({
         description: description.trim() || undefined,
         monthlyPrice: price,
         features: features.split('\n').map(s => s.trim()).filter(Boolean),
-        memberEventPriceMale: memberEventPriceMale ? parseInt(memberEventPriceMale, 10) : undefined,
-        memberEventPriceFemale: memberEventPriceFemale ? parseInt(memberEventPriceFemale, 10) : undefined,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'エラーが発生しました。';
@@ -106,30 +98,6 @@ function PlanForm({
           rows={3}
           placeholder="例:&#10;優先予約権&#10;イベント参加費割引"
         />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">会員イベント参加費・男性（円）</label>
-          <input
-            type="number"
-            value={memberEventPriceMale}
-            onChange={e => setMemberEventPriceMale(e.target.value)}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            min={0}
-            placeholder="空白 = 通常料金"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">会員イベント参加費・女性（円）</label>
-          <input
-            type="number"
-            value={memberEventPriceFemale}
-            onChange={e => setMemberEventPriceFemale(e.target.value)}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            min={0}
-            placeholder="空白 = 通常料金"
-          />
-        </div>
       </div>
       <div className="flex gap-3">
         <button
@@ -236,13 +204,6 @@ function PlansTab() {
                       </li>
                     ))}
                   </ul>
-                )}
-                {(plan.memberEventPriceMale != null || plan.memberEventPriceFemale != null) && (
-                  <div className="mt-2 text-xs text-gray-500">
-                    会員参加費:
-                    {plan.memberEventPriceMale != null && ` 男性 ¥${plan.memberEventPriceMale.toLocaleString()}`}
-                    {plan.memberEventPriceFemale != null && ` 女性 ¥${plan.memberEventPriceFemale.toLocaleString()}`}
-                  </div>
                 )}
                 <div className="mt-2 text-xs text-gray-400">
                   加入者数: {plan.activeSubscriberCount ?? 0}人
