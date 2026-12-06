@@ -5,18 +5,32 @@ import FeeSimulator from '@/components/FeeSimulator';
 
 export const revalidate = 86400;
 
-export const metadata: Metadata = {
-  title: '交流会管理サービス比較【放課後ばすけ vs 12社】料金・機能・手数料',
-  description:
-    '放課後ばすけ（COMIU）とLステップ・Peatix・メンバーペイ・SelectType・STORES予約など12社を機能・料金・決済手数料で比較。LINE連携・イベント予約・サブスクを一元管理できるサービス選びの参考に。',
-  openGraph: {
+// 公開済み競合0件時は noindex を返す
+export async function generateMetadata(): Promise<Metadata> {
+  let hasPublished = false;
+  try {
+    const list = await api.publicCompetitors.list();
+    hasPublished = list.length > 0;
+  } catch { /* ignore */ }
+  if (!hasPublished) {
+    return {
+      title: '交流会管理サービス比較【放課後ばすけ vs 12社】料金・機能・手数料',
+      robots: { index: false, follow: false },
+    };
+  }
+  return {
     title: '交流会管理サービス比較【放課後ばすけ vs 12社】料金・機能・手数料',
-    description: '放課後ばすけと主要競合12社を機能・料金・決済手数料で徹底比較します。',
-    type: 'website',
-    url: '/compare',
-  },
-  alternates: { canonical: '/compare' },
-};
+    description:
+      '放課後ばすけ（COMIU）とLステップ・Peatix・メンバーペイ・SelectType・STORES予約など12社を機能・料金・決済手数料で比較。LINE連携・イベント予約・サブスクを一元管理できるサービス選びの参考に。',
+    openGraph: {
+      title: '交流会管理サービス比較【放課後ばすけ vs 12社】料金・機能・手数料',
+      description: '放課後ばすけと主要競合12社を機能・料金・決済手数料で徹底比較します。',
+      type: 'website',
+      url: '/compare',
+    },
+    alternates: { canonical: '/compare' },
+  };
+}
 
 const COMIU_STRENGTHS = [
   { title: 'LINE連携が強い', desc: 'LINE公式アカウントと連携し、LIFF・Flex Message・自動リマインドをネイティブサポート' },

@@ -3,6 +3,8 @@ import type { MetadataRoute } from 'next';
 import { SITE_URL, API_URL } from '@/lib/config';
 import { buildCategoryAreaPath } from '@/lib/lpTags';
 
+type SitemapCompetitor = { slug: string; updatedAt: string };
+
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -17,6 +19,7 @@ let lastSuccessfulPages: SitemapPage[] = [];
 let lastSuccessfulBlogPosts: SitemapBlogPost[] = [];
 let lastSuccessfulOfficialArticles: SitemapOfficialArticle[] = [];
 let lastSuccessfulTenants: SitemapTenant[] = [];
+let lastSuccessfulCompetitors: SitemapCompetitor[] = [];
 
 function staticLastModified() {
   const value = process.env.NEXT_PUBLIC_SITE_LAST_MODIFIED;
@@ -101,13 +104,29 @@ async function fetchSitemapTenants(): Promise<SitemapTenant[]> {
   }
 }
 
+async function fetchSitemapCompetitors(): Promise<SitemapCompetitor[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/public/competitors`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`competitors returned ${res.status}`);
+    const competitors = (await res.json()) as SitemapCompetitor[];
+    lastSuccessfulCompetitors = competitors;
+    return competitors;
+  } catch (error) {
+    if (lastSuccessfulCompetitors.length > 0) {
+      console.warn('[sitemap] using cached competitors after API failure', error);
+    }
+    return lastSuccessfulCompetitors;
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [events, pages, blogPosts, officialArticles, tenants] = await Promise.all([
+  const [events, pages, blogPosts, officialArticles, tenants, competitors] = await Promise.all([
     fetchSitemapEvents(),
     fetchSitemapPages(),
     fetchSitemapBlogPosts(),
     fetchSitemapOfficialArticles(),
     fetchSitemapTenants(),
+    fetchSitemapCompetitors(),
   ]);
 
   // Tenant codes that already have a publicPage (and thus appear in cmsPages, reviewsIndexPages, eventsIndexPages)
@@ -134,7 +153,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/organizers`, changeFrequency: 'weekly', priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/guide`, changeFrequency: 'weekly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/pricing`, changeFrequency: 'monthly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/compare`, changeFrequency: 'monthly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
+    // /compare は公開済み競合が1件以上ある場合のみsitemapに含める（下記comparePages参照）
     { url: `${SITE_URL}/contact`, changeFrequency: 'yearly', priority: 0.5, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/terms`, changeFrequency: 'yearly', priority: 0.3, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly', priority: 0.3, lastModified: STATIC_LAST_MODIFIED },
@@ -234,5 +253,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
   ];
 
-  return [...staticPages, ...officialArticlePages, ...guideHubPages, ...cmsPages, ...reviewsIndexPages, ...eventsIndexPages, ...blogIndexPages, ...blogPostPages, ...eventPages];
+  // 公開済み競合が1件以上の場合のみ /compare 系をsitemapに含める
+  const comparePages: MetadataRoute.Sitemap = competitors.length > 0
+    ? [
+        { url: `${SITE_URL}/compare`, changeFrequency: 'monthly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
+        ...competitors.map((c) => ({
+          url: `${SITE_URL}/compare/${c.slug}`,
+          lastModified: c.updatedAt ? new Date(c.updatedAt) : STATIC_LAST_MODIFIED,
+          changeFrequency: 'monthly' as const,
+          priority: 0.75,
+        })),
+      ]
+    : [];
+
+  return [...staticPages, ...comparePages, ...officialArticlePages, ...guideHubPages, ...cmsPages, ...reviewsIndexPages, ...eventsIndexPages, ...blogIndexPages, ...blogPostPages, ...eventPages];
 }
