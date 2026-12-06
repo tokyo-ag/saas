@@ -223,6 +223,7 @@ export class StripeService {
       cancelUrl: string;
       customerEmail?: string;
       applicationFeePercent?: number;
+      paymentMethodTypes?: string[];
     },
   ) {
     const stripe = this.getPlatformClient();
@@ -233,6 +234,10 @@ export class StripeService {
         success_url: opts.successUrl,
         cancel_url: opts.cancelUrl,
         customer_email: opts.customerEmail,
+        ...(opts.paymentMethodTypes && opts.paymentMethodTypes.length > 0
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          ? { payment_method_types: opts.paymentMethodTypes as any[] }
+          : {}),
         metadata: {
           memberId: opts.memberId,
           planId: opts.planId,
