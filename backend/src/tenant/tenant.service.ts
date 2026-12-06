@@ -19,6 +19,7 @@ import {
   IsString,
 } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
+import { StripeService } from '../stripe/stripe.service';
 import { normalizeEventSocialProofSettings } from '../event-social-proof/event-social-proof.service';
 
 const TENANT_TYPE_TAGS = [
@@ -158,6 +159,7 @@ export class TenantService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private stripeService: StripeService,
   ) {}
 
   private toSafeTenant<
@@ -204,10 +206,16 @@ export class TenantService {
   async updatePaypayWanted(tenantId: string, wanted: boolean) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { plan: true },
+      select: { plan: true, stripeAccountId: true },
     });
     if (tenant?.plan !== 'pro') {
       throw new ForbiddenException('PayPay設定はPROプランの機能です');
+    }
+    // ONにした時点でStripe側にcapabilityをリクエスト（審査は非同期で進む）
+    if (wanted && tenant.stripeAccountId) {
+      await this.stripeService.requestPaypayCapability(tenant.stripeAccountId).catch(() => {
+        // capability申請失敗はDB更新を止めない（既にリクエスト済みの場合など）
+      });
     }
     return this.prisma.tenant.update({
       where: { id: tenantId },

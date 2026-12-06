@@ -49,7 +49,8 @@ export class StripeService {
       type: 'express',
       country: 'JP',
       email,
-      capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      capabilities: { card_payments: { requested: true }, transfers: { requested: true }, paypay_payments: { requested: true } } as any,
       metadata: { tenantId },
     });
   }
@@ -347,5 +348,13 @@ export class StripeService {
     const stripe = this.getPlatformClient();
     const account = await stripe.accounts.retrieve(accountId, { expand: ['capabilities'] });
     return account.capabilities ?? {};
+  }
+
+  async requestPaypayCapability(accountId: string) {
+    const stripe = this.getPlatformClient();
+    return stripe.accounts.update(accountId, {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      capabilities: { paypay_payments: { requested: true } } as any,
+    });
   }
 }

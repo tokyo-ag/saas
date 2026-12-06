@@ -51,7 +51,7 @@ describe('TenantService billing checkout', () => {
         findUnique: jest.fn().mockResolvedValue(tenant),
       },
     };
-    const service = new TenantService(prisma as never, {} as never);
+    const service = new TenantService(prisma as never, {} as never, {} as never);
 
     const result = await service.createBillingCheckout('tenant-1', 'pro');
 
@@ -85,7 +85,7 @@ describe('TenantService billing checkout', () => {
         }),
       },
     };
-    const service = new TenantService(prisma as never, {} as never);
+    const service = new TenantService(prisma as never, {} as never, {} as never);
 
     await expect(
       service.createBillingCheckout('tenant-1', 'pro'),
@@ -111,7 +111,7 @@ describe('TenantService tenant settings', () => {
         }),
       },
     };
-    const service = new TenantService(prisma as never, {} as never);
+    const service = new TenantService(prisma as never, {} as never, {} as never);
 
     const result = await service.findOne('tenant-1');
 
@@ -140,7 +140,7 @@ describe('TenantService collaboration tenant list', () => {
         findMany: jest.fn().mockResolvedValue(tenants),
       },
     };
-    const service = new TenantService(prisma as never, {} as never);
+    const service = new TenantService(prisma as never, {} as never, {} as never);
 
     await expect(service.listTenantsForCollab('tenant-1')).resolves.toEqual(
       tenants,
@@ -234,7 +234,7 @@ describe('TenantService collaboration request response', () => {
       );
     return {
       prisma,
-      service: new TenantService(prisma as never, {} as never),
+      service: new TenantService(prisma as never, {} as never, {} as never),
     };
   }
 
@@ -344,7 +344,7 @@ describe('TenantService billing portal', () => {
       url: 'https://billing.stripe.com/session/test_portal_123',
     });
     const prisma = { tenant: { findUnique: jest.fn().mockResolvedValue(baseTenant) } };
-    const service = new TenantService(prisma as never, {} as never);
+    const service = new TenantService(prisma as never, {} as never, {} as never);
 
     const result = await service.createBillingPortalSession('tenant-1');
 
@@ -361,7 +361,7 @@ describe('TenantService billing portal', () => {
         findUnique: jest.fn().mockResolvedValue({ ...baseTenant, stripeCustomerId: null }),
       },
     };
-    const service = new TenantService(prisma as never, {} as never);
+    const service = new TenantService(prisma as never, {} as never, {} as never);
 
     await expect(
       service.createBillingPortalSession('tenant-1'),
@@ -377,7 +377,7 @@ describe('TenantService billing portal', () => {
     mockBillingPortalSessionsCreate.mockResolvedValue({ url: 'https://billing.stripe.com/p' });
     const findUnique = jest.fn().mockResolvedValue(baseTenant);
     const prisma = { tenant: { findUnique } };
-    const service = new TenantService(prisma as never, {} as never);
+    const service = new TenantService(prisma as never, {} as never, {} as never);
 
     await service.createBillingPortalSession('tenant-1');
 
