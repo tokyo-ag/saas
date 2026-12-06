@@ -396,7 +396,9 @@ export class EventsService {
       dto.paymentTiming ?? current.paymentTiming ?? 'onsite';
     const effectiveApprovalRequired =
       dto.bellApprovalRequired ?? current.bellApprovalRequired;
-    if (effectiveApprovalRequired && effectivePaymentTiming !== 'onsite') {
+    // collabReadOnlyイベントではbellApprovalRequiredを変更できないため、
+    // 決済タイミングのみ変更する場合はBELL承認制チェックをスキップする
+    if (!current.collabReadOnly && effectiveApprovalRequired && effectivePaymentTiming !== 'onsite') {
       throw new BadRequestException(
         'BELL承認制は当日払いのイベントでのみ利用できます。',
       );
