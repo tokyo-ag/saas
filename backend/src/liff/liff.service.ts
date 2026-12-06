@@ -883,27 +883,31 @@ export class LiffService {
             : undefined;
 
           // PayPay対応: PROプラン + Connect連携済み + スーパー管理者許可 + 団体希望
-          const paymentMethodTypes: string[] | undefined =
+          // capabilityが未有効でもStripe側エラーになるだけなのでcard-onlyにフォールバック
+          const wantPaypay =
             tenant?.plan === 'pro' &&
             (tenant as unknown as { paypayEnabled?: boolean; paypayWanted?: boolean }).paypayEnabled &&
-            (tenant as unknown as { paypayEnabled?: boolean; paypayWanted?: boolean }).paypayWanted
-              ? ['card', 'paypay']
-              : undefined;
+            (tenant as unknown as { paypayEnabled?: boolean; paypayWanted?: boolean }).paypayWanted;
 
-          const session =
-            await this.stripeService.createConnectCheckoutSession(
-              tenant.stripeAccountId,
-              {
-                eventTitle: event.title,
-                price: effectivePrice,
-                reservationId: reservation.id,
-                tenantId,
-                successUrl: `${frontendUrl}/liff/${tenantId}/profile`,
-                cancelUrl: `${frontendUrl}/liff/${tenantId}/events/${event.id}/reserve`,
-                applicationFeeAmount,
-                paymentMethodTypes,
-              },
-            );
+          const checkoutOpts = {
+            eventTitle: event.title,
+            price: effectivePrice,
+            reservationId: reservation.id,
+            tenantId,
+            successUrl: `${frontendUrl}/liff/${tenantId}/profile`,
+            cancelUrl: `${frontendUrl}/liff/${tenantId}/events/${event.id}/reserve`,
+            applicationFeeAmount,
+          };
+
+          const stripeAccountId = tenant.stripeAccountId!;
+          let session = wantPaypay
+            ? await this.stripeService.createConnectCheckoutSession(stripeAccountId, {
+                ...checkoutOpts,
+                paymentMethodTypes: ['card', 'paypay'],
+              }).catch(() =>
+                this.stripeService.createConnectCheckoutSession(stripeAccountId, checkoutOpts),
+              )
+            : await this.stripeService.createConnectCheckoutSession(stripeAccountId, checkoutOpts);
           stripeCheckoutUrl = session.url ?? undefined;
           if (!stripeCheckoutUrl) {
             throw new BadRequestException('Stripe checkout URL is unavailable');

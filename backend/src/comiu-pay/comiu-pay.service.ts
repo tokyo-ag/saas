@@ -66,18 +66,18 @@ export class ComiuPayService {
       : undefined;
 
     // PayPay対応: PROプラン + Connect連携済み + スーパー管理者許可 + 団体希望
-    const paymentMethodTypes: string[] | undefined =
-      tenant.plan === 'pro' && tenant.paypayEnabled && tenant.paypayWanted
-        ? ['card', 'paypay']
-        : undefined;
-
-    const link = await this.stripe.createConnectPaymentLink(tenant.stripeAccountId, {
-      label: dto.label.trim(),
-      amount: dto.amount,
-      tenantId,
-      applicationFeeAmount,
-      paymentMethodTypes,
-    });
+    // capabilityが未有効でもStripe側エラーになるだけなのでcard-onlyにフォールバック
+    const wantPaypay = tenant.plan === 'pro' && tenant.paypayEnabled && tenant.paypayWanted;
+    const stripeAccountId = tenant.stripeAccountId!;
+    const linkOpts = { label: dto.label.trim(), amount: dto.amount, tenantId, applicationFeeAmount };
+    const link = wantPaypay
+      ? await this.stripe.createConnectPaymentLink(stripeAccountId, {
+          ...linkOpts,
+          paymentMethodTypes: ['card', 'paypay'],
+        }).catch(() =>
+          this.stripe.createConnectPaymentLink(stripeAccountId, linkOpts),
+        )
+      : await this.stripe.createConnectPaymentLink(stripeAccountId, linkOpts);
 
     return this.prisma.paymentLink.create({
       data: {
