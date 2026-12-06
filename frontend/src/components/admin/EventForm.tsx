@@ -1239,7 +1239,23 @@ export default function EventForm({
             <div className="flex flex-wrap gap-3">
               {([['onsite', '当日払い'], ['prepay', '事前決済'], ['both', 'どちらでも可']] as const).map(([val, label]) => (
                 <label key={val} className="flex items-center gap-1.5 text-sm cursor-pointer text-gray-700">
-                  <input type="radio" checked={form.paymentTiming === val} onChange={() => set('paymentTiming', val)} className="accent-[#06C755]" />
+                  <input
+                    type="radio"
+                    checked={form.paymentTiming === val}
+                    onChange={() => {
+                      set('paymentTiming', val);
+                      if (val === 'prepay' || val === 'both') {
+                        if (form.priceMode === 'gender') {
+                          if (!form.advancePriceMale) set('advancePriceMale', form.priceMale);
+                          if (!form.advancePriceFemale) set('advancePriceFemale', form.priceFemale);
+                        } else {
+                          if (!form.advancePrice) set('advancePrice', form.price);
+                        }
+                        set('paymentNotifyEnabled', true);
+                      }
+                    }}
+                    className="accent-[#06C755]"
+                  />
                   {label}
                 </label>
               ))}
