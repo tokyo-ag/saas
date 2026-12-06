@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
 
@@ -96,6 +96,35 @@ export class MembersService {
       this.prisma.member.delete({ where: { id } }),
     ]);
     return { success: true };
+  }
+
+  async updateGender(
+    tenantId: string,
+    id: string,
+    gender: string,
+    changedByAccountId?: string,
+  ) {
+    const VALID_GENDERS = ['男性', '女性'];
+    if (!VALID_GENDERS.includes(gender)) {
+      throw new BadRequestException('性別は「男性」または「女性」を指定してください');
+    }
+    const member = await this.prisma.member.findFirst({ where: { id, tenantId } });
+    if (!member) throw new NotFoundException('Member not found');
+
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.member.update({ where: { id }, data: { gender } }),
+      this.prisma.memberGenderHistory.create({
+        data: {
+          id: crypto.randomUUID(),
+          memberId: id,
+          tenantId,
+          fromGender: member.gender,
+          toGender: gender,
+          changedByAccountId: changedByAccountId ?? null,
+        },
+      }),
+    ]);
+    return { id: updated.id, gender: updated.gender };
   }
 
   async syncLineProfiles(tenantId: string): Promise<{ updated: number }> {

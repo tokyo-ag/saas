@@ -6,8 +6,11 @@ import {
   Delete,
   Param,
   Query,
+  Body,
   UseGuards,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { AdminGuard } from '../auth/admin.guard';
 import { MembersService } from './members.service';
 import { TenantId } from '../auth/tenant-id.decorator';
@@ -46,6 +49,16 @@ export class MembersController {
   @Patch(':memberId/unblock')
   unblock(@TenantId() tenantId: string, @Param('memberId') memberId: string) {
     return this.membersService.unblock(tenantId, memberId);
+  }
+
+  @Patch(':memberId/gender')
+  updateGender(
+    @TenantId() tenantId: string,
+    @Param('memberId') memberId: string,
+    @Body() body: { gender: string },
+    @Req() req: Request & { user?: { accountId?: string } },
+  ) {
+    return this.membersService.updateGender(tenantId, memberId, body.gender, req.user?.accountId);
   }
 
   @Delete(':memberId')

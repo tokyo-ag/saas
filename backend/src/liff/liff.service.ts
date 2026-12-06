@@ -585,7 +585,8 @@ export class LiffService {
       update: {
         ...(dto.name && { name: dto.name }),
         ...(dto.grade && { grade: dto.grade }),
-        ...(dto.gender && { gender: dto.gender }),
+        // 既存の性別登録済みの場合、フロントエンド送信値で上書きしない（不正な価格操作防止）
+        ...(dto.gender && !member?.gender && { gender: dto.gender }),
         ...(dto.level && { level: dto.level }),
         ...(dto.comment !== undefined && { comment: dto.comment }),
         ...(dto.customAnswers && { customAnswers: dto.customAnswers }),
@@ -597,6 +598,13 @@ export class LiffService {
     // テナントブロックチェック
     if (member.blockedAt)
       throw new ForbiddenException('この団体から利用制限されています');
+
+    // 男女別料金設定イベントで性別未登録の場合は登録を促す
+    if (event.priceMale != null && event.priceFemale != null && !member.gender) {
+      throw new BadRequestException(
+        '男女別料金の設定があります。先にプロフィールで性別を登録してください。',
+      );
+    }
 
     const basePrice =
       event.priceMale != null && event.priceFemale != null
@@ -1247,6 +1255,17 @@ export class LiffService {
       );
     }
 
+    // 既存メンバーの性別登録済みチェック（性別は一度登録したら管理者のみ変更可）
+    const existingMember = await this.prisma.member.findUnique({
+      where: { tenantId_lineUserId: { tenantId, lineUserId } },
+      select: { gender: true },
+    });
+    if (data.gender && existingMember?.gender && existingMember.gender !== data.gender) {
+      throw new BadRequestException(
+        '性別はご自身では変更できません。変更が必要な場合は団体管理者にお問い合わせください。',
+      );
+    }
+
     const updated = await this.prisma.member.upsert({
       where: { tenantId_lineUserId: { tenantId, lineUserId } },
       create: {
@@ -1262,7 +1281,8 @@ export class LiffService {
       update: {
         ...(data.name !== undefined && { name: data.name || null }),
         ...(data.grade !== undefined && { grade: data.grade || null }),
-        ...(data.gender !== undefined && { gender: data.gender || null }),
+        // 既存の性別が未登録の場合のみ設定可（登録済みは管理者のみ変更可）
+        ...(data.gender !== undefined && !existingMember?.gender && { gender: data.gender || null }),
         ...(data.level !== undefined && { level: data.level || null }),
         ...(data.comment !== undefined && { comment: data.comment || null }),
         ...(data.customAnswers && { customAnswers: data.customAnswers }),

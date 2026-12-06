@@ -370,9 +370,24 @@ model Member {
   reservations         Reservation[]
   tenantReviews        TenantReview[]
   memberSubscriptions  MemberSubscription[]
+  genderHistory        MemberGenderHistory[]
 
   @@unique([tenantId, lineUserId])
   @@map("members")
+}
+
+model MemberGenderHistory {
+  id                   String    @id @default(uuid())
+  memberId             String    @map("member_id")
+  tenantId             String    @map("tenant_id")
+  fromGender           String?   @map("from_gender") @db.VarChar(20)
+  toGender             String?   @map("to_gender") @db.VarChar(20)
+  changedAt            DateTime  @default(now()) @map("changed_at")
+  changedByAccountId   String?   @map("changed_by_account_id")
+
+  member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("member_gender_history")
 }
 
 model SupportMessage {
