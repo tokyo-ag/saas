@@ -9,6 +9,7 @@ import { ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
 import { CreateEventDto } from './dto/create-event.dto';
+import { UpdateEventDto } from './dto/update-event.dto';
 import { PLAN_LIMITS } from '../config/plan-limits';
 
 const PORTAL_CATEGORY_TAGS = [
@@ -366,7 +367,7 @@ export class EventsService {
     });
   }
 
-  async update(tenantId: string, id: string, dto: Partial<CreateEventDto>) {
+  async update(tenantId: string, id: string, dto: UpdateEventDto) {
     const current = await this.findOne(tenantId, id);
     if (current.collabReadOnly) {
       const PAYMENT_ONLY_FIELDS = [
@@ -852,7 +853,7 @@ export class EventsService {
   }
 
   private validateEventDates(
-    dto: Partial<CreateEventDto>,
+    dto: UpdateEventDto,
     current?: {
       heldAt: Date;
       endAt: Date | null;
