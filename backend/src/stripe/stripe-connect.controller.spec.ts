@@ -84,19 +84,32 @@ function makeRes() {
   return { redirect } as unknown as import('express').Response;
 }
 
+function makePayTos(consented = true) {
+  return {
+    hasConsentedToCurrent: jest.fn().mockResolvedValue(consented),
+    requireConsentForNewConnection: consented
+      ? jest.fn().mockResolvedValue(undefined)
+      : jest.fn().mockRejectedValue(new (require('@nestjs/common').ForbiddenException)('COMIU PAY利用規約への同意が必要です')),
+    recordConsent: jest.fn().mockResolvedValue({ consentId: 'c1', alreadyConsented: false }),
+    getConsentStatus: jest.fn().mockResolvedValue({ hasConsented: consented, version: '1.0', agreedAt: null }),
+  };
+}
+
 function makeCtrl(opts: {
   tenant?: object | null;
   conflict?: object | null;
   updateCount?: number;
   accountOverrides?: Record<string, unknown>;
   stripeThrows?: boolean;
+  consented?: boolean;
 }) {
   const prisma = makePrisma({ tenant: opts.tenant, conflict: opts.conflict, updateCount: opts.updateCount });
   const stripe = makeStripe(opts.accountOverrides, opts.stripeThrows);
+  const payTos = makePayTos(opts.consented ?? true);
   process.env.STRIPE_BILLING_SECRET_KEY = 'test-secret-key-32bytes-xxxxxxxxxx';
   process.env.BACKEND_URL = 'https://api.comiu.example';
-  const ctrl = new StripeConnectController(stripe as never, prisma as never);
-  return { ctrl, prisma, stripe };
+  const ctrl = new StripeConnectController(stripe as never, prisma as never, payTos as never);
+  return { ctrl, prisma, stripe, payTos };
 }
 
 // ─── startOnboarding ─────────────────────────────────────────────────────────
@@ -229,7 +242,7 @@ describe('OAuth state build/verify', () => {
     process.env.STRIPE_BILLING_SECRET_KEY = 'test-secret-key-32bytes-xxxxxxxxxx';
     process.env.BACKEND_URL = 'https://api.comiu.example';
     const prisma = makePrisma({ tenant: { id: 'tenant-a', stripeAccountId: null, paymentMode: 'direct' } });
-    ctrl = new StripeConnectController(makeStripe() as never, prisma as never);
+    ctrl = new StripeConnectController(makeStripe() as never, prisma as never, makePayTos() as never);
   });
 
   async function generateState() {
@@ -242,7 +255,7 @@ describe('OAuth state build/verify', () => {
   it('OAuth URLを生成してコールバックで成功する', async () => {
     const prisma = makePrisma({ tenant: { id: 'tenant-a', stripeAccountId: null, paymentMode: 'direct' } });
     const stripe = makeStripe();
-    ctrl = new StripeConnectController(stripe as never, prisma as never);
+    ctrl = new StripeConnectController(stripe as never, prisma as never, makePayTos() as never);
 
     // stateを生成
     const urlResult = await ctrl.getOAuthUrl('tenant-a', { user: { accountId: 'admin-1' } } as never);
@@ -307,7 +320,7 @@ describe('OAuth state build/verify', () => {
   it('stateの再利用（2回目）は拒否される', async () => {
     const prisma = makePrisma({ tenant: { id: 'tenant-a', stripeAccountId: null, paymentMode: 'direct' } });
     const stripe = makeStripe();
-    ctrl = new StripeConnectController(stripe as never, prisma as never);
+    ctrl = new StripeConnectController(stripe as never, prisma as never, makePayTos() as never);
 
     await ctrl.getOAuthUrl('tenant-a', { user: { accountId: 'admin-1' } } as never);
     const stateArg = stripe.buildOAuthAuthorizeUrl.mock.calls[0][0];
@@ -327,7 +340,7 @@ describe('OAuth state build/verify', () => {
       tenant: { id: 'tenant-a', stripeAccountId: 'acct_existing', paymentMode: 'connect' },
     });
     const stripe = makeStripe();
-    ctrl = new StripeConnectController(stripe as never, prismaWithAccount as never);
+    ctrl = new StripeConnectController(stripe as never, prismaWithAccount as never, makePayTos() as never);
 
     await ctrl.getOAuthUrl('tenant-a', { user: { accountId: 'admin-1' } } as never);
     const stateArg = stripe.buildOAuthAuthorizeUrl.mock.calls[0][0];
@@ -343,7 +356,7 @@ describe('OAuth state build/verify', () => {
       conflict: { id: 'tenant-b' },
     });
     const stripe = makeStripe();
-    ctrl = new StripeConnectController(stripe as never, prismaConflict as never);
+    ctrl = new StripeConnectController(stripe as never, prismaConflict as never, makePayTos() as never);
 
     await ctrl.getOAuthUrl('tenant-a', { user: { accountId: 'admin-1' } } as never);
     const stateArg = stripe.buildOAuthAuthorizeUrl.mock.calls[0][0];

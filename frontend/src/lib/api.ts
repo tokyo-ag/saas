@@ -695,6 +695,48 @@ export const api = {
         netReceived: number;
       }>('/admin/comiu-pay/fee-summary'),
   },
+  payTos: {
+    consentStatus: () =>
+      request<{ hasConsented: boolean; version: string | null; agreedAt: string | null }>('/stripe-connect/consent/status'),
+    recordConsent: (data: {
+      tosVersionId: string;
+      consentTerms: boolean;
+      consentExternal: boolean;
+      consentRisk: boolean;
+      consentFee: boolean;
+    }) =>
+      request<{ consentId: string; alreadyConsented: boolean }>('/stripe-connect/consent', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    currentVersion: () =>
+      request<{ id: string; version: string; title: string; content: string; contentHash: string; effectiveAt: string | null } | null>('/public/tos/current'),
+  },
+  superadminTos: {
+    listVersions: () => request<TosVersion[]>('/superadmin/tos-versions'),
+    createVersion: (data: { version: string; title: string; content: string; changeNote?: string; effectiveAt?: string }) =>
+      request<TosVersion>('/superadmin/tos-versions', { method: 'POST', body: JSON.stringify(data) }),
+    updateVersion: (id: string, data: Partial<{ title: string; content: string; changeNote: string; effectiveAt: string; requiresRe: boolean }>) =>
+      request<TosVersion>(`/superadmin/tos-versions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    publishVersion: (id: string) =>
+      request<TosVersion>(`/superadmin/tos-versions/${id}/publish`, { method: 'POST' }),
+    setCurrentVersion: (id: string) =>
+      request<TosVersion>(`/superadmin/tos-versions/${id}/set-current`, { method: 'POST' }),
+    consentOverview: () =>
+      request<{
+        currentVersion: (Pick<TosVersion, 'id' | 'version' | 'title' | 'requiresRe' | 'effectiveAt' | 'contentHash'>) | null;
+        consentedCount: number;
+        requireReconsentNeeded: boolean;
+        recentConsents: Array<{ tenantId: string; adminEmail: string; agreedAt: string; tosVersion: { version: string; title: string } }>;
+      }>('/superadmin/tos-consent-overview'),
+    listConsents: (tenantId?: string) =>
+      request<TosConsentRecord[]>(tenantId ? `/superadmin/tenants/${tenantId}/tos-consents` : '/superadmin/tos-consents'),
+    setRequiresRe: (id: string, requiresRe: boolean) =>
+      request<TosVersion>(`/superadmin/tos-versions/${id}/requires-re`, {
+        method: 'PATCH',
+        body: JSON.stringify({ requiresRe }),
+      }),
+  },
   subscriptions: {
     listPlans: () =>
       request<SubscriptionPlan[]>('/admin/subscriptions/plans'),
@@ -1051,6 +1093,34 @@ export interface LiffEvent {
   categories?: string[];
   socialProof?: EventSocialProof | null;
   genderCapacityRevealThreshold?: number;
+}
+
+export interface TosVersion {
+  id: string;
+  version: string;
+  title: string;
+  content: string;
+  contentHash: string;
+  status: 'DRAFT' | 'PUBLISHED';
+  isCurrent: boolean;
+  requiresRe: boolean;
+  effectiveAt: string | null;
+  changeNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TosConsentRecord {
+  id: string;
+  tenantId: string;
+  adminAccountId: string;
+  adminEmail: string;
+  tosVersionId: string;
+  agreedAt: string;
+  consentTerms: boolean;
+  consentExternal: boolean;
+  consentRisk: boolean;
+  consentFee: boolean;
 }
 
 export interface PaymentLink {

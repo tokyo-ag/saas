@@ -808,3 +808,50 @@ model CompetitorFeature {
   @@index([planId])
   @@map("competitor_features")
 }
+
+// ─── COMIU PAY 利用規約 ──────────────────────────────────────────────────────
+
+enum PayTosStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model PayTosVersion {
+  id          String       @id @default(cuid())
+  version     String       @unique @db.VarChar(20)
+  title       String       @db.VarChar(200)
+  content     String       @db.Text
+  contentHash String       @map("content_hash") @db.VarChar(64)
+  status      PayTosStatus @default(DRAFT)
+  isCurrent   Boolean      @default(false) @map("is_current")
+  requiresRe  Boolean      @default(false) @map("requires_re")
+  effectiveAt DateTime?    @map("effective_at")
+  changeNote  String?      @map("change_note") @db.VarChar(500)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  consents PayTosConsent[]
+
+  @@map("pay_tos_versions")
+}
+
+// 同意履歴。tenantId/adminAccountId はFKなし（テナント・管理者削除後も保存）
+// 同一テナント×同一バージョンの重複は @@unique で防止（冪等）
+model PayTosConsent {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id") @db.VarChar(100)
+  adminAccountId String    @map("admin_account_id") @db.VarChar(100)
+  adminEmail     String    @map("admin_email") @db.VarChar(200)
+  tosVersionId   String    @map("tos_version_id")
+  tosVersion     PayTosVersion @relation(fields: [tosVersionId], references: [id])
+  agreedAt       DateTime  @default(now()) @map("agreed_at")
+  consentTerms   Boolean   @map("consent_terms")
+  consentExternal Boolean  @map("consent_external")
+  consentRisk    Boolean   @map("consent_risk")
+  consentFee     Boolean   @map("consent_fee")
+
+  @@unique([tenantId, tosVersionId])
+  @@index([tenantId])
+  @@index([adminAccountId])
+  @@map("pay_tos_consents")
+}

@@ -1,6 +1,7 @@
 import {
   Controller, Post, Get, UseGuards, Req, Res, Query,
   BadRequestException, ConflictException, InternalServerErrorException, Logger,
+  ForbiddenException, Body,
 } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import type { Response } from 'express';
@@ -8,6 +9,7 @@ import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminGuard } from '../auth/admin.guard';
 import { TenantId } from '../auth/tenant-id.decorator';
+import { PayTosService, RecordConsentDto } from '../pay-tos/pay-tos.service';
 
 @Controller('stripe-connect')
 export class StripeConnectController {
@@ -16,6 +18,7 @@ export class StripeConnectController {
   constructor(
     private readonly stripe: StripeService,
     private readonly prisma: PrismaService,
+    private readonly payTos: PayTosService,
   ) {}
 
   private getSigningSecret(): string {
@@ -101,11 +104,34 @@ export class StripeConnectController {
     return { tenantId, adminAccountId };
   }
 
+  // ─── 同意記録 ───────────────────────────────────────────────────────────────
+
+  @Post('consent')
+  @UseGuards(AdminGuard)
+  async recordConsent(
+    @TenantId() tenantId: string,
+    @Req() req: any,
+    @Body() dto: RecordConsentDto,
+  ) {
+    const adminAccountId: string = req.user?.accountId ?? req.user?.sub ?? '';
+    const adminEmail: string = req.user?.email ?? '';
+    if (!adminAccountId) throw new ForbiddenException('管理者情報が取得できません');
+    return this.payTos.recordConsent(tenantId, adminAccountId, adminEmail, dto);
+  }
+
+  @Get('consent/status')
+  @UseGuards(AdminGuard)
+  async getConsentStatus(@TenantId() tenantId: string) {
+    return this.payTos.getConsentStatus(tenantId);
+  }
+
   // ─── Express Account (新規作成) ─────────────────────────────────────────────
 
   @Post('onboard')
   @UseGuards(AdminGuard)
   async startOnboarding(@TenantId() tenantId: string, @Req() req: any) {
+    // 新規連携前に現行規約への同意を確認（現行規約なし＝準備中、未同意＝同意が必要）
+    await this.payTos.requireConsentForNewConnection(tenantId);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new BadRequestException('テナントが見つかりません');
 
@@ -217,6 +243,8 @@ export class StripeConnectController {
   @Get('oauth-url')
   @UseGuards(AdminGuard)
   async getOAuthUrl(@TenantId() tenantId: string, @Req() req: any) {
+    // 新規連携前に現行規約への同意を確認（現行規約なし＝準備中、未同意＝同意が必要）
+    await this.payTos.requireConsentForNewConnection(tenantId);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new BadRequestException('テナントが見つかりません');
 

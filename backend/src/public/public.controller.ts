@@ -18,6 +18,7 @@ import {
 } from '../event-social-proof/event-social-proof.service';
 import { CollabService } from '../collab/collab.service';
 import { ReservationsService } from '../reservations/reservations.service';
+import { PayTosService } from '../pay-tos/pay-tos.service';
 
 class UpdateRosterReservationDto {
   @IsOptional() @IsString() @MaxLength(100) referrer?: string;
@@ -117,7 +118,25 @@ export class PublicController {
     private readonly eventSocialProofService: EventSocialProofService,
     private readonly collabService: CollabService,
     private readonly reservationsService: ReservationsService,
+    private readonly payTos: PayTosService,
   ) {}
+
+  // ─── 公開規約 ───────────────────────────────────────────────────────────────
+
+  @Get('tos/current')
+  getPublicCurrentTos() {
+    return this.payTos.getCurrentVersion();
+  }
+
+  @Get('tos/versions')
+  listPublicTosVersions() {
+    return this.payTos.listPublishedVersions();
+  }
+
+  @Get('tos/versions/:idOrVersion')
+  getPublicTosVersion(@Param('idOrVersion') idOrVersion: string) {
+    return this.payTos.getVersionByIdOrVersion(idOrVersion);
+  }
 
   private firstMarkdownImage(body: string | null | undefined) {
     const match = body?.match(/!\[[^\]]*]\(([^)]+)\)/);

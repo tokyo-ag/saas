@@ -27,6 +27,7 @@ import {
   UpsertAreaHubSettingDto,
 } from './superadmin.service';
 import { AppFeeService, PaymentType } from '../app-fee/app-fee.service';
+import { PayTosService, CreateTosVersionDto, UpdateTosVersionDto } from '../pay-tos/pay-tos.service';
 
 const SuperadminId = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): string => {
@@ -60,6 +61,7 @@ export class SuperadminController {
   constructor(
     private readonly service: SuperadminService,
     private readonly appFee: AppFeeService,
+    private readonly payTos: PayTosService,
   ) {}
 
   @Get('tenants')
@@ -310,5 +312,57 @@ export class SuperadminController {
       throw new BadRequestException('日付形式が不正です（ISO8601形式で指定してください）');
     }
     return this.appFee.getRevenueReport(fromDate, toDate);
+  }
+
+  // ─── COMIU PAY 利用規約管理 ──────────────────────────────────────────────
+
+  @Get('tos-versions')
+  listTosVersions() {
+    return this.payTos.listAllVersions();
+  }
+
+  @Get('tos-versions/:id')
+  getTosVersionDetail(@Param('id') id: string) {
+    return this.payTos.getVersionDetail(id);
+  }
+
+  @Post('tos-versions')
+  createTosVersion(@Body() dto: CreateTosVersionDto) {
+    return this.payTos.createVersion(dto);
+  }
+
+  @Patch('tos-versions/:id')
+  updateTosVersion(@Param('id') id: string, @Body() dto: UpdateTosVersionDto) {
+    return this.payTos.updateDraftVersion(id, dto);
+  }
+
+  @Post('tos-versions/:id/publish')
+  publishTosVersion(@Param('id') id: string) {
+    return this.payTos.publishVersion(id);
+  }
+
+  @Post('tos-versions/:id/set-current')
+  setCurrentTosVersion(@Param('id') id: string) {
+    return this.payTos.setCurrentVersion(id);
+  }
+
+  @Patch('tos-versions/:id/requires-re')
+  setTosRequiresRe(@Param('id') id: string, @Body() body: { requiresRe: boolean }) {
+    return this.payTos.setRequiresRe(id, body.requiresRe);
+  }
+
+  @Get('tos-consent-overview')
+  getTosConsentOverview() {
+    return this.payTos.getConsentOverview();
+  }
+
+  @Get('tos-consents')
+  listAllTosConsents(@Query('limit') limit?: string) {
+    return this.payTos.listAllConsents(limit ? parseInt(limit, 10) : 100);
+  }
+
+  @Get('tenants/:tenantId/tos-consents')
+  listTenantTosConsents(@Param('tenantId') tenantId: string) {
+    return this.payTos.listTenantConsents(tenantId);
   }
 }

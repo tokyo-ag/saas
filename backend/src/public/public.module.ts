@@ -5,6 +5,7 @@ import { BlogModule } from '../blog/blog.module';
 import { EventSocialProofModule } from '../event-social-proof/event-social-proof.module';
 import { CollabModule } from '../collab/collab.module';
 import { ReservationsModule } from '../reservations/reservations.module';
+import { PayTosModule } from '../pay-tos/pay-tos.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { ReservationsModule } from '../reservations/reservations.module';
     EventSocialProofModule,
     CollabModule,
     ReservationsModule,
+    PayTosModule,
   ],
   controllers: [PublicController],
 })

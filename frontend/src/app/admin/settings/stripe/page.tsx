@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { api, Tenant, TenantFeeDisplayInfo } from '@/lib/api';
 import { SaveToast } from '@/components/ui/SaveToast';
 import FeeSimulator from '@/components/FeeSimulator';
+import PayTosConsentModal from '@/components/admin/PayTosConsentModal';
 
 type ConnectStatus = {
   connected: boolean;
@@ -284,6 +285,18 @@ function PayPaySection({
 
 // ─── Connect セクション ────────────────────────────────────────────────────────
 
+type TosStatus = {
+  hasConsented: boolean;
+  version: string | null;
+  agreedAt: string | null;
+};
+
+type TosCurrentVersion = {
+  id: string;
+  version: string;
+  title: string;
+};
+
 function ConnectSection() {
   const [status, setStatus] = useState<ConnectStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -292,6 +305,9 @@ function ConnectSection() {
   const [activating, setActivating] = useState(false);
   const [actionError, setActionError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [tosStatus, setTosStatus] = useState<TosStatus | null>(null);
+  const [tosCurrent, setTosCurrent] = useState<TosCurrentVersion | null>(null);
+  const [showConsentModal, setShowConsentModal] = useState(false);
   const searchParams = useSearchParams();
   const oauthErrorCode = searchParams.get('oauth_error');
   const oauthErrorMsg = oauthErrorCode ? (OAUTH_ERROR_MESSAGES[oauthErrorCode] ?? OAUTH_ERROR_MESSAGES['1']) : null;
@@ -299,15 +315,23 @@ function ConnectSection() {
   function loadStatus() {
     setLoading(true);
     setFetchError(false);
-    api.tenant.connectStatus()
-      .then(setStatus)
+    Promise.all([
+      api.tenant.connectStatus(),
+      api.payTos.consentStatus().catch(() => null),
+      api.payTos.currentVersion().catch(() => null),
+    ])
+      .then(([connectStatus, tos, tosVer]) => {
+        setStatus(connectStatus);
+        setTosStatus(tos);
+        setTosCurrent(tosVer);
+      })
       .catch(() => setFetchError(true))
       .finally(() => setLoading(false));
   }
 
   useEffect(() => { loadStatus(); }, []);
 
-  async function handleConnect() {
+  async function proceedConnect() {
     setStarting(true);
     setActionError('');
     try {
@@ -316,6 +340,19 @@ function ConnectSection() {
     } catch {
       setActionError('Stripe連携の開始に失敗しました。しばらく経ってから再試行してください。');
       setStarting(false);
+    }
+  }
+
+  async function handleConnect() {
+    if (tosStatus?.hasConsented) {
+      await proceedConnect();
+      return;
+    }
+    if (tosCurrent) {
+      setShowConsentModal(true);
+    } else {
+      // 現行規約未設定 = COMIU PAY準備中
+      setActionError('現在、COMIU PAYの利用開始準備中です。現行の利用規約が設定されるまで、新規のStripe連携はできません。');
     }
   }
 
@@ -370,29 +407,52 @@ function ConnectSection() {
   // 未連携
   if (!status?.connected) {
     return (
-      <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
-        <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
-        {oauthErrorMsg && (
-          <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {oauthErrorMsg}
-          </div>
+      <>
+        {showConsentModal && tosCurrent && (
+          <PayTosConsentModal
+            tosVersionId={tosCurrent.id}
+            tosTitle={tosCurrent.title}
+            onConsented={() => {
+              setShowConsentModal(false);
+              setTosStatus((p) => p ? { ...p, hasConsented: true } : p);
+              proceedConnect();
+            }}
+            onCancel={() => setShowConsentModal(false)}
+          />
         )}
-        <p className="mb-4 text-xs text-gray-500 leading-relaxed">
-          参加費や月会費を受け取るために、Stripeを連携してください。すでにStripeをご利用の方も、新規登録の方も、こちらからお手続きいただけます。
-        </p>
-        <div className="mb-4 flex items-center gap-2 text-sm text-gray-500">
-          <span className="h-2 w-2 rounded-full bg-gray-300 inline-block" />
-          未連携
-        </div>
-        {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
-        <button
-          onClick={handleConnect}
-          disabled={starting}
-          className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
-        >
-          {starting ? '処理中...' : 'Stripeを連携する'}
-        </button>
-      </section>
+        <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+          <h2 className="mb-1 text-sm font-semibold text-gray-900">Stripe Connect連携</h2>
+          {oauthErrorMsg && (
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {oauthErrorMsg}
+            </div>
+          )}
+          <p className="mb-4 text-xs text-gray-500 leading-relaxed">
+            参加費や月会費を受け取るために、Stripeを連携してください。すでにStripeをご利用の方も、新規登録の方も、こちらからお手続きいただけます。
+          </p>
+          <div className="mb-4 flex items-center gap-2 text-sm text-gray-500">
+            <span className="h-2 w-2 rounded-full bg-gray-300 inline-block" />
+            未連携
+          </div>
+          {tosCurrent && !tosStatus?.hasConsented && (
+            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+              Stripeを連携するには
+              <a href="/terms/pay" target="_blank" rel="noopener noreferrer" className="mx-1 font-medium underline hover:text-amber-900">
+                COMIU PAY利用規約
+              </a>
+              への同意が必要です。
+            </div>
+          )}
+          {actionError && <p className="mb-3 text-xs text-red-600">{actionError}</p>}
+          <button
+            onClick={handleConnect}
+            disabled={starting}
+            className="rounded-lg bg-[#635BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#4f49cc] disabled:opacity-50"
+          >
+            {starting ? '処理中...' : 'Stripeを連携する'}
+          </button>
+        </section>
+      </>
     );
   }
 
@@ -464,6 +524,7 @@ function ConnectSection() {
   // 連携済み（全要件クリア）
   const fullyEnabled = status.chargesEnabled && status.payoutsEnabled;
   const connectActive = status.paymentMode === 'connect';
+  const needsReconsent = tosCurrent && !tosStatus?.hasConsented;
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
       <div className="mb-3 flex items-center justify-between">
@@ -472,6 +533,15 @@ function ConnectSection() {
           {refreshing ? '確認中...' : '状態を更新'}
         </button>
       </div>
+      {needsReconsent && (
+        <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+          COMIU PAY利用規約が更新されました。
+          <a href="/terms/pay" target="_blank" rel="noopener noreferrer" className="ml-1 font-medium underline hover:text-amber-900">
+            規約を確認する
+          </a>
+          （現在の決済処理への影響はありません）
+        </div>
+      )}
       {oauthErrorMsg && (
         <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {oauthErrorMsg}

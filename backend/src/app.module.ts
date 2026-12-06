@@ -24,6 +24,7 @@ import { CollabModule } from './collab/collab.module';
 import { ComiuPayModule } from './comiu-pay/comiu-pay.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 import { CompetitorModule } from './competitor/competitor.module';
+import { PayTosModule } from './pay-tos/pay-tos.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -50,6 +51,7 @@ import { CompetitorModule } from './competitor/competitor.module';
     ComiuPayModule,
     SubscriptionModule,
     CompetitorModule,
+    PayTosModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

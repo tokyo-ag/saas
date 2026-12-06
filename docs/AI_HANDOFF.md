@@ -135,7 +135,111 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 
 ## Next action
 
-競合12社のCMS登録・公開（要ユーザー承認）。
+COMIU PAY 利用規約同意機能: ローカル実装・検証（第3回修正）進行中（2026-12-06）。
+push/本番デプロイは別途ユーザー承認が必要。未確定の利用規約の正式公開も承認待ち。
+
+### 第3回修正内容（2026-12-06）
+
+**変更ファイル一覧:**
+- `backend/src/pay-tos/pay-tos.service.ts`
+  - `hasConsentedToCurrent()`: 現行規約なし → `false`（元に戻した）
+  - `requireConsentForNewConnection()` メソッド追加: 現行規約なし=「準備中」ForbiddenException、未同意=「同意が必要」ForbiddenException
+- `backend/src/stripe/stripe-connect.controller.ts`
+  - `startOnboarding()` / `getOAuthUrl()`: `hasConsentedToCurrent` gate → `requireConsentForNewConnection()` に変更（差別化メッセージ対応）
+- `backend/src/pay-tos/pay-tos.service.spec.ts`
+  - `hasConsentedToCurrent: 現行バージョンなし→true（同意不要）` → `false` に修正
+- `backend/src/stripe/stripe-connect.controller.spec.ts`
+  - `makePayTos()` に `requireConsentForNewConnection` モック追加
+- `backend/test/pay-tos.e2e-spec.ts`
+  - `StripeConnectController - 現行規約未設定時` describeブロック追加（3テスト）
+    - 現行規約未設定で /onboard は403（準備中メッセージ）
+    - 現行規約未設定で /oauth-url は403（準備中メッセージ）
+    - 現行規約未設定でも /consent/status は取得できる
+- `frontend/src/app/admin/settings/stripe/page.tsx`
+  - `handleConnect()` else branch: `proceedConnect()` → 「準備中」エラーメッセージ表示に変更
+
+**新規作成ファイル:**
+- `docs/comiu_pay_tos_v1.md`: COMIU PAY利用規約全文Markdown（14条、施行日は正式公開時に設定）
+  - 準拠法: 日本法、管轄: 東京地方裁判所、事業者: 当社
+  - 変更通知: 原則30日前（法令改正・Stripe仕様変更・緊急セキュリティ対応は除外）
+  - Stripe手数料: 固定率保証なし（方法・契約により異なる）
+- `frontend/e2e/09-pay-tos-consent.spec.ts`: 同意画面Playwright E2E 11シナリオ
+
+**検証結果:**
+- Backend TSC: エラー0 ✓
+- Frontend TSC: エラー0 ✓
+- Backend ユニットテスト: 329/329件全通過 ✓
+- Playwright: 11シナリオ定義済み（開発サーバー起動後に実行可能）
+
+**adminEmail保存についての判断（第3回）:**
+保持が妥当。理由: 管理者アカウント削除後でも「誰が同意したか」を人間可読な形で監査記録できる。
+規約同意には法的証拠能力が要求される場面があり、IDのみでは削除後の照合が不可能。
+本規約第9条3項で開示済み。
+
+**未完了（本番反映条件）:**
+1. Playwright E2E 全96件実行・合格確認（開発サーバー起動後）
+2. Backend E2E統合テスト（実PostgreSQL DB使用）
+3. Backend本番ビルド確認
+4. 本番DBマイグレーション実行承認
+5. COMIU PAY利用規約の正式公開承認（docs/comiu_pay_tos_v1.md を使用予定）
+6. mainへのpush承認・本番デプロイ承認
+
+### COMIU PAY 利用同意機能（ローカル実装完了・未push）
+
+**実装概要（2026-12-06）:**  
+Stripe Connect開始前にCOMIU PAY利用規約への同意を必須とする機能。
+
+**スコープ（承認済み）:**
+- 新規連携: `/onboard` と `/oauth-url` にDB上の同意チェックgate追加
+- 既存連携済みテナント: バナー表示のみ（決済処理への影響なし）
+- スーパー管理者: 規約バージョン管理（作成・公開・現行設定・再同意設定）+ 同意概況確認・団体別履歴
+- **現行規約未設定時**: `hasConsentedToCurrent()` → `true`（新規連携をブロックしない）
+
+**Backend新規ファイル:**
+- `backend/prisma/migrations/20261206200000_add_pay_tos/migration.sql`: PayTosVersion・PayTosConsentテーブル、partialユニークindex
+- `backend/src/pay-tos/pay-tos.service.ts`: PayTosService（全CRUD・同意判定・冪等処理）
+- `backend/src/pay-tos/pay-tos.module.ts`: PayTosModule
+- `backend/src/pay-tos/pay-tos.service.spec.ts`: unitテスト21件
+- `backend/test/pay-tos.e2e-spec.ts`: E2Eテスト23件
+
+**Backend変更ファイル:**
+- `backend/prisma/schema.prisma`: PayTosVersion・PayTosConsent・PayTosStatus enum追加
+- `backend/src/stripe/stripe-connect.controller.ts`: POST /consent, GET /consent/status 追加; /onboard・/oauth-urlに同意gate
+- `backend/src/superadmin/superadmin.controller.ts`: TOS管理エンドポイント群追加
+- `backend/src/public/public.controller.ts`: GET /api/public/tos/* 追加（3エンドポイント）
+- `backend/src/app.module.ts`, `stripe.module.ts`, `superadmin.module.ts`, `public.module.ts`: PayTosModule配線
+
+**Frontend新規ファイル:**
+- `frontend/src/components/admin/PayTosConsentModal.tsx`: 4チェックボックス同意モーダル
+- `frontend/src/app/terms/pay/page.tsx`: 規約公開ページ（ISR 1h, /api/public/tos/currentからSSG）
+- `frontend/src/app/superadmin/tos/page.tsx`: 規約バージョン管理・同意概況UI
+
+**Frontend変更ファイル:**
+- `frontend/src/lib/api.ts`: api.payTos・api.superadminTos・TosVersion・TosConsentRecord型追加
+- `frontend/src/app/admin/settings/stripe/page.tsx`: 同意チェック→モーダル表示フロー追加; 連携済みテナント向け再同意バナー追加
+
+**DB設計（主要ポイント）:**
+- `pay_tos_versions`: partialユニークindex `WHERE is_current = true`（現行1件保証）
+- `pay_tos_consents`: FK → pay_tos_versions（RESTRICT）、tenantId/adminAccountIdは文字列保存（監査保存のため外部テナントFKなし）
+- `@@unique([tenantId, tosVersionId])` で冪等同意
+- 公開後の内容変更不可（アプリ層でForbiddenException）
+
+**全検証結果（2026-12-06 第2回）:**
+- Backend TSC: エラー0 ✓
+- Frontend TSC: エラー0 ✓
+- Backend unit: **329件/24スイート全合格** ✓（うちPayTosService 21件）
+- Backend E2E: **111件/6スイート全合格** ✓（うちpay-tos 23件）
+- Backend本番ビルド: `nest build` exit 0 ✓
+- Frontend本番ビルド: `npm run build` exit 0 ✓（/superadmin/tos・/terms/pay生成確認）
+- Playwright E2E: **85件全合格** ✓
+- migration_upgrade_test: 116→117→118件適用確認 ✓（add_competitor_cms + add_pay_tos）
+
+**未実施（別途承認が必要）:**
+- 規約の正式公開（mainへのpush）
+- 本番DBマイグレーション
+- 本番デプロイ
+
+---
 
 ### 未push変更（このセッションで実装・テスト完了）
 
