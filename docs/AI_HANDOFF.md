@@ -6,7 +6,7 @@ or finishing.
 
 ## Current objective
 
-Task B（UI改善・バグ修正）**全検証合格・push実行中**（2026-12-05）。
+COMIU PAY利用規約同意機能 **本番デプロイ完了・稼働確認済み**（2026-12-06）。次のアクション: 利用規約の正式公開（別途承認が必要）。
 
 ## Status
 
@@ -83,7 +83,7 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
-## 旧稼働基準SHA: `5e648248`（前回デプロイ 2026-12-05）
+## 旧稼働基準SHA: `fa714222`（前回デプロイ 2026-12-06）
 
 ## Task B 完了記録（2026-12-05）
 
@@ -127,16 +127,37 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 **push SHA**: `03a3b971` (fix: 競合比較ページSEO修正) / 競合CMS実装: `300d95f3`
 **デプロイID**: Frontend `bdf279d2` / Backend `2fa2efb1`（GitHub push自動デプロイ）
 
-## 現在の稼働基準SHA: `fa714222`
+## 現在の稼働基準SHA: `cafcbea2`
 
 **正常稼働確認日**: 2026-12-06  
-**push SHA**: `fa714222` (feat: 競合CMS連動FeeSimulator・Stripe税込手数料統一・キャッシュ再検証拡張)  
-**デプロイID**: Frontend `1f23409a` / Backend `saas` ● Online（GitHub push自動デプロイ）
+**push SHA**: `cafcbea2` (feat: COMIU PAY利用規約同意機能・Stripe連携ゲート実装)  
+**デプロイID**: Frontend `6cad1d6d`（railway up from frontend/）/ Backend `saas` ● Online  
+**マイグレーション**: 118件（`20261206200000_add_pay_tos` 適用済み）
+
+### 本番稼働確認（2026-12-06）
+
+- Frontend ✅ https://comiu.link → 200 OK（東京の20代向けサークル・交流イベント検索）
+- Backend ✅ https://comiu.up.railway.app Online（PayTosModule起動確認）
+- Postgres ✅ Online（118 migrations, No pending migrations）
+- マイグレーションログ: `Applying migration 20261206200000_add_pay_tos` → `All migrations have been successfully applied.` ✓
+- `/terms/pay` ✅ 200 OK（利用規約ページ）
+- `/api/public/tos/current` ✅ 200 OK（空レスポンス = 現行規約未登録、正常）
+- `/api/stripe-connect/consent/status` ✅ 401（認証必須エンドポイント正常）
+- `/superadmin/tos` ✅ 200 OK（規約管理画面）
+- `/admin/settings/stripe` ✅ 200 OK（Stripe設定画面）
+- `/api/public/events` ✅ 200 OK（既存API疎通確認）
+
+### 新規Stripe連携ゲート動作（本番）
+
+- 現行規約未設定 → POST /onboard, GET /oauth-url → 403「準備中」（予期動作）
+- 既存連携済みテナントの決済・Webhook・返金 → 影響なし（ゲートは新規連携のみ）
 
 ## Next action
 
-COMIU PAY 利用規約同意機能: ローカル実装・検証（第3回修正）進行中（2026-12-06）。
-push/本番デプロイは別途ユーザー承認が必要。未確定の利用規約の正式公開も承認待ち。
+利用規約の正式公開（別途ユーザー承認が必要）:
+1. スーパー管理画面（/superadmin/tos）から `docs/comiu_pay_tos_v1.md` の内容を登録
+2. 下書き作成 → 公開 → 現行バージョンに設定
+3. 施行日を設定して公開完了
 
 ### 第3回修正内容（2026-12-06）
 
