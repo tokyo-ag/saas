@@ -42,7 +42,7 @@ export class UpdateEventDto {
   @IsOptional()
   @IsInt()
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   maleDelayMinutes?: number | null;
 
@@ -69,7 +69,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(1)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   capacity?: number | null;
 
@@ -77,7 +77,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(1)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   capacityMale?: number | null;
 
@@ -85,7 +85,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(1)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   capacityFemale?: number | null;
 
@@ -113,7 +113,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(0)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   priceMale?: number | null;
 
@@ -121,7 +121,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(0)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   priceFemale?: number | null;
 
@@ -129,7 +129,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(0)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   advancePrice?: number | null;
 
@@ -137,7 +137,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(0)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   advancePriceMale?: number | null;
 
@@ -145,7 +145,7 @@ export class UpdateEventDto {
   @IsInt()
   @Min(0)
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
   )
   advancePriceFemale?: number | null;
 
