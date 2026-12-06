@@ -125,7 +125,7 @@ export default async function ComparePage() {
           <h2 className="text-xl font-bold mb-4">決済手数料を比較するといくら違う？</h2>
           <p className="text-sm text-gray-600 mb-4">
             売上金額を入力すると各サービスの手数料と振込額を試算できます。
-            放課後ばすけはStripe 3.6% + プラットフォーム 0.9%（イベント事前決済標準）です。
+            放課後ばすけはStripe 3.96%（税込）+ プラットフォーム 0.9% = 合計4.86%（イベント事前決済標準）です。
           </p>
           <FeeSimulator applicationFeeRate={0.009} title="決済手数料シミュレーター" />
         </section>
@@ -137,7 +137,7 @@ export default async function ComparePage() {
             {[
               {
                 q: '放課後ばすけの料金はいくらですか？',
-                a: 'フリーは永久無料。スタンダード月額¥2,980、PRO月額¥6,980でご利用いただけます。決済手数料はStripe 3.6% + プラットフォーム手数料0.9%〜です。',
+                a: 'フリーは永久無料。スタンダード月額¥2,980、PRO月額¥6,980でご利用いただけます。決済手数料はStripe 3.96%（税込）+ プラットフォーム手数料0.9%〜、合計目安4.86%（イベント事前決済標準）です。',
               },
               {
                 q: 'LINEを使わずに放課後ばすけは使えますか？',

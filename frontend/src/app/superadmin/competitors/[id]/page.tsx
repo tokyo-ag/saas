@@ -130,12 +130,12 @@ function InfoTab({ competitor, onSaved }: { competitor: Competitor; onSaved: () 
         sortOrder: form.sortOrder,
       });
       onSaved();
-      // ステータス変更時に /compare の ISR キャッシュを即時再検証
       const token = getToken();
       if (token) {
-        revalidateComparePages(token, form.slug).catch(() => {
-          // revalidation failure is non-fatal
-        });
+        const result = await revalidateComparePages(token, form.slug);
+        if (!result.ok) {
+          setError(`保存しましたが、キャッシュ再検証に失敗しました: ${result.error}`);
+        }
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '保存に失敗しました');
@@ -219,6 +219,15 @@ function PlansTab({ competitor, onSaved }: { competitor: Competitor; onSaved: ()
   const [error, setError] = useState<string | null>(null);
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
 
+  async function triggerRevalidate() {
+    const token = getToken();
+    if (!token) return;
+    const result = await revalidateComparePages(token, competitor.slug);
+    if (!result.ok) {
+      setError(`保存しましたが、キャッシュ再検証に失敗しました: ${result.error}`);
+    }
+  }
+
   async function handleAddPlan(e: React.FormEvent) {
     e.preventDefault();
     setSavingPlan(true);
@@ -239,6 +248,7 @@ function PlansTab({ competitor, onSaved }: { competitor: Competitor; onSaved: ()
       setAddingPlan(false);
       setPlanForm({ planName: '', planType: 'free', initialFeeJpy: '', monthlyFeeJpy: '', contractPeriod: '', taxIncluded: true, notes: '', sourceUrl: '', confirmedAt: '', sortOrder: 0 });
       onSaved();
+      await triggerRevalidate();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '保存に失敗しました');
     } finally {
@@ -248,11 +258,13 @@ function PlansTab({ competitor, onSaved }: { competitor: Competitor; onSaved: ()
 
   async function handleDeletePlan(planId: string) {
     if (!confirm('このプランを削除しますか？')) return;
+    setError(null);
     try {
       await api.superadmin.deletePlan(competitor.id, planId);
       onSaved();
+      await triggerRevalidate();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : '削除に失敗しました');
+      setError(err instanceof Error ? err.message : '削除に失敗しました');
     }
   }
 
@@ -550,6 +562,13 @@ function FeaturesTab({ competitor, onSaved }: { competitor: Competitor; onSaved:
       }));
       await api.superadmin.upsertFeatures(competitor.id, features);
       onSaved();
+      const token = getToken();
+      if (token) {
+        const result = await revalidateComparePages(token, competitor.slug);
+        if (!result.ok) {
+          setError(`保存しましたが、キャッシュ再検証に失敗しました: ${result.error}`);
+        }
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '保存に失敗しました');
     } finally {

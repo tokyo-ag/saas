@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 interface FeeSimulatorProps {
-  /** 放課後ばすけのアプリケーション手数料率（Stripe決済手数料3.6%を除く。例: 0.009 = 0.9%）。
+  /** 放課後ばすけのアプリケーション手数料率（Stripe決済手数料3.96%税込を除く。例: 0.009 = 0.9%）。
    *  公開ページは標準料率（0.009）固定。管理画面は実際の設定値を渡す。 */
   applicationFeeRate?: number;
   title?: string;
@@ -29,7 +29,8 @@ export default function FeeSimulator({
 }: FeeSimulatorProps) {
   const [amount, setAmount] = useState(10000);
 
-  const stripeBaseRate = 3.6;
+  // 2026-04-01以降、Stripe手数料は消費税課税対象: 国内カード 3.6%×1.1=3.96%
+  const stripeBaseRate = 3.96;
   const appFeePercent = applicationFeeRate * 100;
   const comiuTotal = stripeBaseRate + appFeePercent;
 
@@ -37,28 +38,29 @@ export default function FeeSimulator({
     {
       name: '放課後ばすけ',
       totalRatePercent: comiuTotal,
-      note: `Stripe ${stripeBaseRate}% + プラットフォーム ${appFeePercent.toFixed(2)}%`,
+      note: `Stripe ${stripeBaseRate}%（税込） + プラットフォーム ${appFeePercent.toFixed(2)}%`,
     },
     {
       name: 'Peatix',
       totalRatePercent: 4.9,
-      fixedJpy: 200,
-      note: '4.9% + ¥200/件（公式: 2024年）',
+      fixedJpy: 99,
+      note: '4.9% + ¥99/件（公式: 2026年調査）',
     },
     {
       name: 'メンバーペイ',
-      totalRatePercent: 3.6,
-      note: '3.6%（公式）',
+      totalRatePercent: 5.5,
+      fixedJpy: 99,
+      note: '5.5% + ¥99/件（公式: 2026年調査）',
     },
     {
       name: 'SelectType',
-      totalRatePercent: 5.0,
-      note: '5.0%（有料プラン・公式）',
+      totalRatePercent: 4.6,
+      note: '4.6%（有料プラン・公式: 2026年調査）',
     },
     {
       name: 'STORES予約',
-      totalRatePercent: 3.6,
-      note: '3.6%（スタンダード・公式）',
+      totalRatePercent: 3.3,
+      note: '3.3%（スタンダードプラン・公式: 2026年調査）',
     },
     {
       name: 'hacomono',
@@ -140,7 +142,7 @@ export default function FeeSimulator({
 
       <p className="text-xs text-gray-400">
         ※ 手数料は概算です。「要確認」と表示されるサービスは公式情報を調査中です。
-        放課後ばすけの手数料率はイベント事前決済の標準料率に基づきます。
+        放課後ばすけのStripe手数料は2026年4月1日以降の消費税込み料率（3.6%×1.1=3.96%）に基づきます。
         各サービスの最新情報は公式サイトでご確認ください。
       </p>
     </div>
