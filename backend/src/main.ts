@@ -55,7 +55,7 @@ async function bootstrap() {
   const prisma = app.get(PrismaService);
   app.useGlobalFilters(new ErrorLogFilter(prisma));
   app.setGlobalPrefix('api');
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, skipMissingProperties: true }));
   const publicDir = getPublicDir();
   const uploadDir = getUploadDir();
   if (join(publicDir, 'uploads') !== uploadDir) {
