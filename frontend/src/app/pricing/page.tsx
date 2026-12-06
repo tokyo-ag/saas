@@ -33,7 +33,7 @@ const FAQ_ITEMS = [
   { q: 'プランはいつでも変更できますか？', a: 'はい、いつでも変更可能です。アップグレードは即時反映されます。ダウングレードは次回請求サイクルから適用されます。' },
   { q: '支払い方法は何が使えますか？', a: 'クレジットカード（Visa / Mastercard / JCB）がご利用いただけます。Stripeを通じた安全な決済です。' },
   { q: 'フリープランの上限に達したらどうなりますか？', a: '当月のイベント作成（2件）またはメンバー数（50人）が上限に達した場合、新規のイベント作成・メンバー追加ができなくなります。既存のイベントは引き続き管理できます。' },
-  { q: 'COMIU PROの決済手数料はいくらですか？', a: 'COMIU Application Fee（COMIU手数料）は事前決済・手動決済0.9%、サブスク・月謝0.7%です。これとは別にStripe手数料がかかります（テナント負担）。COMIU独自の固定手数料・振込手数料はありません。' },
+  { q: 'COMIU PROの決済手数料はいくらですか？', a: 'COMIU Application Fee（COMIU手数料）は事前決済・手動決済0.9%、サブスク・月謝0.7%です。これとは別にStripe手数料（国内カード標準3.6%）がテナント（運営者）負担となります。COMIU独自の固定手数料・振込手数料はありません。イベント事前決済・手動決済の合計目安は4.5%です。' },
   { q: 'PayPayは使えますか？', a: 'PROプランでStripe側のPayPay利用資格を取得済みの団体のみご利用いただけます。資格未取得の場合もカード決済はご利用いただけます。' },
 ];
 
@@ -276,26 +276,26 @@ export default function PricingPage() {
                   <tr>
                     <td className="py-3 text-gray-700">イベント事前決済</td>
                     <td className="py-3 text-right font-medium text-gray-900">0.9%</td>
-                    <td className="py-3 text-right text-gray-500">3.96%</td>
-                    <td className="py-3 text-right font-bold text-gray-900">4.86%</td>
+                    <td className="py-3 text-right text-gray-500">3.6%</td>
+                    <td className="py-3 text-right font-bold text-gray-900">4.5%</td>
                   </tr>
                   <tr>
                     <td className="py-3 text-gray-700">手動決済リンク</td>
                     <td className="py-3 text-right font-medium text-gray-900">0.9%</td>
-                    <td className="py-3 text-right text-gray-500">3.96%</td>
-                    <td className="py-3 text-right font-bold text-gray-900">4.86%</td>
+                    <td className="py-3 text-right text-gray-500">3.6%</td>
+                    <td className="py-3 text-right font-bold text-gray-900">4.5%</td>
                   </tr>
                   <tr>
                     <td className="py-3 text-gray-700">サブスク・月謝</td>
                     <td className="py-3 text-right font-medium text-gray-900">0.7%</td>
-                    <td className="py-3 text-right text-gray-500">4.73%</td>
-                    <td className="py-3 text-right font-bold text-gray-900">5.43%</td>
+                    <td className="py-3 text-right text-gray-500">3.6% +α</td>
+                    <td className="py-3 text-right font-bold text-gray-900">4.3%+</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <p className="mt-4 text-xs text-gray-400">
-              ※ Stripe手数料は決済手段・契約条件によって異なります。上記は標準カード決済の目安です。PayPayの手数料はStripeのPayPay利用条件をご確認ください。
+              ※ Stripe手数料は国内カード標準3.6%（税込）。サブスク・月謝はStripe Billingの追加手数料が加算される場合があります。国際カード・PayPayは別途Stripeの利用条件をご確認ください。
             </p>
           </div>
 

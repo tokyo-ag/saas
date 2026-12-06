@@ -13,6 +13,8 @@ import {
   PlanType,
   PaymentTypeKey,
 } from '@/lib/api';
+import { getToken } from '@/lib/auth';
+import { revalidateComparePages } from '../actions';
 
 type Tab = 'info' | 'plans' | 'features' | 'articles';
 
@@ -128,6 +130,13 @@ function InfoTab({ competitor, onSaved }: { competitor: Competitor; onSaved: () 
         sortOrder: form.sortOrder,
       });
       onSaved();
+      // ステータス変更時に /compare の ISR キャッシュを即時再検証
+      const token = getToken();
+      if (token) {
+        revalidateComparePages(token, form.slug).catch(() => {
+          // revalidation failure is non-fatal
+        });
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '保存に失敗しました');
     } finally {
