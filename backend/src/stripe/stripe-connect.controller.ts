@@ -335,6 +335,18 @@ export class StripeConnectController {
 
     // paymentMode は変更しない
     this.logger.log(`OAuth connected: tenant ${tenantId} → account ${accountId}`);
+
+    // paypayWanted=true の Pro テナントは PayPay capability を自動申請
+    const tenantForPaypay = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { plan: true, paypayWanted: true },
+    });
+    if (tenantForPaypay?.plan === 'pro' && tenantForPaypay.paypayWanted) {
+      this.stripe.requestPaypayCapability(accountId).catch((e) =>
+        this.logger.warn(`PayPay capability request failed for ${accountId}: ${e}`),
+      );
+    }
+
     return res.redirect(returnUrl);
   }
 

@@ -32,17 +32,22 @@ export class TenantController {
   async getFeeConfigs(@TenantId() tenantId: string) {
     const info = await this.appFee.getAdminFeeDisplayInfo(tenantId);
 
-    let paypayStatus: 'disabled' | 'capability_pending' | 'unavailable' | 'available';
+    // disabled=スーパー管理者無効 | not_connected=Connect未連携 | not_requested=未申請
+    // pending=審査中 | available=利用可能
+    let paypayStatus: 'disabled' | 'not_connected' | 'not_requested' | 'pending' | 'available';
     if (!info.paypayEnabled) {
       paypayStatus = 'disabled';
     } else if (!info.stripeAccountId) {
-      paypayStatus = 'capability_pending';
+      paypayStatus = 'not_connected';
     } else {
       try {
         const caps = await this.stripeService.getConnectAccountCapabilities(info.stripeAccountId);
-        paypayStatus = (caps as Record<string, string>)['paypay_payments'] === 'active' ? 'available' : 'unavailable';
+        const capStatus = (caps as Record<string, string>)['paypay_payments'];
+        if (capStatus === 'active') paypayStatus = 'available';
+        else if (capStatus === 'inactive' || capStatus === 'pending') paypayStatus = 'pending';
+        else paypayStatus = 'not_requested';
       } catch {
-        paypayStatus = 'capability_pending';
+        paypayStatus = 'not_requested';
       }
     }
 

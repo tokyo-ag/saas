@@ -172,32 +172,53 @@ function FeeSection() {
 
 // ─── PayPayセクション ──────────────────────────────────────────────────────────
 
-type PaypayStatus = 'disabled' | 'capability_pending' | 'unavailable' | 'available' | null;
+type PaypayStatus = 'disabled' | 'not_connected' | 'not_requested' | 'pending' | 'available'
+  // 旧ステータスとの後方互換
+  | 'capability_pending' | 'unavailable' | null;
 
 const PAYPAY_STATUS_CONFIG: Record<Exclude<PaypayStatus, null>, { dot: string; text: string; label: string; desc: string }> = {
   disabled: {
     dot: 'bg-gray-300',
     text: 'text-gray-500',
     label: '無効',
-    desc: 'PayPay決済を利用するにはStripe側のPayPay利用資格とCOMIUスーパー管理者の設定が必要です。詳細はCOMIUサポートにお問い合わせください。',
+    desc: 'PayPay決済を利用するにはCOMIUスーパー管理者の設定が必要です。詳細はCOMIUサポートにお問い合わせください。',
   },
-  capability_pending: {
+  not_connected: {
+    dot: 'bg-gray-300',
+    text: 'text-gray-500',
+    label: 'Connect未連携',
+    desc: 'Stripe Connect連携を完了するとPayPay決済が利用できます。',
+  },
+  not_requested: {
     dot: 'bg-amber-400',
     text: 'text-amber-700',
-    label: '利用資格確認待ち',
-    desc: 'COMIUでPayPayが有効化されていますが、Stripe側の利用資格を確認できませんでした。Stripeアカウントとの連携状態を確認してください。',
+    label: '申請中（自動）',
+    desc: 'PayPay利用申請を自動で送信しました。Stripe側の審査が完了次第、自動的に利用可能になります。',
   },
-  unavailable: {
-    dot: 'bg-red-400',
-    text: 'text-red-700',
-    label: '利用不可',
-    desc: 'COMIUでPayPayが有効化されていますが、Stripe側でpaypay_payments capabilityが有効ではありません。Stripe側での申請・有効化が必要です。',
+  pending: {
+    dot: 'bg-amber-400',
+    text: 'text-amber-700',
+    label: '審査中',
+    desc: 'Stripe側でPayPay利用申請の審査中です。審査完了後、自動的に利用可能になります。',
   },
   available: {
     dot: 'bg-green-500',
     text: 'text-green-700',
     label: '利用可能',
-    desc: 'PayPay決済が利用可能です。Stripe Checkoutでの決済時にPayPayが選択肢として表示されます。Stripe手数料はPayPay利用条件に依存します。',
+    desc: 'PayPay決済が利用可能です。イベント事前決済・手動決済リンクでPayPayが選択肢として表示されます。',
+  },
+  // 旧ステータス（後方互換）
+  capability_pending: {
+    dot: 'bg-amber-400',
+    text: 'text-amber-700',
+    label: '審査中',
+    desc: 'Stripe側でPayPay利用申請の審査中です。審査完了後、自動的に利用可能になります。',
+  },
+  unavailable: {
+    dot: 'bg-amber-400',
+    text: 'text-amber-700',
+    label: '申請中',
+    desc: 'PayPay利用申請を送信しました。Stripe側の審査が完了次第、自動的に利用可能になります。',
   },
 };
 
@@ -237,8 +258,8 @@ function PayPaySection({
       {/* スーパー管理者制限中の場合はトグル非表示 */}
       {paypayStatus === 'disabled' ? (
         <p className="text-xs text-gray-400">PayPay決済はCOMIUにより利用制限されています。</p>
-      ) : paypayStatus === 'unavailable' ? (
-        <p className="text-xs text-gray-400">Stripe側でPayPay決済が利用不可のため、設定を変更できません。</p>
+      ) : paypayStatus === 'not_connected' ? (
+        <p className="text-xs text-gray-400">Stripe Connectを連携するとPayPay設定が可能になります。</p>
       ) : (
         <>
           {/* PayPay ON/OFF トグル */}
