@@ -83,7 +83,7 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
-## 正常稼働基準SHA: `260d1eca`（2026-12-07）
+## 正常稼働基準SHA: `6d4f7b35`（2026-12-07）
 
 **コラボイベント参加費・決済設定個別編集機能 デプロイ済み**
 - EventForm: collabPaymentOnlyプロップ（非決済セクションロック）
