@@ -29,8 +29,6 @@ export default function LiffSubscriptionsPage() {
   const [checkingOut, setCheckingOut] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [loginReady, setLoginReady] = useState(false);
-  const [genderSelectPlanId, setGenderSelectPlanId] = useState<string | null>(null);
-  const [savingGender, setSavingGender] = useState(false);
 
   const success = searchParams.get('success');
   const highlightPlanId = searchParams.get('plan');
@@ -60,13 +58,8 @@ export default function LiffSubscriptionsPage() {
     if (success === '1') setToast('加入が完了しました！');
   }, [success]);
 
+  // 通常プラン（固定料金）のチェックアウト
   async function handleCheckout(planId: string) {
-    const plan = data?.plans.find(p => p.id === planId);
-    const needsGender = plan?.monthlyPriceMale != null && plan?.monthlyPriceFemale != null;
-    if (needsGender && !data?.memberGender) {
-      setGenderSelectPlanId(planId);
-      return;
-    }
     setCheckingOut(planId);
     try {
       const { url } = await api.liffSubscriptions.checkout(tenantId, planId);
@@ -78,24 +71,22 @@ export default function LiffSubscriptionsPage() {
     }
   }
 
-  async function handleGenderSelect(gender: string) {
-    if (!genderSelectPlanId) return;
-    setSavingGender(true);
+  // 男女別料金プランの料金ボタンタップ → 性別登録（未登録の場合）→ チェックアウト
+  async function handleGenderCheckout(planId: string, gender: string) {
+    const key = `${planId}:${gender}`;
+    setCheckingOut(key);
     try {
-      await api.liff.updateProfile(tenantId, { gender });
-      const updated = await api.liffSubscriptions.get(tenantId);
-      setData(updated);
-      const planId = genderSelectPlanId;
-      setGenderSelectPlanId(null);
-      setCheckingOut(planId);
+      if (!data?.memberGender) {
+        await api.liff.updateProfile(tenantId, { gender });
+        const updated = await api.liffSubscriptions.get(tenantId);
+        setData(updated);
+      }
       const { url } = await api.liffSubscriptions.checkout(tenantId, planId);
       window.location.href = url;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'エラーが発生しました。';
       alert(msg);
       setCheckingOut(null);
-    } finally {
-      setSavingGender(false);
     }
   }
 
@@ -219,49 +210,80 @@ export default function LiffSubscriptionsPage() {
                       <span>✓</span> 加入中
                     </div>
                   )}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-gray-800">{plan.name}</p>
-                      {plan.description && (
-                        <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{plan.description}</p>
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-gray-800">{plan.name}</p>
+                        {plan.description && (
+                          <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{plan.description}</p>
+                        )}
+                        {plan.features.length > 0 && (
+                          <ul className="mt-2 space-y-1">
+                            {plan.features.map((f, i) => (
+                              <li key={i} className="text-xs text-gray-600 flex items-center gap-1">
+                                <span style={{ color: bg }}>✓</span> {f}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      {/* 固定料金プランのみ右側に加入ボタン */}
+                      {!isSubscribed && plan.monthlyPriceMale == null && (
+                        <button
+                          onClick={() => handleCheckout(plan.id)}
+                          disabled={!!checkingOut}
+                          className="shrink-0 text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50"
+                          style={{ backgroundColor: bg, color: textColor }}
+                        >
+                          {checkingOut === plan.id ? '処理中...' : '加入する'}
+                        </button>
                       )}
-                      {plan.monthlyPriceMale != null && plan.monthlyPriceFemale != null ? (
-                        <div className="mt-2">
-                          <p className="text-xs text-gray-500 mb-0.5">月額</p>
-                          <p className="text-sm font-bold text-gray-900">男性 ¥{plan.monthlyPriceMale.toLocaleString()}</p>
-                          <p className="text-sm font-bold text-gray-900">女性 ¥{plan.monthlyPriceFemale.toLocaleString()}</p>
-                        </div>
-                      ) : (
-                        <p className="text-sm font-bold text-gray-900 mt-2">
-                          月額 ¥{plan.monthlyPrice.toLocaleString()}
-                        </p>
-                      )}
-                      {plan.features.length > 0 && (
-                        <ul className="mt-2 space-y-1">
-                          {plan.features.map((f, i) => (
-                            <li key={i} className="text-xs text-gray-600 flex items-center gap-1">
-                              <span style={{ color: bg }}>✓</span> {f}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {(plan.memberEventPriceMale != null || plan.memberEventPriceFemale != null) && (
-                        <div className="mt-2 text-xs text-gray-500">
-                          会員参加費:
-                          {plan.memberEventPriceMale != null && ` 男性 ¥${plan.memberEventPriceMale.toLocaleString()}`}
-                          {plan.memberEventPriceFemale != null && ` 女性 ¥${plan.memberEventPriceFemale.toLocaleString()}`}
-                        </div>
+                      {/* 固定料金プラン（加入済み）の料金表示 */}
+                      {plan.monthlyPriceMale == null && (
+                        <p className="text-sm font-bold text-gray-900 shrink-0">¥{plan.monthlyPrice.toLocaleString()}<span className="text-xs font-normal text-gray-400">/月</span></p>
                       )}
                     </div>
-                    {!isSubscribed && (
-                      <button
-                        onClick={() => handleCheckout(plan.id)}
-                        disabled={checkingOut === plan.id}
-                        className="shrink-0 text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50"
-                        style={{ backgroundColor: bg, color: textColor }}
-                      >
-                        {checkingOut === plan.id ? '処理中...' : '加入する'}
-                      </button>
+
+                    {/* 男女別料金：タップで性別選択+加入 */}
+                    {plan.monthlyPriceMale != null && plan.monthlyPriceFemale != null && !isSubscribed && (
+                      <div className="mt-3 space-y-2">
+                        {(!data.memberGender || data.memberGender === '男性') && (
+                          <button
+                            onClick={() => handleGenderCheckout(plan.id, '男性')}
+                            disabled={!!checkingOut}
+                            className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-left disabled:opacity-50 transition-opacity"
+                            style={{ borderColor: bg }}
+                          >
+                            <span className="text-sm font-medium text-gray-700">男性</span>
+                            <span className="text-sm font-bold text-gray-900">
+                              {checkingOut === `${plan.id}:男性` ? '処理中...' : `¥${plan.monthlyPriceMale.toLocaleString()}/月`}
+                            </span>
+                          </button>
+                        )}
+                        {(!data.memberGender || data.memberGender === '女性') && (
+                          <button
+                            onClick={() => handleGenderCheckout(plan.id, '女性')}
+                            disabled={!!checkingOut}
+                            className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-left disabled:opacity-50 transition-opacity"
+                            style={{ borderColor: bg }}
+                          >
+                            <span className="text-sm font-medium text-gray-700">女性</span>
+                            <span className="text-sm font-bold text-gray-900">
+                              {checkingOut === `${plan.id}:女性` ? '処理中...' : `¥${plan.monthlyPriceFemale.toLocaleString()}/月`}
+                            </span>
+                          </button>
+                        )}
+                        {!data.memberGender && (
+                          <p className="text-xs text-gray-400 text-center">※ 性別は一度登録すると変更できません</p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 男女別料金（加入済み）の料金表示 */}
+                    {plan.monthlyPriceMale != null && plan.monthlyPriceFemale != null && isSubscribed && (
+                      <div className="mt-2 text-xs text-gray-500">
+                        男性 ¥{plan.monthlyPriceMale.toLocaleString()} / 女性 ¥{plan.monthlyPriceFemale.toLocaleString()}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -277,40 +299,6 @@ export default function LiffSubscriptionsPage() {
         <p>• 支払い情報の管理はStripeのカスタマーポータルをご利用ください。</p>
       </div>
 
-      {/* 性別選択モーダル */}
-      {genderSelectPlanId && (
-        <div className="fixed inset-0 bg-black/50 flex items-end z-50">
-          <div className="bg-white w-full rounded-t-2xl p-6 pb-10">
-            <h3 className="text-base font-bold text-gray-800 mb-1">性別を選択してください</h3>
-            <p className="text-sm text-gray-500 mb-5">
-              このプランは男女別料金です。性別は一度登録すると変更できません。
-            </p>
-            <div className="space-y-3">
-              <button
-                onClick={() => handleGenderSelect('男性')}
-                disabled={savingGender}
-                className="w-full py-3 rounded-xl text-sm font-medium border-2 border-blue-500 text-blue-600 hover:bg-blue-50 disabled:opacity-50"
-              >
-                {savingGender ? '処理中...' : '男性'}
-              </button>
-              <button
-                onClick={() => handleGenderSelect('女性')}
-                disabled={savingGender}
-                className="w-full py-3 rounded-xl text-sm font-medium border-2 border-pink-400 text-pink-600 hover:bg-pink-50 disabled:opacity-50"
-              >
-                {savingGender ? '処理中...' : '女性'}
-              </button>
-            </div>
-            <button
-              onClick={() => setGenderSelectPlanId(null)}
-              disabled={savingGender}
-              className="w-full mt-4 py-2 text-sm text-gray-400 disabled:opacity-50"
-            >
-              キャンセル
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
