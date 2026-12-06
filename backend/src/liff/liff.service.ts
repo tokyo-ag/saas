@@ -615,17 +615,20 @@ export class LiffService {
             : Math.max(event.priceMale, event.priceFemale)
         : event.price;
 
-    // 事前決済料金（男女別 → 一律の順で優先）
+    // 事前決済料金（男女別advancePrice → 男女別ドア料金 → 一律advancePrice の順で優先）
     const advPriceMale = (event as { advancePriceMale?: number | null }).advancePriceMale;
     const advPriceFemale = (event as { advancePriceFemale?: number | null }).advancePriceFemale;
     const advPriceMixed = (event as { advancePrice?: number | null }).advancePrice;
+    // advancePriceMale/Female が未設定でも priceMale/Female が設定されていれば流用
+    const effectiveAdvPriceMale = advPriceMale ?? (event.priceMale != null ? event.priceMale : null);
+    const effectiveAdvPriceFemale = advPriceFemale ?? (event.priceFemale != null ? event.priceFemale : null);
     const advancePrice: number | null =
-      advPriceMale != null && advPriceFemale != null
+      effectiveAdvPriceMale != null && effectiveAdvPriceFemale != null
         ? member.gender === '男性'
-          ? advPriceMale
+          ? effectiveAdvPriceMale
           : member.gender === '女性'
-            ? advPriceFemale
-            : Math.max(advPriceMale, advPriceFemale)
+            ? effectiveAdvPriceFemale
+            : Math.max(effectiveAdvPriceMale, effectiveAdvPriceFemale)
         : advPriceMixed ?? null;
 
     if (event.paymentTiming === 'both' && !dto.paymentChoice) {

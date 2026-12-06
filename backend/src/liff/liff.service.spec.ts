@@ -824,8 +824,9 @@ describe('LiffService effectivePrice / advancePrice', () => {
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('uses advancePrice over gender-based price for prepay events', async () => {
-    // priceMale=2000, priceFemale=1500, advancePrice=1200 → advancePrice が優先される
+  it('gender door prices override flat advancePrice when advancePriceMale/Female not set', async () => {
+    // priceMale=2000, priceFemale=1500, advancePrice=1200（古い一律値）
+    // advancePriceMale/Female が未設定なら priceMale/Female を使う（1200 ではなく 2000）
     const event = makeEvent({
       advancePrice: 1200,
       price: null as unknown as number,
@@ -845,7 +846,7 @@ describe('LiffService effectivePrice / advancePrice', () => {
 
     expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ price: 1200 }),
+      expect.objectContaining({ price: 2000 }),
     );
   });
   it("'both' + paymentChoice='advance' goes to Stripe checkout with advance price", async () => {
@@ -939,6 +940,40 @@ describe('LiffService effectivePrice / advancePrice', () => {
     expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
       'sk_test_fone_123',
       expect.objectContaining({ price: 1800 }),
+    );
+  });
+
+  it('falls back to priceMale/Female when advancePriceMale/Female is null', async () => {
+    const event = makeEvent({
+      price: null as unknown as number,
+      priceMale: 4000,
+      priceFemale: 3000,
+      advancePrice: 1000,
+      advancePriceMale: null,
+      advancePriceFemale: null,
+      paymentTiming: 'prepay',
+      paymentRequired: true,
+    });
+    const prisma = makePrisma(event);
+    (prisma.member.findUnique as jest.Mock).mockResolvedValue({ id: 'member-id', blockedAt: null, gender: '男性' });
+    (prisma.member.upsert as jest.Mock).mockResolvedValue({ id: 'member-id', blockedAt: null, gender: '男性' });
+    const service = new LiffService(
+      prisma as never,
+      { getLineProfile: jest.fn().mockResolvedValue(null) } as never,
+      { createCheckoutSession: mockCreateCheckoutSession } as never,
+      {} as never,
+      { getEffectiveFeeConfig: async () => ({ feeRate: 0.009, enabled: false, configId: "" }), calculateFeeAmount: () => 0 } as never,
+    );
+    await service.createReservation('tenant-id', 'line-user', {
+      eventId: 'event-id',
+      name: '田中',
+      grade: '大学2年',
+      gender: '男性',
+    });
+    // advancePriceMaleが未設定でもpriceMale=4000が使われる（advancePrice=1000ではない）
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'sk_test_fone_123',
+      expect.objectContaining({ price: 4000 }),
     );
   });
 
