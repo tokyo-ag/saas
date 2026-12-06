@@ -83,7 +83,15 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
-## 旧稼働基準SHA: `fa714222`（前回デプロイ 2026-12-06）
+## 正常稼働基準SHA: `3c7ebe3f`（2026-12-06）
+
+**コラボイベント参加費・決済設定個別編集機能 デプロイ済み**
+- EventForm: collabPaymentOnlyプロップ（非決済セクションロック）
+- edit/page.tsx: collabReadOnlyイベントで参加費セクションのみ編集可
+- terms/pay/page.tsx: await漏れ修正（SSGビルドエラー対策）
+- TSC✓ / next build✓ / Railway Frontend Online確認済み
+
+## 旧稼働基準SHA: `cafcbea2`（前回デプロイ 2026-12-06）
 
 ## Task B 完了記録（2026-12-05）
 
