@@ -1437,6 +1437,8 @@ export interface LiffSubscriptionData {
     name: string;
     description?: string | null;
     monthlyPrice: number;
+    monthlyPriceMale?: number | null;
+    monthlyPriceFemale?: number | null;
     features: string[];
     memberEventPriceMale?: number | null;
     memberEventPriceFemale?: number | null;
@@ -1451,6 +1453,7 @@ export interface LiffSubscriptionData {
   }[];
   activeSubscribedPlanIds: string[];
   memberPricing: { priceMale?: number; priceFemale?: number };
+  memberGender?: string | null;
 }
 
 export interface RefundRecord {

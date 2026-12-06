@@ -68,6 +68,8 @@ export class SubscriptionLiffController {
         name: p.name,
         description: p.description,
         monthlyPrice: p.monthlyPrice,
+        monthlyPriceMale: p.monthlyPriceMale,
+        monthlyPriceFemale: p.monthlyPriceFemale,
         features: p.features,
         memberEventPriceMale: p.memberEventPriceMale,
         memberEventPriceFemale: p.memberEventPriceFemale,
@@ -84,6 +86,7 @@ export class SubscriptionLiffController {
         .filter(s => s.status === 'active')
         .map(s => s.planId),
       memberPricing,
+      memberGender: member.gender,
     };
   }
 
