@@ -183,9 +183,17 @@ export default function EventDetailPage() {
         </div>
 
         {event.collabReadOnly ? (
-          <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500">
-            コラボ先から共有された閲覧専用イベントです
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500">
+              コラボ先から共有された閲覧専用イベントです
+            </p>
+            <Link
+              href={`/admin/events/${eventId}/edit`}
+              className="flex min-h-11 items-center justify-center rounded-lg border border-[#06C755] px-4 py-2 text-sm font-bold text-[#06C755] transition-colors hover:bg-[#06C755]/5"
+            >
+              参加費設定
+            </Link>
+          </div>
         ) : (
           <div>
             <Link
