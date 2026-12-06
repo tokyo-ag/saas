@@ -129,7 +129,31 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 
 ## Next action
 
-競合比較CMSの全検証合格・本番デプロイ完了（2026-12-06）。次のアクションは個別競合のpublished化。
+競合CMS連動・Stripe税込手数料統一・キャッシュ再検証拡張が完了。push・デプロイ実行中（2026-12-06）。
+
+### 未push変更（このセッションで実装・テスト完了）
+
+**commit f6ec3df6（前セッション）:**
+- `pricing/page.tsx`: カード 3.96%/4.86%, サブスク 4.73%/5.43%, PayPay 4.378%/5.278% に修正
+- `actions.ts`: /pricing も再検証対象追加、RevalidateResult を返却（エラー可視化）
+- `[id]/page.tsx`: InfoTab/PlansTab/FeaturesTab 全タブに再検証追加・失敗をUI表示
+
+**このセッションの追加実装（未コミット）:**
+- `frontend/src/lib/competitor-fees.ts`（新規）: 公開済み競合の手数料をFeeSimulator用に変換
+- `frontend/src/components/FeeSimulator.tsx`: 競合ハードコード廃止→CMS連動props受け取りに刷新
+- `frontend/src/app/pricing/page.tsx`: ISR(86400)+CMS取得+FeeSimulator連携+消費税注釈追加
+- `frontend/src/app/compare/page.tsx`: 同上CMS→FeeSimulator連携
+- `frontend/src/app/superadmin/competitors/[id]/page.tsx`: PaymentFeeSection手数料追加・削除後にもキャッシュ再検証追加（onRevalidate prop）
+
+**全テスト合格（2026-12-06）:**
+- Frontend TSC: エラー0 ✓
+- Backend TSC: エラー0 ✓
+- Backend unit: 308件/23スイート全合格 ✓
+- Playwright E2E: 85件全合格 ✓
+
+**スクリプト（scratchpadに保存）:**
+- `populate_competitors.cjs`: dry-run対応・冪等・12社全社draft・feeRate null除外
+- 実行: `SUPERADMIN_TOKEN=<JWT> node populate_competitors.cjs --dry-run` でDB差分確認後に本番実行
 
 ### 競合比較CMS実装・本番デプロイ完了（2026-12-06）
 

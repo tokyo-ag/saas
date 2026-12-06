@@ -4,6 +4,10 @@ import Link from 'next/link';
 import PublicFooter from '@/components/public/PublicFooter';
 import FeeSimulator from '@/components/FeeSimulator';
 import { SITE_URL } from '@/lib/config';
+import { api } from '@/lib/api';
+import { extractEventAdvanceFees } from '@/lib/competitor-fees';
+
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: '料金プラン',
@@ -33,7 +37,7 @@ const FAQ_ITEMS = [
   { q: 'プランはいつでも変更できますか？', a: 'はい、いつでも変更可能です。アップグレードは即時反映されます。ダウングレードは次回請求サイクルから適用されます。' },
   { q: '支払い方法は何が使えますか？', a: 'クレジットカード（Visa / Mastercard / JCB）がご利用いただけます。Stripeを通じた安全な決済です。' },
   { q: 'フリープランの上限に達したらどうなりますか？', a: '当月のイベント作成（2件）またはメンバー数（50人）が上限に達した場合、新規のイベント作成・メンバー追加ができなくなります。既存のイベントは引き続き管理できます。' },
-  { q: 'COMIU PROの決済手数料はいくらですか？', a: 'COMIU Application Fee（COMIU手数料）は事前決済・手動決済0.9%、サブスク・月謝0.7%です。これとは別にStripe手数料がテナント（運営者）負担となります。2026年4月1日以降、Stripe手数料は消費税課税対象のため、国内カード標準は3.96%（3.6%×1.1）です。COMIU独自の固定手数料・振込手数料はありません。イベント事前決済・手動決済の合計目安は4.86%です。' },
+  { q: 'COMIU PROの決済手数料はいくらですか？', a: 'COMIU Application Fee（COMIU手数料）は事前決済・手動決済0.9%、サブスク・月謝0.7%です。これとは別にStripe手数料がテナント（運営者）負担となります。2026年4月1日以降、Stripe手数料は消費税課税対象のため税込表記となります（国内カード：3.96%、サブスク：4.73%、PayPay：4.378%）。COMIU独自の固定手数料・振込手数料はありません。イベント事前決済の合計目安は4.86%。なお、COMIU手数料の消費税区分は確認中です。ご契約条件により実際の料率が異なる場合があります。' },
   { q: 'PayPayは使えますか？', a: 'PROプランでStripe側のPayPay利用資格を取得済みの団体のみご利用いただけます。資格未取得の場合もカード決済はご利用いただけます。' },
 ];
 
@@ -89,7 +93,16 @@ const PRO_UPGRADE_FEATURES = [
   '会員特典・参加費割引',
 ];
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  // 公開済み競合のイベント事前決済手数料をCMSから取得してFeeSimulatorに渡す
+  let competitorFees: ReturnType<typeof extractEventAdvanceFees> = [];
+  try {
+    const competitors = await api.publicCompetitors.list();
+    competitorFees = extractEventAdvanceFees(competitors);
+  } catch {
+    // 取得失敗時はCOMIUのみ表示（サイレントフォールバック）
+  }
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -301,7 +314,7 @@ export default function PricingPage() {
               </table>
             </div>
             <p className="mt-4 text-xs text-gray-400">
-              ※ Stripe手数料は消費税込みの費用目安です（2026年4月1日以降、Stripe手数料は消費税課税対象）。国内カード標準：3.6%×1.1＝3.96%、サブスク：(3.6%+0.7%)×1.1＝4.73%（Stripe Billing追加手数料込み）、PayPay：3.98%×1.1＝4.378%。国際カードは別途Stripeの利用条件をご確認ください。
+              ※ 合計目安の計算式：Stripe手数料（消費税込み）＋ COMIU手数料。2026年4月1日以降、Stripe決済手数料は消費税課税対象のため税込表記（国内カード：3.6%×1.1＝3.96%、サブスク：(3.6%+Billing 0.7%)×1.1＝4.73%、PayPay：3.98%×1.1＝4.378%）。COMIU手数料の消費税区分は現在確認中です。ご契約の条件・為替レート・国際カード等により実際の手数料率が異なる場合があります。
             </p>
           </div>
 
@@ -324,7 +337,7 @@ export default function PricingPage() {
             <p className="text-sm text-gray-500 text-center mb-6">
               イベント売上に対する決済手数料を主要サービスと比較できます。
             </p>
-            <FeeSimulator applicationFeeRate={0.009} />
+            <FeeSimulator applicationFeeRate={0.009} competitorServices={competitorFees} />
           </div>
 
           {/* フッターCTA */}

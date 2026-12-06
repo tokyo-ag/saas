@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { api, Competitor } from '@/lib/api';
 import FeeSimulator from '@/components/FeeSimulator';
+import { extractEventAdvanceFees } from '@/lib/competitor-fees';
 
 export const revalidate = 86400;
 
@@ -46,6 +47,9 @@ export default async function ComparePage() {
   } catch {
     // empty list on error
   }
+
+  // 公開済み競合の手数料データをシミュレーターに渡す（下書き・未確認は除外済み）
+  const competitorFees = extractEventAdvanceFees(competitors);
 
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -127,7 +131,7 @@ export default async function ComparePage() {
             売上金額を入力すると各サービスの手数料と振込額を試算できます。
             放課後ばすけはStripe 3.96%（税込）+ プラットフォーム 0.9% = 合計4.86%（イベント事前決済標準）です。
           </p>
-          <FeeSimulator applicationFeeRate={0.009} title="決済手数料シミュレーター" />
+          <FeeSimulator applicationFeeRate={0.009} title="決済手数料シミュレーター" competitorServices={competitorFees} />
         </section>
 
         {/* よくある質問 */}

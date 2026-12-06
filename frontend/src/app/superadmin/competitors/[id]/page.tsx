@@ -287,7 +287,7 @@ function PlansTab({ competitor, onSaved }: { competitor: Competitor; onSaved: ()
               <button onClick={() => handleDeletePlan(plan.id)} className="text-sm text-red-500 hover:underline">削除</button>
             </div>
           </div>
-          {expandedPlan === plan.id && <PaymentFeeSection competitor={competitor} plan={plan} onSaved={onSaved} />}
+          {expandedPlan === plan.id && <PaymentFeeSection competitor={competitor} plan={plan} onSaved={onSaved} onRevalidate={triggerRevalidate} />}
         </div>
       ))}
 
@@ -356,7 +356,7 @@ function PlansTab({ competitor, onSaved }: { competitor: Competitor; onSaved: ()
   );
 }
 
-function PaymentFeeSection({ competitor, plan, onSaved }: { competitor: Competitor; plan: CompetitorPlan; onSaved: () => void }) {
+function PaymentFeeSection({ competitor, plan, onSaved, onRevalidate }: { competitor: Competitor; plan: CompetitorPlan; onSaved: () => void; onRevalidate: () => Promise<void> }) {
   const [addingFee, setAddingFee] = useState(false);
   const [feeForm, setFeeForm] = useState({
     paymentType: 'card' as PaymentTypeKey,
@@ -396,6 +396,7 @@ function PaymentFeeSection({ competitor, plan, onSaved }: { competitor: Competit
       });
       setAddingFee(false);
       onSaved();
+      await onRevalidate();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : '保存に失敗しました');
     } finally {
@@ -408,6 +409,7 @@ function PaymentFeeSection({ competitor, plan, onSaved }: { competitor: Competit
     try {
       await api.superadmin.deletePaymentFee(competitor.id, plan.id, feeId);
       onSaved();
+      await onRevalidate();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : '削除に失敗しました');
     }
