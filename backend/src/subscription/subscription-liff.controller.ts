@@ -101,7 +101,7 @@ export class SubscriptionLiffController {
     const [tenant, plan, member] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
-        select: { stripeAccountId: true, paymentMode: true, plan: true, paypayEnabled: true, paypayWanted: true },
+        select: { stripeAccountId: true, paymentMode: true },
       }),
       this.prisma.subscriptionPlan.findFirst({
         where: { id: planId, tenantId, active: true, deletedAt: null },
@@ -135,11 +135,6 @@ export class SubscriptionLiffController {
     const feeConfig = await this.appFee.getEffectiveFeeConfig(tenantId, 'subscription');
     const applicationFeePercent = feeConfig.enabled ? feeConfig.feeRate : undefined;
 
-    const paymentMethodTypes: string[] | undefined =
-      tenant.plan === 'pro' && tenant.paypayEnabled && tenant.paypayWanted
-        ? ['card', 'paypay']
-        : undefined;
-
     const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
     const session = await this.stripe.createSubscriptionCheckoutSession(
       tenant.stripeAccountId,
@@ -151,7 +146,6 @@ export class SubscriptionLiffController {
         successUrl: `${frontendUrl}/liff/${tenantId}/subscriptions?success=1`,
         cancelUrl: `${frontendUrl}/liff/${tenantId}/subscriptions`,
         applicationFeePercent,
-        paymentMethodTypes,
       },
     );
 
