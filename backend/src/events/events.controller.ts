@@ -11,7 +11,6 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AdminOrMobileManageGuard } from '../auth/admin-or-mobile-manage.guard';
@@ -44,8 +43,7 @@ export class EventsController {
   update(
     @TenantId() tenantId: string,
     @Param('eventId') eventId: string,
-    @Body(new ValidationPipe({ whitelist: true, transform: true, skipMissingProperties: true }))
-    dto: UpdateEventDto,
+    @Body() dto: UpdateEventDto,
   ) {
     return this.eventsService.update(tenantId, eventId, dto);
   }
