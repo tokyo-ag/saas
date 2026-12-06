@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { api, LiffSubscriptionData } from '@/lib/api';
 import { initLiff, loginIfNeeded, syncLiffApiToken } from '@/lib/liff';
-import { useLiffTheme } from '@/components/liff/LiffThemeProvider';
+import { useLiffTheme, readableTextColor } from '@/components/liff/LiffThemeProvider';
 
 type MySubscription = LiffSubscriptionData['mySubscriptions'][number];
 
@@ -20,7 +20,7 @@ export default function LiffSubscriptionsPage() {
   const searchParams = useSearchParams();
   const theme = useLiffTheme();
   const bg = theme.accentColor ?? '#3b82f6';
-  const textColor = '#ffffff';
+  const textColor = readableTextColor(bg);
 
   const [data, setData] = useState<LiffSubscriptionData | null>(null);
   const [loading, setLoading] = useState(true);
