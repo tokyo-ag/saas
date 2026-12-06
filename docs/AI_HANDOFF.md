@@ -121,16 +121,41 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 - **DTOバリデーション**: POST /api/admin/comiu-pay/links, /api/admin/subscriptions/plans, /api/admin/refunds, PUT /api/superadmin/fee-configs → 認証なし時に全て`{"statusCode":401,"message":"認証が必要です"}`（Guardが先行動作、ValidationPipe設定正常）
 - **【未検証】**: 手動決済リンク発行の実際の操作（Stripe Connect/認証が必要）、サブスクプラン作成・編集の実操作、Application Fee設定画面の表示・操作、返金管理画面の表示、既存イベント予約フロー、LINE/LIFF認証フロー。認証付き画面の実操作はすべて本番ログイン環境が必要。
 
-## 現在の稼働基準SHA: `7020918b`
+## 現在の稼働基準SHA: `03a3b971`
 
 **正常稼働確認日**: 2026-12-06  
-**デプロイID**: Frontend `bd481e1e` / Backend `79a3b6ef`（GitHub push自動デプロイ）
+**push SHA**: `03a3b971` (fix: 競合比較ページSEO修正) / 競合CMS実装: `300d95f3`
+**デプロイID**: Frontend `bdf279d2` / Backend `2fa2efb1`（GitHub push自動デプロイ）
 
 ## Next action
 
-競合比較CMSの実装が全完了（ローカル・検証用DB）。本番デプロイには別途承認が必要。
+競合比較CMSの全検証合格・本番デプロイ完了（2026-12-06）。次のアクションは個別競合のpublished化。
 
-### 競合比較CMS実装（ローカル検証完了・未デプロイ・2026-12-06）
+### 競合比較CMS実装・本番デプロイ完了（2026-12-06）
+
+**本番稼働確認（2026-12-06）:**
+- Frontend Online ✓ (https://comiu.link)
+- Backend Online ✓ (https://comiu.up.railway.app)
+- マイグレーション `20261206100000_add_competitor_cms` 適用済み ✓
+  - 確認: `GET /api/public/competitors → []`, `/api/public/feature-definitions → 5カテゴリ30件`
+- `/compare` 200 ✓（全12社draft→「準備中」）、noindex確認 ✓
+- `/pricing` 200 ✓（FeeSimulator 4.5%計算）
+- `REVALIDATE_SECRET` Railway Frontend設定済み ✓
+
+**競合12社は全て draft 状態。公開手順:**
+1. `/superadmin/competitors` にログイン
+2. 各社の公式情報・料金・出典を確認
+3. 個別に `status=published` に変更
+4. `/api/revalidate` POST で `/compare` のキャッシュを更新
+
+**競合公開後の変化:**
+- `/compare` noindexが解除される（`generateMetadata`でpublished >0 を検出）
+- `/compare/[slug]` ページが生成される
+- sitemap.xml に `/compare` と `/compare/[slug]` が追加される
+
+---
+
+### 旧: 競合比較CMS実装（ローカル検証完了・未デプロイ・2026-12-06）
 
 **概要:** 競合12社（Lステップ/エルメ/Peatix/メンバーペイ/サブスクライン/SelectType/STORES予約/RESERVA/Sgrum/hacomono/Wix/ペライチ）の機能比較CMSを実装。
 
