@@ -428,8 +428,23 @@ export default function EventForm({
     priceMale: initial?.priceMale?.toString() ?? '0',
     priceFemale: initial?.priceFemale?.toString() ?? '0',
     advancePrice: initial?.advancePrice?.toString() ?? '',
-    advancePriceMale: (initial as { advancePriceMale?: number | null } | undefined)?.advancePriceMale?.toString() ?? '',
-    advancePriceFemale: (initial as { advancePriceFemale?: number | null } | undefined)?.advancePriceFemale?.toString() ?? '',
+    advancePriceMale: (() => {
+      const v = (initial as { advancePriceMale?: number | null } | undefined)?.advancePriceMale;
+      if (v != null) return v.toString();
+      // 男女別モードで未設定なら参加費（男性）で補完
+      const priceMode = initial?.priceMale != null ? 'gender' : 'same';
+      const paymentTiming = (initial as { paymentTiming?: string } | undefined)?.paymentTiming ?? 'onsite';
+      if (priceMode === 'gender' && paymentTiming !== 'onsite' && initial?.priceMale != null) return initial.priceMale.toString();
+      return '';
+    })(),
+    advancePriceFemale: (() => {
+      const v = (initial as { advancePriceFemale?: number | null } | undefined)?.advancePriceFemale;
+      if (v != null) return v.toString();
+      const priceMode = initial?.priceFemale != null ? 'gender' : 'same';
+      const paymentTiming = (initial as { paymentTiming?: string } | undefined)?.paymentTiming ?? 'onsite';
+      if (priceMode === 'gender' && paymentTiming !== 'onsite' && initial?.priceFemale != null) return initial.priceFemale.toString();
+      return '';
+    })(),
     advanceDiscountEnabled: (initial as { advanceDiscountEnabled?: boolean } | undefined)?.advanceDiscountEnabled ?? false,
     paymentTiming: (initial?.paymentTiming ?? 'onsite') as 'onsite' | 'prepay' | 'both',
     paymentNotifyEnabled: (initial as { paymentNotifyEnabled?: boolean } | undefined)?.paymentNotifyEnabled ?? false,
@@ -762,8 +777,12 @@ export default function EventForm({
       priceMale: form.priceMode === 'gender' ? numOrNull(form.priceMale) : null,
       priceFemale: form.priceMode === 'gender' ? numOrNull(form.priceFemale) : null,
       advancePrice: form.paymentTiming !== 'onsite' && form.advancePrice !== '' ? numOrNull(form.advancePrice) : null,
-      advancePriceMale: form.paymentTiming !== 'onsite' && form.priceMode === 'gender' && form.advancePriceMale !== '' ? numOrNull(form.advancePriceMale) : null,
-      advancePriceFemale: form.paymentTiming !== 'onsite' && form.priceMode === 'gender' && form.advancePriceFemale !== '' ? numOrNull(form.advancePriceFemale) : null,
+      advancePriceMale: form.paymentTiming !== 'onsite' && form.priceMode === 'gender'
+        ? numOrNull(form.advancePriceMale !== '' ? form.advancePriceMale : form.priceMale)
+        : null,
+      advancePriceFemale: form.paymentTiming !== 'onsite' && form.priceMode === 'gender'
+        ? numOrNull(form.advancePriceFemale !== '' ? form.advancePriceFemale : form.priceFemale)
+        : null,
       advanceDiscountEnabled: form.paymentTiming !== 'onsite' && form.advanceDiscountEnabled,
       paymentRequired: form.paymentTiming === 'prepay' || form.paymentTiming === 'both',
       paymentTiming: form.paymentTiming,
