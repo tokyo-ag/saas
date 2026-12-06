@@ -127,9 +127,15 @@ vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の
 **push SHA**: `03a3b971` (fix: 競合比較ページSEO修正) / 競合CMS実装: `300d95f3`
 **デプロイID**: Frontend `bdf279d2` / Backend `2fa2efb1`（GitHub push自動デプロイ）
 
+## 現在の稼働基準SHA: `fa714222`
+
+**正常稼働確認日**: 2026-12-06  
+**push SHA**: `fa714222` (feat: 競合CMS連動FeeSimulator・Stripe税込手数料統一・キャッシュ再検証拡張)  
+**デプロイID**: Frontend `1f23409a` / Backend `saas` ● Online（GitHub push自動デプロイ）
+
 ## Next action
 
-競合CMS連動・Stripe税込手数料統一・キャッシュ再検証拡張が完了。push・デプロイ実行中（2026-12-06）。
+競合12社のCMS登録・公開（要ユーザー承認）。
 
 ### 未push変更（このセッションで実装・テスト完了）
 
