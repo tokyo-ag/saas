@@ -87,7 +87,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       return Promise.reject(new Error('Unauthorized'));
     }
     const err = await res.json().catch(() => ({ message: res.statusText }));
-    const error = new Error(err.message ?? 'Request failed') as Error & {
+    const rawMsg = err.message;
+    const msgStr = Array.isArray(rawMsg) ? rawMsg.join('; ') : (rawMsg ?? 'Request failed');
+    const error = new Error(msgStr) as Error & {
       status?: number;
     };
     error.status = res.status;

@@ -50,12 +50,33 @@ export class ErrorLogFilter implements ExceptionFilter {
         .catch((err) => this.logger.error('ErrorLog save failed', err));
     }
 
+    // ValidationPipeが配列メッセージを返す場合、exception.messageが
+    // "Bad Request Exception"（クラス名）になる問題を回避し、
+    // 実際のバリデーションエラーを返す
+    let userMessage: string;
+    if (exception instanceof HttpException) {
+      const response = exception.getResponse();
+      if (typeof response === 'object' && response !== null) {
+        const msg = (response as Record<string, unknown>).message;
+        if (Array.isArray(msg)) {
+          userMessage = msg.join('; ');
+        } else if (typeof msg === 'string') {
+          userMessage = msg;
+        } else {
+          userMessage = exception.message;
+        }
+      } else if (typeof response === 'string') {
+        userMessage = response;
+      } else {
+        userMessage = exception.message;
+      }
+    } else {
+      userMessage = 'Internal server error';
+    }
+
     res.status(status).json({
       statusCode: status,
-      message:
-        exception instanceof HttpException
-          ? exception.message
-          : 'Internal server error',
+      message: userMessage,
     });
   }
 }
