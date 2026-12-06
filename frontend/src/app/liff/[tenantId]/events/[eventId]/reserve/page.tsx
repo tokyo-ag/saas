@@ -755,25 +755,46 @@ function ReservePageInner() {
               <div className="w-full rounded-2xl border border-gray-200 bg-white p-4">
                 <p className="text-sm font-bold text-gray-700 mb-3">支払い方法を選択</p>
                 <div className="flex flex-col gap-2">
-                  {[
-                    { value: 'advance' as const, label: '事前決済（オンライン支払い）', sub: event.advancePrice != null ? `¥${event.advancePrice.toLocaleString('ja-JP')}` : undefined },
-                    { value: 'door' as const, label: '当日払い', sub: `¥${event.price.toLocaleString('ja-JP')}` },
-                  ].map(({ value, label, sub }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setPaymentChoice(value)}
-                      className={`flex items-center justify-between w-full rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
-                        paymentChoice === value
-                          ? 'border-transparent text-white'
-                          : 'border-gray-200 text-gray-700 bg-white'
-                      }`}
-                      style={paymentChoice === value ? { backgroundColor: solidAccentColor } : {}}
-                    >
-                      <span>{label}</span>
-                      {sub && <span className="text-xs opacity-80">{sub}</span>}
-                    </button>
-                  ))}
+                  {(() => {
+                    // 事前決済料金：性別別 → 一律の順で優先
+                    const gender = profile?.gender;
+                    let advPrice: number | undefined;
+                    if (event.advancePriceMale != null && event.advancePriceFemale != null) {
+                      advPrice = gender === '男性' ? event.advancePriceMale
+                        : gender === '女性' ? event.advancePriceFemale
+                        : Math.max(event.advancePriceMale, event.advancePriceFemale);
+                    } else if (event.advancePrice != null) {
+                      advPrice = event.advancePrice;
+                    }
+                    // 当日払い料金：性別別 → 一律の順で優先
+                    let doorPrice: number;
+                    if (event.priceMale != null && event.priceFemale != null) {
+                      doorPrice = gender === '男性' ? event.priceMale
+                        : gender === '女性' ? event.priceFemale
+                        : Math.max(event.priceMale, event.priceFemale);
+                    } else {
+                      doorPrice = event.price;
+                    }
+                    return [
+                      { value: 'advance' as const, label: '事前決済（オンライン支払い）', sub: advPrice != null ? `¥${advPrice.toLocaleString('ja-JP')}` : undefined },
+                      { value: 'door' as const, label: '当日払い', sub: `¥${doorPrice.toLocaleString('ja-JP')}` },
+                    ].map(({ value, label, sub }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setPaymentChoice(value)}
+                        className={`flex items-center justify-between w-full rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
+                          paymentChoice === value
+                            ? 'border-transparent text-white'
+                            : 'border-gray-200 text-gray-700 bg-white'
+                        }`}
+                        style={paymentChoice === value ? { backgroundColor: solidAccentColor } : {}}
+                      >
+                        <span>{label}</span>
+                        {sub && <span className="text-xs opacity-80">{sub}</span>}
+                      </button>
+                    ));
+                  })()}
                 </div>
               </div>
             )}
