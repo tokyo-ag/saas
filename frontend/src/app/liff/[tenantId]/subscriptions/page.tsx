@@ -33,6 +33,7 @@ export default function LiffSubscriptionsPage() {
   const [savingGender, setSavingGender] = useState(false);
 
   const success = searchParams.get('success');
+  const highlightPlanId = searchParams.get('plan');
 
   useEffect(() => {
     initLiff()
@@ -210,8 +211,9 @@ export default function LiffSubscriptionsPage() {
           <div className="space-y-3">
             {plans.map(plan => {
               const isSubscribed = activeSubscribedPlanIds.includes(plan.id);
+              const isHighlighted = highlightPlanId === plan.id;
               return (
-                <div key={plan.id} className={`bg-white rounded-xl border p-4 ${isSubscribed ? 'border-green-300 bg-green-50' : ''}`}>
+                <div key={plan.id} className={`bg-white rounded-xl border p-4 ${isSubscribed ? 'border-green-300 bg-green-50' : isHighlighted ? 'border-2' : ''}`} style={isHighlighted ? { borderColor: bg } : undefined}>
                   {isSubscribed && (
                     <div className="text-xs text-green-700 font-medium mb-2 flex items-center gap-1">
                       <span>✓</span> 加入中

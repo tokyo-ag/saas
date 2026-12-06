@@ -131,13 +131,22 @@ function PlanForm({
   );
 }
 
-function PlansTab() {
+function PlansTab({ liffJoinUrl }: { liffJoinUrl?: string | null }) {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [toastShow, setToastShow] = useState(false);
+  const [copiedPlanId, setCopiedPlanId] = useState<string | null>(null);
+
+  function copyPlanUrl(planId: string) {
+    if (!liffJoinUrl) return;
+    const url = `${liffJoinUrl}?plan=${planId}`;
+    navigator.clipboard.writeText(url).catch(() => {});
+    setCopiedPlanId(planId);
+    setTimeout(() => setCopiedPlanId(null), 2000);
+  }
 
   function showToast() {
     setToastShow(true);
@@ -230,6 +239,14 @@ function PlansTab() {
                 <div className="mt-2 text-xs text-gray-400">
                   加入者数: {plan.activeSubscriberCount ?? 0}人
                 </div>
+                {liffJoinUrl && (
+                  <button
+                    onClick={() => copyPlanUrl(plan.id)}
+                    className="mt-2 text-xs text-blue-600 hover:underline flex items-center gap-1"
+                  >
+                    {copiedPlanId === plan.id ? 'コピーしました' : '加入URLをコピー'}
+                  </button>
+                )}
               </div>
               <div className="flex gap-2 shrink-0">
                 <button
@@ -517,7 +534,7 @@ export default function SubscriptionsSettingsPage() {
         ))}
       </div>
 
-      {tab === 'plans' && <PlansTab />}
+      {tab === 'plans' && <PlansTab liffJoinUrl={liffJoinUrl} />}
       {tab === 'members' && <MembersTab />}
       {tab === 'invoices' && <InvoicesTab />}
     </div>
