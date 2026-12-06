@@ -372,6 +372,7 @@ export default function EventForm({
   simplified,
   hideLevel,
   hideLineNotify,
+  collabPaymentOnly,
   onSaved,
   onDeleted,
   onCancel,
@@ -380,6 +381,7 @@ export default function EventForm({
   simplified?: boolean;
   hideLevel?: boolean;
   hideLineNotify?: boolean;
+  collabPaymentOnly?: boolean;
   onSaved?: () => void;
   onDeleted?: () => void;
   onCancel?: () => void;
@@ -838,6 +840,11 @@ export default function EventForm({
   return (
     <form onSubmit={handleSubmit} className={`grid max-w-6xl grid-cols-1 items-start gap-6 ${simplified ? '' : 'xl:grid-cols-[minmax(0,672px)_minmax(360px,1fr)]'}`}>
       <div className="space-y-7 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6">
+      {collabPaymentOnly && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
+          コラボイベントの<strong>参加費・決済設定のみ</strong>変更できます。開催日時・場所・定員はコラボ元団体から共有されています。
+        </div>
+      )}
       {upgradeRequired && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           フリープランの上限に達しました。
@@ -847,7 +854,7 @@ export default function EventForm({
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
       {/* 公開設定 */}
-      <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${
+      <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${collabPaymentOnly ? 'pointer-events-none opacity-40' : ''} ${
         form.status === 'open' ? 'border-[#06C755]/40 bg-[#06C755]/5' : 'border-gray-200 bg-gray-50'
       }`}>
         <div>
@@ -869,7 +876,7 @@ export default function EventForm({
         </select>
       </div>
 
-      <Section title="基本情報">
+      <Section title="基本情報" locked={collabPaymentOnly}>
         <Field label="カテゴリ（複数選択可）">
           <div className="flex flex-wrap gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
             <button
@@ -1095,7 +1102,7 @@ export default function EventForm({
         </Field>
       </Section>
 
-      <Section title="画像">
+      <Section title="画像" locked={collabPaymentOnly}>
         <Field label="バナー画像">
           {form.imageUrl && <img src={imgUrl(form.imageUrl, API_URL)!} alt="" className="mb-2 w-full rounded-lg border border-gray-200 object-cover aspect-[4/5]" />}
           <UploadButton uploading={uploading} onUpload={async (file) => set('imageUrl', await uploadFile(file))} setUploading={setUploading} setError={setError} />
@@ -1103,7 +1110,7 @@ export default function EventForm({
         </Field>
       </Section>
 
-      <Section title="日時と場所">
+      <Section title="日時と場所" locked={collabPaymentOnly}>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="開始日時" required>
             <div className="grid grid-cols-[1fr_140px] gap-2">
@@ -1329,7 +1336,7 @@ export default function EventForm({
       )}
 
       <>
-      <Section title="定員">
+      <Section title="定員" locked={collabPaymentOnly}>
         <RadioGroup
           value={form.capacityMode}
           onChange={(value) => set('capacityMode', value)}
@@ -1372,7 +1379,7 @@ export default function EventForm({
       </Section>
 
       {!hideLineNotify && (
-      <Section title="通知">
+      <Section title="通知" locked={collabPaymentOnly}>
         {/* 予約完了時の通知 */}
         <div className="space-y-2">
           <p className="text-sm font-medium text-gray-700">予約完了時</p>

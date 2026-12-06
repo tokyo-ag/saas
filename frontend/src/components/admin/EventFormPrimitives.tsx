@@ -1,10 +1,13 @@
 'use client';
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, locked, children }: { title: string; locked?: boolean; children: React.ReactNode }) {
   return (
-    <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
-      {children}
+    <section className={`space-y-4 ${locked ? 'pointer-events-none' : ''}`}>
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+        {title}
+        {locked && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-normal text-gray-400">コラボ共有・変更不可</span>}
+      </h2>
+      <div className={locked ? 'opacity-40 select-none' : ''}>{children}</div>
     </section>
   );
 }

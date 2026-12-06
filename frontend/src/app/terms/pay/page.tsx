@@ -35,7 +35,7 @@ async function fetchCurrentTos(): Promise<TosVersion | null> {
     });
     if (res.status === 404) return null;
     if (!res.ok) return null;
-    return res.json();
+    return await res.json();
   } catch {
     return null;
   }

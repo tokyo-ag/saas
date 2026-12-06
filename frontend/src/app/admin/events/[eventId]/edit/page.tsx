@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { api, Event } from '@/lib/api';
 import EventForm from '@/components/admin/EventForm';
 
@@ -23,9 +22,9 @@ export default function EditEventPage() {
   if (!event) return <div className="text-red-500 py-12 text-center">イベントが見つかりません</div>;
   if (event.collabReadOnly) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-6 text-center">
-        <p className="text-sm font-medium text-gray-600">コラボ先から共有されたイベントは編集できません。</p>
-        <Link href={`/admin/events/${eventId}`} className="mt-4 inline-block text-sm font-bold text-[#06C755]">詳細に戻る</Link>
+      <div>
+        <h2 className="text-2xl font-bold text-gray-900 mb-6">参加費・決済設定</h2>
+        <EventForm initial={event} collabPaymentOnly onSaved={() => router.push(`/admin/events/${eventId}`)} onCancel={() => router.push(`/admin/events/${eventId}`)} />
       </div>
     );
   }
