@@ -125,7 +125,7 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    update: (id: string, data: EventInput) =>
+    update: (id: string, data: EventInput | Partial<EventInput>) =>
       request<Event>(`/admin/events/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),

@@ -397,6 +397,7 @@ export default function EventForm({
   const [tenantReserveActionStyle, setTenantReserveActionStyle] = useState<'comiu' | 'line'>('comiu');
   const [tokyoExpanded, setTokyoExpanded] = useState(false);
   const [tamaExpanded, setTamaExpanded] = useState(false);
+  const [stripeConnected, setStripeConnected] = useState(false);
   const isLineConfigured = !!tenant?.lineConfigured;
   const isFone = tenant?.code === '45801967';
   const initialHeldAt = toLocalDatetimeValue(initial?.heldAt);
@@ -468,6 +469,9 @@ export default function EventForm({
       setTenant(tenantData);
       setIsFreePlan(tenantData.plan === 'free');
       setIsPro(tenantData.plan === 'pro');
+    }).catch(() => {});
+    api.tenant.connectStatus().then((s) => {
+      setStripeConnected(s.chargesEnabled && s.payoutsEnabled);
     }).catch(() => {});
     api.publicPages.list().then((pages) => {
       const first = pages[0];
@@ -784,11 +788,25 @@ export default function EventForm({
       tags: normalizeEventTags(form.tags),
     };
 
+    const payload = collabPaymentOnly ? {
+      price: body.price,
+      priceMale: body.priceMale,
+      priceFemale: body.priceFemale,
+      paymentRequired: body.paymentRequired,
+      paymentTiming: body.paymentTiming,
+      advancePrice: body.advancePrice,
+      advancePriceMale: body.advancePriceMale,
+      advancePriceFemale: body.advancePriceFemale,
+      advanceDiscountEnabled: body.advanceDiscountEnabled,
+      paymentNotifyEnabled: body.paymentNotifyEnabled,
+      paymentNotifyTemplate: body.paymentNotifyTemplate,
+    } : body;
+
     try {
       if (initial) {
-        await api.events.update(initial.id, body);
+        await api.events.update(initial.id, payload);
       } else {
-        await api.events.create(body);
+        await api.events.create(payload as Parameters<typeof api.events.create>[0]);
       }
       if (onSaved) onSaved();
       else { router.refresh(); router.push('/admin/events'); }
@@ -814,7 +832,7 @@ export default function EventForm({
     }
   }
 
-  const showStripe = form.paymentTiming !== 'onsite' && (
+  const showStripe = !stripeConnected && form.paymentTiming !== 'onsite' && (
     form.priceMode === 'same' ? Number(form.price) > 0 : Number(form.priceMale) > 0 || Number(form.priceFemale) > 0
   );
   const hasDescriptionContent = form.descriptionMode === 'gender'
