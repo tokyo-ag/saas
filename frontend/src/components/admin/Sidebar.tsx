@@ -34,6 +34,7 @@ export default function Sidebar() {
     { href: '/admin/mobile-manage', label: '超簡単モバイル管理', icon: 'M' },
     { href: '/admin/comiu-pay', label: 'COMIU PAY', icon: '¥' },
     { href: '/admin/subscriptions', label: 'サブスク会員', icon: '月' },
+    ...(tenant?.code === '45801967' ? [{ href: '/admin/line-marketing', label: 'LINEマーケティング', icon: 'L' }] : []),
     { href: '/admin/settings', label: '設定', icon: 'S' },
   ];
 

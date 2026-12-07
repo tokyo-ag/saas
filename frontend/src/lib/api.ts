@@ -780,6 +780,29 @@ export const api = {
     get: (slug: string) => request<Competitor>(`/public/competitors/${slug}`),
     featureDefinitions: () => request<CompetitorFeatureCategory[]>('/public/feature-definitions'),
   },
+  lineMarketing: {
+    scenarios: () => request<LineScenario[]>('/admin/line-marketing/scenarios'),
+    getScenario: (id: string) => request<LineScenario>(`/admin/line-marketing/scenarios/${id}`),
+    createScenario: (data: CreateLineScenarioInput) => request<LineScenario>('/admin/line-marketing/scenarios', { method: 'POST', body: JSON.stringify(data) }),
+    updateScenario: (id: string, data: Partial<CreateLineScenarioInput>) => request<LineScenario>(`/admin/line-marketing/scenarios/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deleteScenario: (id: string) => request<void>(`/admin/line-marketing/scenarios/${id}`, { method: 'DELETE' }),
+    stats: (questionId: string) => request<LineMarketingStats>(`/admin/line-marketing/stats/${questionId}`),
+    sessions: (limit?: number) => request<LineChatSession[]>(`/admin/line-marketing/sessions${limit ? `?limit=${limit}` : ''}`),
+    members: (params?: { consentOnly?: boolean; limit?: number }) => {
+      const q = new URLSearchParams(Object.entries(params ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+      return request<LineMarketingMember[]>(`/admin/line-marketing/members${q ? `?${q}` : ''}`);
+    },
+    updateConsent: (lineUserId: string, consent: boolean) => request<void>(`/admin/line-marketing/members/${encodeURIComponent(lineUserId)}/consent`, { method: 'PATCH', body: JSON.stringify({ consent }) }),
+  },
+  lineBlast: {
+    list: () => request<LineBlast[]>('/admin/line-blast'),
+    get: (id: string) => request<LineBlast>(`/admin/line-blast/${id}`),
+    create: (data: CreateLineBlastInput) => request<LineBlast>('/admin/line-blast', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<CreateLineBlastInput>) => request<LineBlast>(`/admin/line-blast/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    remove: (id: string) => request<void>(`/admin/line-blast/${id}`, { method: 'DELETE' }),
+    preview: (filter: BlastFilter) => request<{ count: number; sample: string[] }>('/admin/line-blast/preview', { method: 'POST', body: JSON.stringify({ filter }) }),
+    execute: (id: string) => request<{ sent: number; failed: number }>(`/admin/line-blast/${id}/execute`, { method: 'POST' }),
+  },
 };
 
 // ---- 型定義 ----
@@ -2310,4 +2333,96 @@ export function formatDateShort(dateStr: string): string {
     minute: '2-digit',
     timeZone: 'Asia/Tokyo',
   });
+}
+
+export interface ScenarioNode {
+  id: string;
+  type: 'question' | 'message' | 'redirect' | 'end' | 'profile_question' | 'consent';
+  text: string;
+  quickReplies?: { label: string; value: string; nextNodeId?: string; redirectUrl?: string }[];
+  questionId?: string;
+  skipIfAnswered?: boolean;
+  redirectUrl?: string;
+  consentType?: string;
+  profileField?: string;
+  nextNodeId?: string | null;
+}
+
+export interface LineScenario {
+  id: string;
+  name: string;
+  enabled: boolean;
+  triggerType: string;
+  triggerValue: string | null;
+  nodes: ScenarioNode[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateLineScenarioInput {
+  name: string;
+  enabled?: boolean;
+  triggerType: string;
+  triggerValue?: string;
+  nodes: ScenarioNode[];
+}
+
+export interface LineChatSession {
+  id: string;
+  lineUserId: string;
+  scenarioId: string;
+  currentNodeId: string;
+  answers: Record<string, string>;
+  completedAt: string | null;
+  createdAt: string;
+  scenario: { name: string };
+}
+
+export interface LineMarketingStats {
+  question: { id: string; label: string; type: string; options?: string[] };
+  counts: Record<string, number>;
+  totalResponded: number;
+}
+
+export interface LineMarketingMember {
+  id: string;
+  lineDisplayName: string | null;
+  linePictureUrl: string | null;
+  name: string | null;
+  grade: string | null;
+  gender: string | null;
+  customAnswers: Record<string, string | string[]> | null;
+  lineMarketingConsent: boolean;
+  lineMarketingOptOutAt: string | null;
+  createdAt: string;
+  _count: { reservations: number };
+}
+
+export interface LineBlast {
+  id: string;
+  name: string;
+  filter: BlastFilter;
+  message: { type: string; text?: string; altText?: string; contents?: unknown };
+  status: string;
+  targetCount: number | null;
+  sentCount: number | null;
+  failedCount: number | null;
+  sentAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BlastFilter {
+  gender?: string;
+  grade?: string;
+  consentOnly?: boolean;
+  customAnswers?: Record<string, string | string[]>;
+  hasReservation?: boolean;
+  eventId?: string;
+}
+
+export interface CreateLineBlastInput {
+  name: string;
+  filter?: BlastFilter;
+  message: { type: 'text'; text: string } | { type: 'flex'; altText: string; contents: unknown };
 }
