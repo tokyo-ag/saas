@@ -6,15 +6,14 @@ or finishing.
 
 ## Current objective
 
-**タスクA・B・C実装完了・最終検証完了（本番デプロイ承認待ち）**（2026-12-08）
+**タスクA・B・C本番デプロイ完了・受け入れテスト中**（2026-12-08）
 
-- **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み**
-- **タスクB: LINEマーケティング** `feature/line-marketing`実装完了（最新commit `20ae57f0`）
-- **タスクC: PRO権限制御・事業者登録・特商法ページ** 実装完了（commits `ecb3c35c`・`1a88b413`・`20ae57f0`）
-  - バックエンドPROガード全面実装・特商法フッターリンク追加
-  - LINEチェックボックス複数選択・Webhookデdup DB永続化・事業者登録websiteUrl自動生成・on-demand revalidation
-  - 本番DBマイグレーション3件・本番デプロイは別途ユーザー承認が必要
-- **正常稼働基準SHA: `9aa5eea4`（2026-12-08）**
+- **タスクA・B・C: 本番デプロイ済み（commit `a78e3acb`、2026-12-08 00:44 JST）**
+  - フロントエンドデプロイID: `fd16fe7d` / バックエンドデプロイID: `18c3764e`
+  - DBマイグレーション3件適用済み（add_line_marketing / add_business_info / add_webhook_dedup）
+  - 受け入れテスト中：事業者登録・LINEマーケティング・PRO権限制御
+  - LINE Webhook設定・本番LINE配信は承認待ち
+- **正常稼働基準SHA: `a78e3acb`（2026-12-08）**
 
 ## Status
 
