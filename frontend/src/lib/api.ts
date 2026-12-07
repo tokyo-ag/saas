@@ -803,6 +803,11 @@ export const api = {
     preview: (filter: BlastFilter) => request<{ count: number; sample: string[] }>('/admin/line-blast/preview', { method: 'POST', body: JSON.stringify({ filter }) }),
     execute: (id: string) => request<{ sent: number; failed: number }>(`/admin/line-blast/${id}/execute`, { method: 'POST' }),
   },
+  businessInfo: {
+    get: () => request<BusinessInfo | null>('/admin/business-info'),
+    upsert: (data: UpsertBusinessInfoInput) => request<BusinessInfo>('/admin/business-info', { method: 'PUT', body: JSON.stringify(data) }),
+    getPublic: (tenantCode: string) => request<PublicBusinessInfo>(`/public/business-info/${tenantCode}`),
+  },
 };
 
 // ---- 型定義 ----
@@ -2426,3 +2431,32 @@ export interface CreateLineBlastInput {
   filter?: BlastFilter;
   message: { type: 'text'; text: string } | { type: 'flex'; altText: string; contents: unknown };
 }
+
+export interface BusinessInfo {
+  id: string;
+  tenantId: string;
+  legalType: string;
+  companyName: string | null;
+  representativeName: string;
+  postalCode: string;
+  prefecture: string;
+  address1: string;
+  address2: string | null;
+  phone: string;
+  email: string;
+  businessCategory: string;
+  serviceDescription: string;
+  websiteUrl: string | null;
+  deliveryInfo: string | null;
+  returnPolicy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type UpsertBusinessInfoInput = Omit<BusinessInfo, 'id' | 'tenantId' | 'createdAt' | 'updatedAt'>;
+
+export type PublicBusinessInfo = Pick<BusinessInfo,
+  'companyName' | 'representativeName' | 'legalType' | 'postalCode' | 'prefecture' |
+  'address1' | 'address2' | 'phone' | 'email' | 'businessCategory' |
+  'serviceDescription' | 'websiteUrl' | 'deliveryInfo' | 'returnPolicy'
+>;

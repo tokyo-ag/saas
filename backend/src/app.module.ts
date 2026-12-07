@@ -27,6 +27,7 @@ import { CompetitorModule } from './competitor/competitor.module';
 import { PayTosModule } from './pay-tos/pay-tos.module';
 import { LineScenarioModule } from './line-scenario/line-scenario.module';
 import { LineBlastModule } from './line-blast/line-blast.module';
+import { BusinessInfoModule } from './business-info/business-info.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -56,6 +57,7 @@ import { LineBlastModule } from './line-blast/line-blast.module';
     PayTosModule,
     LineScenarioModule,
     LineBlastModule,
+    BusinessInfoModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

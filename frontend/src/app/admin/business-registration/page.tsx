@@ -1,0 +1,294 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import type { UpsertBusinessInfoInput, Tenant } from '@/lib/api';
+
+const LEGAL_TYPES = [
+  { value: 'individual', label: '個人' },
+  { value: 'corporation', label: '株式会社・合同会社' },
+  { value: 'npo', label: 'NPO法人・一般社団法人' },
+  { value: 'other', label: 'その他' },
+] as const;
+
+const PREFECTURES = [
+  '北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県',
+  '茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県',
+  '新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県',
+  '静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県',
+  '奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県',
+  '徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県',
+  '熊本県','大分県','宮崎県','鹿児島県','沖縄県',
+];
+
+const emptyForm: UpsertBusinessInfoInput = {
+  legalType: 'individual',
+  companyName: null,
+  representativeName: '',
+  postalCode: '',
+  prefecture: '東京都',
+  address1: '',
+  address2: null,
+  phone: '',
+  email: '',
+  businessCategory: '',
+  serviceDescription: '',
+  websiteUrl: null,
+  deliveryInfo: null,
+  returnPolicy: null,
+};
+
+export default function BusinessRegistrationPage() {
+  const [form, setForm] = useState<UpsertBusinessInfoInput>(emptyForm);
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.tenant.get().then(setTenant).catch(() => {});
+    api.businessInfo.get().then((data) => {
+      if (data) {
+        const { id: _id, tenantId: _tid, createdAt: _c, updatedAt: _u, ...rest } = data as typeof data & { id: string; tenantId: string; createdAt: string; updatedAt: string };
+        void _id; void _tid; void _c; void _u;
+        setForm(rest);
+      }
+    }).catch(() => {});
+  }, []);
+
+  function update(field: keyof UpsertBusinessInfoInput, value: string | null) {
+    setForm((prev) => ({ ...prev, [field]: value || null }));
+    setSaved(false);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.representativeName.trim()) { setError('代表者名は必須です'); return; }
+    if (!form.postalCode.trim()) { setError('郵便番号は必須です'); return; }
+    if (!form.address1.trim()) { setError('住所は必須です'); return; }
+    if (!form.phone.trim()) { setError('電話番号は必須です'); return; }
+    if (!form.email.trim()) { setError('メールアドレスは必須です'); return; }
+    if (!form.serviceDescription.trim()) { setError('サービス内容は必須です'); return; }
+    setSaving(true);
+    setError('');
+    try {
+      await api.businessInfo.upsert(form);
+      setSaved(true);
+    } catch (e: unknown) {
+      setError((e as Error)?.message ?? '保存に失敗しました');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const tenantCode = tenant?.code;
+  const tokushouhouUrl = tenantCode ? `/clubs/${tenantCode}/tokushouhou` : null;
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 space-y-6">
+      <div>
+        <h1 className="text-xl font-bold text-gray-900">事業者登録</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          特定商取引法に基づく表示ページ・COMIU PAY審査に使用します。
+        </p>
+      </div>
+
+      {tokushouhouUrl && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700 flex items-center justify-between">
+          <span>特商法ページ</span>
+          <a href={tokushouhouUrl} target="_blank" rel="noopener noreferrer" className="underline font-medium">
+            {tokushouhouUrl} ↗
+          </a>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+      )}
+      {saved && (
+        <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">保存しました</div>
+      )}
+
+      <form onSubmit={handleSave} className="space-y-5">
+        <fieldset className="rounded-xl border border-gray-200 bg-white p-5 space-y-4">
+          <legend className="text-sm font-semibold text-gray-900 px-1">事業者情報</legend>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">事業者形態 *</label>
+            <select
+              value={form.legalType}
+              onChange={(e) => update('legalType', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            >
+              {LEGAL_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </div>
+
+          {form.legalType !== 'individual' && (
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">法人名・団体名</label>
+              <input
+                value={form.companyName ?? ''}
+                onChange={(e) => update('companyName', e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="例: 株式会社COMIU"
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">代表者名 *</label>
+            <input
+              value={form.representativeName}
+              onChange={(e) => update('representativeName', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="例: 山田 太郎"
+              required
+            />
+          </div>
+        </fieldset>
+
+        <fieldset className="rounded-xl border border-gray-200 bg-white p-5 space-y-4">
+          <legend className="text-sm font-semibold text-gray-900 px-1">住所・連絡先</legend>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">郵便番号 *</label>
+              <input
+                value={form.postalCode}
+                onChange={(e) => update('postalCode', e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="123-4567"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">都道府県 *</label>
+              <select
+                value={form.prefecture}
+                onChange={(e) => update('prefecture', e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              >
+                {PREFECTURES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">住所1（市区町村・番地） *</label>
+            <input
+              value={form.address1}
+              onChange={(e) => update('address1', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="例: 渋谷区道玄坂1-2-3"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">住所2（建物名・部屋番号）</label>
+            <input
+              value={form.address2 ?? ''}
+              onChange={(e) => update('address2', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="例: COMIUビル 4F"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">電話番号 *</label>
+              <input
+                value={form.phone}
+                onChange={(e) => update('phone', e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="03-1234-5678"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">メールアドレス *</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => update('email', e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="info@example.com"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">ウェブサイトURL</label>
+            <input
+              type="url"
+              value={form.websiteUrl ?? ''}
+              onChange={(e) => update('websiteUrl', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="https://example.com"
+            />
+          </div>
+        </fieldset>
+
+        <fieldset className="rounded-xl border border-gray-200 bg-white p-5 space-y-4">
+          <legend className="text-sm font-semibold text-gray-900 px-1">サービス情報（特商法表示）</legend>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">業種・カテゴリ *</label>
+            <input
+              value={form.businessCategory}
+              onChange={(e) => update('businessCategory', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="例: スポーツスクール・バスケットボール教室"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">サービス・商品説明 *</label>
+            <textarea
+              value={form.serviceDescription}
+              onChange={(e) => update('serviceDescription', e.target.value)}
+              rows={4}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm resize-none"
+              placeholder="提供するサービス・商品の内容を記載してください"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">引渡し時期・提供時期</label>
+            <textarea
+              value={form.deliveryInfo ?? ''}
+              onChange={(e) => update('deliveryInfo', e.target.value)}
+              rows={2}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm resize-none"
+              placeholder="例: 予約確定後、イベント当日にサービスを提供します"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">返品・キャンセルポリシー</label>
+            <textarea
+              value={form.returnPolicy ?? ''}
+              onChange={(e) => update('returnPolicy', e.target.value)}
+              rows={3}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm resize-none"
+              placeholder="例: イベント開催7日前までキャンセル可能。返金はStripeを通じて行います。"
+            />
+          </div>
+        </fieldset>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-gray-900 px-6 py-2.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-60"
+          >
+            {saving ? '保存中...' : '保存する'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

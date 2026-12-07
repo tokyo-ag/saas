@@ -1,148 +1,98 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import type { PublicBusinessInfo } from '@/lib/api';
 
-import { SITE_URL, API_URL } from '@/lib/config';
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://api.comiu.link';
 
-export const revalidate = 3600;
-
-type TenantBasic = {
-  name: string;
-  code: string;
-};
-
-async function fetchTenant(tenantCode: string): Promise<TenantBasic | null> {
+async function getBusinessInfo(tenantCode: string): Promise<PublicBusinessInfo | null> {
   try {
-    const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}`, {
+    const res = await fetch(`${API_BASE}/public/business-info/${tenantCode}`, {
       next: { revalidate: 3600 },
     });
     if (!res.ok) return null;
-    const data = await res.json();
-    return data?.tenant ?? data ?? null;
+    return res.json();
   } catch {
     return null;
   }
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ tenantCode: string }>;
-}): Promise<Metadata> {
+export async function generateMetadata(
+  { params }: { params: Promise<{ tenantCode: string }> }
+): Promise<Metadata> {
   const { tenantCode } = await params;
-  const tenant = await fetchTenant(tenantCode);
-  const name = tenant?.name ?? '団体';
+  const info = await getBusinessInfo(tenantCode);
+  const name = info?.companyName ?? info?.representativeName ?? '';
   return {
-    title: `特定商取引法に基づく表記 | ${name}`,
-    description: `${name}の特定商取引法に基づく表記です。`,
-    alternates: { canonical: `${SITE_URL}/clubs/${tenantCode}/tokushouhou` },
-    robots: { index: true, follow: true },
+    title: `特定商取引法に基づく表示 | ${name}`,
+    robots: { index: false },
   };
 }
 
-const ROWS: { label: string; value: string }[] = [
-  { label: '販売事業者', value: '北川元大' },
-  { label: '運営統括責任者', value: '北川元大' },
-  {
-    label: '事業所在地',
-    value:
-      '開示請求をいただいた場合は、遅滞なく開示いたします。開示請求は下記電話番号またはメールアドレスにてお受けします。',
-  },
-  { label: '電話番号', value: '080-4328-8132' },
-  { label: 'メールアドレス', value: 'comiunoreply@gmail.com' },
-  {
-    label: '問い合わせ方法',
-    value: '上記電話番号・メールアドレスにてお受けします。',
-  },
-  {
-    label: 'サービス概要',
-    value: 'スポーツ・交流イベントの参加申込および参加費の決済。',
-  },
-  {
-    label: 'イベント参加費',
-    value: '各イベントページに記載の金額となります。男女別料金が設定されている場合はそちらに従います。',
-  },
-  {
-    label: '支払方法',
-    value: 'クレジットカード（Visa・Mastercard・JCB・American Express）、PayPay',
-  },
-  {
-    label: '支払時期',
-    value: '決済完了時に即時請求されます。',
-  },
-  {
-    label: 'サービス提供時期',
-    value: '決済完了後、直ちにイベント参加権が確定します。',
-  },
-  {
-    label: 'キャンセル・返金条件',
-    value:
-      '各イベントページに記載のキャンセルポリシーに従います。原則として、イベント開催3日前までにキャンセルされた場合は全額返金いたします。それ以降のキャンセルは返金対象外となります。詳細は各イベントページをご確認ください。',
-  },
-];
+const LEGAL_TYPE_LABELS: Record<string, string> = {
+  individual: '個人',
+  corporation: '法人（株式会社・合同会社）',
+  npo: 'NPO法人・一般社団法人',
+  other: 'その他',
+};
 
-export default async function TokushouhouPage({
-  params,
-}: {
-  params: Promise<{ tenantCode: string }>;
-}) {
+export default async function TokushouhouPage(
+  { params }: { params: Promise<{ tenantCode: string }> }
+) {
   const { tenantCode } = await params;
-  const tenant = await fetchTenant(tenantCode);
-  if (!tenant) notFound();
+  const info = await getBusinessInfo(tenantCode);
+  if (!info) notFound();
+
+  const rows: { label: string; value: string | null | undefined }[] = [
+    { label: '販売事業者', value: info.companyName ?? info.representativeName },
+    { label: '代表者', value: info.representativeName },
+    { label: '事業者形態', value: LEGAL_TYPE_LABELS[info.legalType] ?? info.legalType },
+    { label: '所在地', value: `〒${info.postalCode} ${info.prefecture}${info.address1}${info.address2 ? ' ' + info.address2 : ''}` },
+    { label: '電話番号', value: info.phone },
+    { label: 'メールアドレス', value: info.email },
+    { label: 'ウェブサイト', value: info.websiteUrl },
+    { label: '業種・取扱商品', value: info.businessCategory },
+    { label: 'サービス・商品内容', value: info.serviceDescription },
+    { label: '販売価格', value: 'イベントページに記載' },
+    { label: '支払方法', value: 'クレジットカード（Stripe）・PayPay' },
+    { label: '支払時期', value: '予約時にお支払いいただきます' },
+    { label: '提供時期', value: info.deliveryInfo ?? '予約確定後、イベント当日にサービスを提供します' },
+    { label: 'キャンセル・返品', value: info.returnPolicy ?? 'イベント開催7日前までキャンセル可。詳細は各イベントページをご確認ください。' },
+  ];
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-2xl mx-auto px-4 py-12">
-        <div className="mb-8">
-          <Link
-            href={`/e/${tenantCode}`}
-            className="text-sm text-[#06C755] hover:underline"
-          >
-            ← {tenant.name} トップへ
-          </Link>
-          <h1 className="text-2xl font-bold text-gray-900 mt-4">
-            特定商取引法に基づく表記
-          </h1>
-          <p className="text-sm text-gray-700 mt-1 font-medium">{tenant.name}</p>
-          <p className="text-sm text-gray-500 mt-0.5">最終更新日：2026年12月7日</p>
-        </div>
+    <main className="min-h-screen bg-white">
+      <div className="mx-auto max-w-2xl px-4 py-10">
+        <h1 className="text-xl font-bold text-gray-900 mb-2">特定商取引法に基づく表示</h1>
+        <p className="text-xs text-gray-400 mb-8">
+          特定商取引法（特商法）に基づき、以下の通り表示します。
+        </p>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <table className="w-full text-sm">
-            <tbody>
-              {ROWS.map((row, i) => (
-                <tr key={row.label} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                  <th className="w-36 py-3 px-4 text-left font-medium text-gray-700 align-top whitespace-nowrap">
-                    {row.label}
-                  </th>
-                  <td className="py-3 px-4 text-gray-600 leading-relaxed">
-                    {row.value}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <table className="w-full text-sm">
+          <tbody>
+            {rows.map((row) => row.value ? (
+              <tr key={row.label} className="border-b border-gray-100">
+                <th className="py-3 pr-4 text-left text-xs font-semibold text-gray-500 w-36 align-top whitespace-nowrap">
+                  {row.label}
+                </th>
+                <td className="py-3 text-gray-800 leading-relaxed">
+                  {row.label === 'ウェブサイト' ? (
+                    <a href={row.value} className="text-blue-600 underline break-all" target="_blank" rel="noopener noreferrer">
+                      {row.value}
+                    </a>
+                  ) : (
+                    <span className="whitespace-pre-wrap break-words">{row.value}</span>
+                  )}
+                </td>
+              </tr>
+            ) : null)}
+          </tbody>
+        </table>
 
-        <p className="text-sm text-gray-500 mt-6 text-center">
-          ご不明な点は{' '}
-          <a href="tel:080-4328-8132" className="text-[#06C755] hover:underline">
-            080-4328-8132
-          </a>{' '}
-          または{' '}
-          <a href="mailto:comiunoreply@gmail.com" className="text-[#06C755] hover:underline">
-            comiunoreply@gmail.com
-          </a>{' '}
-          までお問い合わせください。
+        <p className="mt-10 text-xs text-gray-400">
+          本ページの内容は事業者の登録情報をもとに自動生成されています。
+          お問い合わせは上記メールアドレスまでご連絡ください。
         </p>
       </div>
-
-      <footer className="border-t border-gray-100 bg-white py-6 text-center text-xs text-gray-400">
-        Powered by{' '}
-        <a href="https://comiu.link" className="font-bold hover:underline">
-          COMIU
-        </a>
-      </footer>
-    </div>
+    </main>
   );
 }

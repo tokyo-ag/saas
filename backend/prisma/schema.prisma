@@ -99,6 +99,7 @@ model Tenant {
   lineScenarios       LineScenario[]
   lineChatSessions    LineChatSession[]
   lineBlasts          LineBlast[]
+  businessInfo        BusinessInfo?
 
   @@map("tenants")
 }
@@ -943,4 +944,30 @@ model PayTosConsent {
   @@index([tenantId])
   @@index([adminAccountId])
   @@map("pay_tos_consents")
+}
+
+// 事業者登録情報（特商法・COMIU PAY審査用）
+model BusinessInfo {
+  id                String    @id @default(uuid())
+  tenantId          String    @unique @map("tenant_id")
+  legalType         String    @map("legal_type") @db.VarChar(50)   // individual | corporation | npo | other
+  companyName       String?   @map("company_name") @db.VarChar(200)
+  representativeName String    @map("representative_name") @db.VarChar(100)
+  postalCode        String    @map("postal_code") @db.VarChar(10)
+  prefecture        String    @db.VarChar(50)
+  address1          String    @db.VarChar(200)
+  address2          String?   @db.VarChar(200)
+  phone             String    @db.VarChar(30)
+  email             String    @db.VarChar(200)
+  businessCategory  String    @map("business_category") @db.VarChar(100)
+  serviceDescription String   @map("service_description") @db.Text
+  websiteUrl        String?   @map("website_url") @db.VarChar(500)
+  deliveryInfo      String?   @map("delivery_info") @db.Text
+  returnPolicy      String?   @map("return_policy") @db.Text
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("business_info")
 }
