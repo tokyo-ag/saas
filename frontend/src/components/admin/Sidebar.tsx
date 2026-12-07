@@ -23,17 +23,23 @@ export default function Sidebar() {
 
   const displayName = tenant?.name ?? tenant?.lineDisplayName ?? 'イベント管理';
 
-  const links = [
+  const isFree = tenant?.plan === 'free' || !tenant?.plan;
+  const isFoneOnly = tenant?.code === '45801967';
+
+  type LinkItem = { href: string; label: string; icon: string; pro?: boolean; foneOnly?: boolean };
+  const links: LinkItem[] = [
+    { href: '/admin', label: 'ダッシュボード', icon: 'D' },
     { href: '/admin/public-page', label: '公開サイト', icon: 'P' },
     { href: '/admin/events', label: '予約ページ', icon: 'E' },
     { href: '/admin/profile-form', label: '参加者フォーム', icon: 'F' },
+    { href: '/admin/members', label: '参加者名簿', icon: 'U' },
+    { href: '/admin/mobile-manage', label: '簡単モバイル管理', icon: 'M' },
     { href: '/admin/blog', label: 'ブログ', icon: 'B' },
     { href: '/admin/reviews', label: '口コミ', icon: 'R' },
-    { href: '/admin', label: 'ダッシュボード', icon: 'D' },
-    { href: '/admin/members', label: '参加者名簿', icon: 'U' },
-    { href: '/admin/mobile-manage', label: '超簡単モバイル管理', icon: 'M' },
-    { href: '/admin/comiu-pay', label: 'COMIU PAY', icon: '¥' },
-    { href: '/admin/subscriptions', label: 'サブスク会員', icon: '月' },
+    { href: '/admin/comiu-pay', label: 'COMIU PAY', icon: '¥', pro: true },
+    { href: '/admin/subscriptions', label: 'サブスク会員', icon: '月', pro: true },
+    ...(isFoneOnly ? [{ href: '/admin/line-marketing', label: 'LINEマーケティング', icon: 'L', pro: true }] : []),
+    { href: '/admin/business-registration', label: '事業者登録', icon: '会', pro: true },
     { href: '/admin/settings', label: '設定', icon: 'S' },
   ];
 
@@ -56,6 +62,21 @@ export default function Sidebar() {
           const isActive = link.label === 'ダッシュボード'
             ? pathname === '/admin'
             : pathname.startsWith(link.href);
+          const locked = link.pro && isFree;
+          if (locked) {
+            return (
+              <Link
+                key={link.href}
+                href="/admin/settings/plan"
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-white/30 hover:bg-white/5 transition-all"
+                title="PROプランで利用可能"
+              >
+                <span className="w-5 text-center text-xs font-bold leading-none">{link.icon}</span>
+                <span className="flex-1">{link.label}</span>
+                <span className="text-[9px] bg-yellow-500/20 text-yellow-400 px-1.5 py-0.5 rounded font-bold">PRO</span>
+              </Link>
+            );
+          }
           return (
             <Link
               key={link.href}

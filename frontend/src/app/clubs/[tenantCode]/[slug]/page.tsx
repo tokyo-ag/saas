@@ -7,11 +7,28 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { BlogPostSummary, LiffEvent, PublicCmsPage, TenantReview } from '@/lib/api';
 import { imgUrl } from '@/lib/imgUrl';
 import { SITE_URL, API_URL, IMAGE_BASE_URL } from '@/lib/config';
-import { ReservationViewShowcase, ReservationButton } from '@/components/public/ReservationViewShowcase';
-import { SnsBlock } from '@/components/public/SnsBlock';
-import { BellSchoolBreakdownSections } from '@/components/public/BellSchoolBreakdownSections';
+import dynamic from 'next/dynamic';
+// COMIUページでは描画されないClient Componentをdynamic importにすることで
+// COMIUページのクライアントJSバンドルから除外する（recharts等の重いライブラリを含む）
+const ReservationViewShowcase = dynamic(() =>
+  import('@/components/public/ReservationViewShowcase').then((m) => ({ default: m.ReservationViewShowcase }))
+);
+const ReservationButton = dynamic(() =>
+  import('@/components/public/ReservationViewShowcase').then((m) => ({ default: m.ReservationButton }))
+);
+const SnsBlock = dynamic(() =>
+  import('@/components/public/SnsBlock').then((m) => ({ default: m.SnsBlock }))
+);
+const BellSchoolBreakdownSections = dynamic(() =>
+  import('@/components/public/BellSchoolBreakdownSections').then((m) => ({ default: m.BellSchoolBreakdownSections }))
+);
 import { buildAutoSeoTitle, buildAutoSeoDescription, buildSeoProfileFromTenant, type TenantSeoProfile } from '@/lib/tenantSeo';
 import { isLightHexColor } from '@/lib/color';
+import { ComiuPublicPage } from '@/components/public/ComiuPublicPage';
+import { FonePublicPage } from '@/components/public/FonePublicPage';
+
+// フォールバック用: DBの footerText.customRenderer が未設定でも動作するようハードコードで保持
+const COMIU_TENANT_CODES = new Set(['53978920']);
 
 export const revalidate = 60;
 
@@ -295,19 +312,35 @@ export async function generateMetadata({
 
   const tenantName = page.tenant.name || page.tenant.lineDisplayName || '';
   const canonicalCode = page.tenant.code ?? tenantCode;
+  const metaConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const isComiu = metaConfig.customRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalCode);
   const needsAutoSeo = !page.seoTitle || !page.seoDescription;
-  const seoProfile = needsAutoSeo ? await fetchTenantSeoProfile(canonicalCode) : null;
+  const seoProfile = needsAutoSeo && !isComiu ? await fetchTenantSeoProfile(canonicalCode) : null;
   const isBell = canonicalCode === '11221185';
-  const title = page.seoTitle || (isBell ? 'インカレサークルBELL｜東京No.1インカレ・初参加歓迎' : buildAutoSeoTitle(tenantName, seoProfile));
-  const description = page.seoDescription || (isBell ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。' : buildAutoSeoDescription(tenantName, seoProfile));
-  const image =
-    imgUrl(page.imageUrls?.[0] ?? page.coverImageUrl ?? page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL) ??
-    `${SITE_URL}/opengraph-image`;
+  const isFone = canonicalCode === '45801967';
+  const title = page.seoTitle || (isBell
+    ? 'インカレサークルBELL｜東京No.1インカレ・初参加歓迎'
+    : isComiu
+      ? 'サークルのホームページを無料作成｜集客・LINE予約・会員管理ならCOMIU'
+      : isFone
+        ? '新宿の学生・20代イベントコミュニティ f→one（フィフティーワン）'
+        : buildAutoSeoTitle(tenantName, seoProfile));
+  const description = page.seoDescription || (isBell
+    ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。'
+    : isComiu
+      ? 'COMIUはサークル・コミュニティのホームページを無料作成し、LINE予約・オンライン決済・自動リマインド・会員管理をまとめて管理できる運営SaaSです。スポーツ・趣味・社会人サークルのメンバー募集・集客・出欠管理に対応。初期費用¥0。'
+      : isFone
+        ? 'f→oneは、新宿を中心に池袋・渋谷などで月約8回イベントを開催する、学生・20代のイベントコミュニティです。交流パーティー、スポーツ大会、ポーカー大会など、1人参加も大歓迎。参加費1,000円〜5,000円。'
+        : buildAutoSeoDescription(tenantName, seoProfile));
+  const image = isComiu
+    ? `${SITE_URL}/comiu-ogp.png`
+    : imgUrl(page.imageUrls?.[0] ?? page.coverImageUrl ?? page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL) ??
+      `${SITE_URL}/opengraph-image`;
   const url = `${SITE_URL}/clubs/${page.tenant.code ?? tenantCode}/${page.slug}`;
   const favicon = imgUrl(page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL);
 
   return {
-    title,
+    title: isComiu ? { absolute: title } : title,
     description,
     alternates: { canonical: url },
     ...(favicon ? { icons: { icon: favicon, apple: favicon } } : {}),
@@ -348,6 +381,17 @@ export default async function ClubCmsPage({
 
   const canonicalTenantCode = page.tenant.code ?? tenantCode;
   if (canonicalTenantCode !== tenantCode) permanentRedirect(`/clubs/${canonicalTenantCode}/${slug}`);
+
+  // カスタムレンダラー判定: DB側 footerText.customRenderer で制御（コード変更不要）
+  // フォールバックとしてハードコードの COMIU_TENANT_CODES も維持
+  const earlyConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const customRenderer = typeof earlyConfig.customRenderer === 'string' ? earlyConfig.customRenderer : null;
+  if (customRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalTenantCode)) {
+    return <ComiuPublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
+  }
+  if (customRenderer === 'fone' || canonicalTenantCode === '45801967') {
+    return <FonePublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
+  }
 
   const tenantName = page.title?.trim() || page.tenant.lineDisplayName || page.tenant.name;
   const orgDisplayType = (page as any).orgNameDisplayType ?? 'text';
@@ -487,6 +531,7 @@ export default async function ClubCmsPage({
         customNavButtons?: Array<{ id: string; label: string; url: string }>;
         contentOrder?: string[];
         blockOrder?: string[];
+        customCss?: string;
       };
     } catch {
       return {};
@@ -789,13 +834,19 @@ export default async function ClubCmsPage({
     );
   }
 
+  const hasCustomCss = typeof sectionCopy.customCss === 'string' && sectionCopy.customCss.length > 0;
+
   return (
-    <main className="min-h-screen sm:bg-gray-200" style={{ fontFamily, backgroundColor: bgColor }}>
+    <main className="min-h-screen sm:bg-gray-200" style={{ fontFamily, backgroundColor: bgColor }} {...(hasCustomCss ? { 'data-comiu': '1' } : {})}>
       <div className="mx-auto w-full max-w-[480px] sm:my-8 sm:overflow-hidden sm:rounded-3xl sm:shadow-2xl" style={{ backgroundColor: bgColor, minHeight: '100dvh' }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
       {faqJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
+      )}
+      {hasCustomCss && (
+        // eslint-disable-next-line react/no-danger
+        <style dangerouslySetInnerHTML={{ __html: sectionCopy.customCss! }} />
       )}
       <style>{`
         @keyframes public-site-slide-2 {

@@ -1,18 +1,30 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
+import { LineScenarioService } from '../line-scenario/line-scenario.service';
 
 @Injectable()
 export class WebhookService {
   private readonly logger = new Logger(WebhookService.name);
-  // LINE リトライ重複防止: webhookEventId をメモリに保持（最大10,000件）
-  private readonly processedWebhookEventIds = new Set<string>();
 
   constructor(
     private prisma: PrismaService,
     private lineMessaging: LineMessagingService,
+    @Optional() private lineScenario: LineScenarioService | null,
   ) {}
+
+  // DB永続化による重複防止（複数インスタンス・サーバー再起動対応）
+  private async isDuplicateEvent(tenantId: string, webhookEventId: string): Promise<boolean> {
+    try {
+      await this.prisma.processedWebhookEvent.create({
+        data: { id: webhookEventId, tenantId },
+      });
+      return false; // 新規イベント
+    } catch {
+      return true; // 既に処理済み（unique constraint violation）
+    }
+  }
 
   async handleWebhook(tenantId: string, body: any): Promise<void> {
     const tenant = await this.prisma.tenant.findUnique({
@@ -30,17 +42,13 @@ export class WebhookService {
 
     for (const event of events) {
       try {
-        // Webhook重複受信防止（LINE リトライ対策）
+        // Webhook重複受信防止（LINE リトライ対策・DB永続化）
         const webhookEventId = event.webhookEventId as string | undefined;
         if (webhookEventId) {
-          if (this.processedWebhookEventIds.has(webhookEventId)) {
+          const duplicate = await this.isDuplicateEvent(tenantId, webhookEventId);
+          if (duplicate) {
             this.logger.debug(`Duplicate webhook event skipped: ${webhookEventId}`);
             continue;
-          }
-          this.processedWebhookEventIds.add(webhookEventId);
-          if (this.processedWebhookEventIds.size > 10000) {
-            const first = this.processedWebhookEventIds.values().next().value as string;
-            this.processedWebhookEventIds.delete(first);
           }
         }
 
@@ -61,6 +69,35 @@ export class WebhookService {
           // FONE限定: 友だち追加カード送信（新規・再フォロー・ブロック解除すべて対象）
           if (tenant.code === '45801967') {
             await this.sendFollowGreetingCard(tenant, lineUserId, replyToken);
+          }
+          // LINEシナリオ: followトリガーを処理（sendFollowGreetingCardの後）
+          if (tenant.lineChannelAccessToken && this.lineScenario) {
+            await this.lineScenario.handleFollowEvent(
+              tenantId, tenant.code ?? '', lineUserId,
+              replyToken ?? '', tenant.lineChannelAccessToken,
+            );
+          }
+        } else if (event.type === 'message' && event.message?.type === 'text' && event.source.type === 'user') {
+          const lineUserId = event.source.userId as string;
+          const text = event.message.text as string;
+          const replyToken = event.replyToken as string;
+          if (tenant.lineChannelAccessToken && this.lineScenario) {
+            await this.lineScenario.handleIncomingMessage(
+              tenantId, tenant.code ?? '', lineUserId, text, replyToken, tenant.lineChannelAccessToken,
+            );
+          } else {
+            this.logger.debug(`Unhandled text message for tenant=${tenantId}: ${text.slice(0, 50)}`);
+          }
+        } else if (event.type === 'postback' && event.source.type === 'user') {
+          const lineUserId = event.source.userId as string;
+          const data = event.postback?.data as string;
+          const replyToken = event.replyToken as string;
+          if (tenant.lineChannelAccessToken && this.lineScenario) {
+            await this.lineScenario.handlePostbackEvent(
+              tenantId, tenant.code ?? '', lineUserId, data, replyToken, tenant.lineChannelAccessToken,
+            );
+          } else {
+            this.logger.debug(`Unhandled postback for tenant=${tenantId}: ${data}`);
           }
         } else {
           // 未処理イベントはデバッグログに出す

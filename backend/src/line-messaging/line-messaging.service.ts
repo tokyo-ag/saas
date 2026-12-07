@@ -666,6 +666,40 @@ export class LineMessagingService {
     return price === 0 ? '無料' : `${price.toLocaleString('ja-JP')}円`;
   }
 
+  async replyMessage(
+    accessToken: string,
+    replyToken: string,
+    messages: unknown[],
+  ): Promise<void> {
+    if (!accessToken || !replyToken) return;
+    try {
+      const client = this.getClient(accessToken);
+      await client.replyMessage({ replyToken, messages: messages as any });
+    } catch (err) {
+      this.logger.error(`replyMessage failed: ${err}`);
+    }
+  }
+
+  async multicastMessage(
+    accessToken: string,
+    userIds: string[],
+    message: unknown,
+  ): Promise<void> {
+    if (!accessToken || !userIds.length) return;
+    try {
+      const client = this.getClient(accessToken);
+      await client.multicast({ to: userIds, messages: [message as any] });
+      this.logger.log(`LINE multicast sent to ${userIds.length} users`);
+    } catch (err) {
+      const detail =
+        err && typeof err === 'object' && 'body' in err
+          ? JSON.stringify((err as { body: unknown }).body)
+          : String(err);
+      this.logger.error(`LINE multicast failed: ${err} | body: ${detail}`);
+      throw err;
+    }
+  }
+
   private formatDescription(
     description?: string | null,
     descriptionMale?: string | null,

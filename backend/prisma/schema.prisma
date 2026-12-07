@@ -96,6 +96,10 @@ model Tenant {
   memberSubscriptions MemberSubscription[]
   refunds             Refund[]
   appFeeConfigs       AppFeeConfig[]
+  lineScenarios       LineScenario[]
+  lineChatSessions    LineChatSession[]
+  lineBlasts          LineBlast[]
+  businessInfo        BusinessInfo?
 
   @@map("tenants")
 }
@@ -362,9 +366,11 @@ model Member {
   gender          String?   @db.VarChar(20)
   level           String?   @db.VarChar(20)
   comment         String?   @db.VarChar(200)
-  customAnswers   Json?     @map("custom_answers")
-  blockedAt       DateTime? @map("blocked_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
+  customAnswers           Json?     @map("custom_answers")
+  lineMarketingConsent    Boolean   @default(false) @map("line_marketing_consent")
+  lineMarketingOptOutAt   DateTime? @map("line_marketing_opt_out_at")
+  blockedAt               DateTime? @map("blocked_at")
+  createdAt               DateTime  @default(now()) @map("created_at")
 
   tenant               Tenant               @relation(fields: [tenantId], references: [id])
   reservations         Reservation[]
@@ -715,6 +721,71 @@ model AppFeeConfigHistory {
   @@map("app_fee_config_histories")
 }
 
+// --- LINEマーケティング ---
+
+// シナリオ定義（質問ノード・分岐・URL誘導をJSON配列で管理）
+// nodes: ScenarioNode[] = [{id, type, text, quickReplies, profileField, nextNodeId, ...}]
+model LineScenario {
+  id           String   @id @default(uuid())
+  tenantId     String   @map("tenant_id")
+  name         String   @db.VarChar(100)
+  enabled      Boolean  @default(false)
+  triggerType  String   @map("trigger_type") @db.VarChar(20)  // 'follow' | 'keyword' | 'postback'
+  triggerValue String?  @map("trigger_value") @db.VarChar(100)
+  nodes        Json     @default("[]")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  sessions LineChatSession[]
+
+  @@index([tenantId])
+  @@map("line_scenarios")
+}
+
+// チャットボットのセッション状態（1ユーザー×1シナリオにつき1行）
+model LineChatSession {
+  id            String    @id @default(uuid())
+  tenantId      String    @map("tenant_id")
+  lineUserId    String    @map("line_user_id") @db.VarChar(100)
+  scenarioId    String    @map("scenario_id")
+  currentNodeId String    @map("current_node_id") @db.VarChar(50)
+  answers       Json      @default("{}")
+  completedAt   DateTime? @map("completed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id])
+  scenario LineScenario @relation(fields: [scenarioId], references: [id])
+
+  @@index([tenantId, lineUserId])
+  @@index([scenarioId])
+  @@map("line_chat_sessions")
+}
+
+// セグメント配信ジョブ
+// filter: { gender?, grade?, customAnswers?, hasReservation?, hasSubscription?, ... }
+// message: { type: 'text' | 'flex', text?, flexAltText?, flexContent? }
+model LineBlast {
+  id          String    @id @default(uuid())
+  tenantId    String    @map("tenant_id")
+  name        String    @db.VarChar(100)
+  filter      Json      @default("{}")
+  message     Json      @default("{}")
+  status      String    @default("draft") @db.VarChar(20)  // 'draft'|'sending'|'done'|'failed'
+  targetCount Int?      @map("target_count")
+  sentCount   Int?      @map("sent_count")
+  failedCount Int?      @map("failed_count")
+  sentAt      DateTime? @map("sent_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("line_blasts")
+}
+
 // --- COMIU公式サイト 競合比較CMS ---
 
 model Competitor {
@@ -873,4 +944,41 @@ model PayTosConsent {
   @@index([tenantId])
   @@index([adminAccountId])
   @@map("pay_tos_consents")
+}
+
+// 事業者登録情報（特商法・COMIU PAY審査用）
+model BusinessInfo {
+  id                String    @id @default(uuid())
+  tenantId          String    @unique @map("tenant_id")
+  legalType         String    @map("legal_type") @db.VarChar(50)   // individual | corporation | npo | other
+  companyName       String?   @map("company_name") @db.VarChar(200)
+  representativeName String    @map("representative_name") @db.VarChar(100)
+  postalCode        String    @map("postal_code") @db.VarChar(10)
+  prefecture        String    @db.VarChar(50)
+  address1          String    @db.VarChar(200)
+  address2          String?   @db.VarChar(200)
+  phone             String    @db.VarChar(30)
+  email             String    @db.VarChar(200)
+  businessCategory  String    @map("business_category") @db.VarChar(100)
+  serviceDescription String   @map("service_description") @db.Text
+  websiteUrl        String?   @map("website_url") @db.VarChar(500)
+  deliveryInfo      String?   @map("delivery_info") @db.Text
+  returnPolicy      String?   @map("return_policy") @db.Text
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("business_info")
+}
+
+// Webhook重複受信防止（LINE再送対策、30日後に自動削除）
+model ProcessedWebhookEvent {
+  id             String   @id
+  tenantId       String   @map("tenant_id")
+  processedAt    DateTime @default(now()) @map("processed_at")
+
+  @@index([tenantId, id])
+  @@index([processedAt])
+  @@map("processed_webhook_events")
 }

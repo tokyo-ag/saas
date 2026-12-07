@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Put, Delete, Body, Param,
-  UseGuards, BadRequestException, NotFoundException,
+  UseGuards, BadRequestException, NotFoundException, ForbiddenException,
   Logger, HttpCode,
 } from '@nestjs/common';
 import {
@@ -77,10 +77,18 @@ export class SubscriptionController {
     private readonly prisma: PrismaService,
   ) {}
 
+  private async assertPro(tenantId: string): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (tenant?.plan === 'free' || !tenant?.plan) {
+      throw new ForbiddenException('サブスクリプション機能はPROプランでご利用いただけます');
+    }
+  }
+
   // ─── プラン一覧 ────────────────────────────────────────────────────────────
 
   @Get('plans')
   async listPlans(@TenantId() tenantId: string) {
+    await this.assertPro(tenantId);
     const plans = await this.prisma.subscriptionPlan.findMany({
       where: { tenantId, deletedAt: null },
       orderBy: { createdAt: 'asc' },

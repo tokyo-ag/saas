@@ -1,0 +1,34 @@
+import {
+  Controller,
+  Get,
+  Put,
+  Body,
+  Param,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
+import { BusinessInfoService } from './business-info.service';
+import type { UpsertBusinessInfoDto } from './business-info.service';
+import { AdminGuard } from '../auth/admin.guard';
+
+@Controller()
+export class BusinessInfoController {
+  constructor(private readonly service: BusinessInfoService) {}
+
+  @Get('admin/business-info')
+  @UseGuards(AdminGuard)
+  findMine(@Request() req: any) {
+    return this.service.findByTenant(req.user.tenantId);
+  }
+
+  @Put('admin/business-info')
+  @UseGuards(AdminGuard)
+  upsert(@Request() req: any, @Body() dto: UpsertBusinessInfoDto) {
+    return this.service.upsert(req.user.tenantId, dto);
+  }
+
+  @Get('public/business-info/:tenantCode')
+  findPublic(@Param('tenantCode') tenantCode: string) {
+    return this.service.findPublic(tenantCode);
+  }
+}

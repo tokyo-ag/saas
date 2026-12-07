@@ -6,11 +6,82 @@ or finishing.
 
 ## Current objective
 
-**性別情報統一・不正価格操作防止** (commit `179a031e`、2026-12-07) ローカルmainに完成、**push承認待ち**。
-直前完了: PayPayデフォルトON (commit `ea4e7e3f`) 本番デプロイ済み・稼働確認済み（2026-12-07）。
+**タスクA・B・C実装完了・最終検証完了（本番デプロイ承認待ち）**（2026-12-08）
+
+- **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み**
+- **タスクB: LINEマーケティング** `feature/line-marketing`実装完了（最新commit `20ae57f0`）
+- **タスクC: PRO権限制御・事業者登録・特商法ページ** 実装完了（commits `ecb3c35c`・`1a88b413`・`20ae57f0`）
+  - バックエンドPROガード全面実装・特商法フッターリンク追加
+  - LINEチェックボックス複数選択・Webhookデdup DB永続化・事業者登録websiteUrl自動生成・on-demand revalidation
+  - 本番DBマイグレーション3件・本番デプロイは別途ユーザー承認が必要
+- **正常稼働基準SHA: `9aa5eea4`（2026-12-08）**
 
 ## Status
 
+- **F-ONE専用ページ（タスクA）: 完了・本番デプロイ済み（2026-12-07）**
+  - commit `9aa5eea4`、deploy ID `7e00e815` SUCCESS
+  - URL: https://comiu.link/clubs/45801967/ibento-komyuniti-f-one
+  - ブラック×ゴールドデザイン、CMS連動（events/blog/reviews動的取得）、JSON-LD SEO
+
+- **LINEマーケティング機能（タスクB）: バックエンド + フロントエンド実装完了（2026-12-08）**
+  - ブランチ: `feature/line-marketing`
+  - 設計方針: 既存`Tenant.customProfileQuestions`と`Member.customAnswers`を再利用（重複DB不要）
+  - バックエンド実装済み（commit `72efc78a`）:
+    - `backend/prisma/schema.prisma`: LineScenario/LineChatSession/LineBlastモデル追加、Member.lineMarketingConsent/lineMarketingOptOutAt追加
+    - `backend/prisma/migrations/20261207200000_add_line_marketing/migration.sql`: 純粋additive
+    - `backend/src/line-scenario/`: ScenarioNode・チャットボットエンジン（skipIfAnswered・プロフィール保存・同意管理・統計）
+    - `backend/src/line-blast/`: セグメント配信（customAnswersフィルター・multicast 500件バッチ）
+    - `backend/src/line-messaging/line-messaging.service.ts`: replyMessage/multicastMessage追加
+    - `backend/src/webhook/webhook.service.ts`: message/postback/followイベント委譲
+    - `backend/src/app.module.ts`: LineScenarioModule/LineBlastModule登録
+  - フロントエンド実装済み（commit `dc66be8f`）:
+    - `frontend/src/app/admin/line-marketing/page.tsx`: 3タブ一覧（シナリオ/一斉配信/友だち管理）
+    - `frontend/src/app/admin/line-marketing/scenarios/ScenarioForm.tsx`: ノードエディタ付きフォーム
+    - `frontend/src/app/admin/line-marketing/scenarios/new/page.tsx`: 新規作成
+    - `frontend/src/app/admin/line-marketing/scenarios/[id]/page.tsx`: 編集
+    - `frontend/src/app/admin/line-marketing/blasts/new/page.tsx`: 配信作成+フィルター設定
+    - `frontend/src/components/admin/Sidebar.tsx`: F-ONE（code=45801967）限定ナビリンク
+    - `frontend/src/lib/api.ts`: lineMarketing/lineBlast APIクライアント・型定義追加
+  - TSC検証: バックエンド・フロントエンド両方 **エラーゼロ**
+  - 次のステップ: ユーザー承認後に本番DBマイグレーション + デプロイ
+
+- **PRO権限制御・事業者登録・特商法ページ（タスクC）: 実装完了（2026-12-08）**
+  - commits `ecb3c35c`・`1a88b413`・`20ae57f0`、ブランチ: `feature/line-marketing`
+  - Sidebar再構成: カテゴリ整理、PRO機能（COMIU PAY・サブスク・LINEマーケティング）にPROバッジ表示（freeプラン時はロック）
+  - Prismaスキーマ: BusinessInfo・ProcessedWebhookEventモデル追加
+  - マイグレーション: `20261208100000_add_business_info`・`20261208200000_add_webhook_dedup`（純粋additive）
+  - バックエンド: `backend/src/business-info/`（service/controller/module）
+    - `GET/PUT /admin/business-info`（AdminGuard）
+    - `GET /public/business-info/:tenantCode`（公開、websiteUrl/tokushouhouUrlを自動生成）
+  - フロントエンド: `/admin/business-registration`（websiteUrl入力欄なし、COMIUcanonical URL自動表示）
+  - 公開ページ: `/clubs/[tenantCode]/tokushouhou`（特定商取引法に基づく表示、ISR 1時間）
+  - `frontend/src/app/api/revalidate-tokushouhou/route.ts`: 保存時on-demand revalidation
+  - TSC検証: バックエンド・フロントエンド両方 **エラーゼロ**（2026-12-08最終確認）
+  - 本番適用には追加マイグレーションの承認が必要
+
+- **LINEチェックボックス複数選択・Webhookデdup改善（2026-12-08、commit `20ae57f0`）**
+  - LINE複数選択: Flex Message + Postback(`checkbox_toggle:{nodeId}:{value}` / `checkbox_confirm:{nodeId}`)
+    - Quick Replyは単一選択のみのため代替実装
+    - トグル状態はLineChatSession.answers['checkbox_state:{nodeId}']に一時保持
+    - confirm時にMember.customAnswers[questionId]へ配列保存
+    - 「今は特に興味なし」は排他選択
+  - Webhook重複排除をDB永続化へ変更（ProcessedWebhookEvent テーブル使用）
+    - in-memory Setはマルチインスタンス環境で重複処理が発生するリスクがあった
+    - unique constraintのviolationで重複を検知（try/catch）
+
+- **COMIUページパフォーマンス改善: 完了・本番デプロイ済み（2026-12-07）**
+  - Phase 1（commit `9bbcd1c6`）: Google Fonts削除・ロゴ画像Next.js Image priority化（FCP/LCP大幅改善）
+  - Phase 2（commit `a504922f`）: next/dynamic変換（BELLページ微改善、COMIUへの実効なし）
+  - Lighthouse実測（モバイル、2026-12-07T14:26:55 JST）:
+    - Performance: **95**（目標90+達成）
+    - Accessibility: **100** ✓
+    - Best Practices: **100** ✓
+    - SEO: **100** ✓
+    - FCP: 1.5s / LCP: 2.7s / TBT: 110ms / CLS: 0
+  - デスクトップ（前回測定 2026-12-07T13:48:50）: Performance **99**（CLIデスクトップ計測はファイル生成不可のため）
+  - デプロイID: `e8f4a6d6-22e0-43ee-bc11-95c0aedb6300`
+  - BELL含む他テナント: 正常動作確認（200 OK、コンテンツ確認済み）
+  - 予約・認証・決済ロジック: 変更なし（表示層のみ変更）
 - **性別情報統一・不正価格操作防止: 実装完了、push承認待ち（commit `179a031e`、2026-12-07）**
   - 変更内容: liff.service.ts（予約upsert性別保護・性別未登録ブロック・updateProfile性別ロック）
   - 変更内容: members.service.ts（updateGender + 変更履歴記録）
@@ -92,15 +163,18 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
-## 正常稼働基準SHA: `6d4f7b35`（2026-12-07）
+## 正常稼働基準SHA: `a504922f`（2026-12-07）
 
-**コラボイベント参加費・決済設定個別編集機能 デプロイ済み**
-- EventForm: collabPaymentOnlyプロップ（非決済セクションロック）
-- edit/page.tsx: collabReadOnlyイベントで参加費セクションのみ編集可
-- terms/pay/page.tsx: await漏れ修正（SSGビルドエラー対策）
-- TSC✓ / next build✓ / Railway Frontend Online確認済み
+**COMIUページパフォーマンス改善 + SEO/AEO強化 デプロイ済み**
+- Phase 1: Google Fonts削除・ロゴ画像Next.js Image priority化
+- Phase 2: next/dynamic変換
+- SEO/AEO: title/description最適化・JSON-LD強化・FAQ追加・llms.txt更新
+- Lighthouse Mobile Performance 95点（目標90+達成）・A11y/BP/SEO全100点
+- Railway デプロイID: `e8f4a6d6-22e0-43ee-bc11-95c0aedb6300`
 
-## 旧稼働基準SHA: `cafcbea2`（前回デプロイ 2026-12-06）
+## 旧稼働基準SHA: `6d4f7b35`（2026-12-07）
+
+**コラボイベント参加費・決済設定個別編集機能 デプロイ済み**（詳細は旧記録を参照）
 
 ## Task B 完了記録（2026-12-05）
 

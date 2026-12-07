@@ -340,6 +340,16 @@ export default async function TenantEventsPage({
         </div>
 
       </div>
+
+      <footer className="mt-8 border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-400 space-y-1">
+        <p>
+          <a href={`/clubs/${tenantCode}/tokushouhou`} className="underline hover:text-gray-600 transition-colors">
+            特定商取引法に基づく表示
+          </a>
+        </p>
+        <p className="text-[10px]">Powered by COMIU</p>
+      </footer>
+
     </div>
   );
 }
