@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import type { PublicCmsPage, BlogPostSummary, LiffEvent, TenantReview } from '@/lib/api';
 import { imgUrl } from '@/lib/imgUrl';
@@ -425,7 +426,8 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
     })),
   };
 
-  const font = "'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo',sans-serif";
+  // システムフォント優先: 149KBのGoogle Fonts CSSと28リクエストを排除してFCPを改善
+  const font = "'Hiragino Kaku Gothic ProN','Yu Gothic',Meiryo,'Noto Sans JP',sans-serif";
 
   return (
     <main style={{
@@ -441,23 +443,30 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageJsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
 
-      {/* Google Font */}
-      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
-
       <div style={{ maxWidth: 480, margin: '0 auto', paddingBottom: 56 }}>
 
         {/* ===== HEADER ===== */}
         <header style={{ textAlign: 'center', padding: '48px 24px 20px' }}>
           <div style={{ display: 'inline-flex', marginBottom: 20, filter: 'drop-shadow(0 6px 20px rgba(91,200,168,0.32))' }}>
-            <img
-              src={iconSrc ?? '/comiu-icon.png'}
-              alt={`${tenantName}のロゴ`}
-              width={80}
-              height={80}
-              style={{ width: 80, height: 80, objectFit: 'contain', borderRadius: 16 }}
-            />
+            {iconSrc ? (
+              <Image
+                src={iconSrc}
+                alt={`${tenantName}のロゴ`}
+                width={80}
+                height={80}
+                priority
+                style={{ width: 80, height: 80, objectFit: 'contain', borderRadius: 16 }}
+              />
+            ) : (
+              <img
+                src="/comiu-icon.png"
+                alt={`${tenantName}のロゴ`}
+                width={80}
+                height={80}
+                fetchPriority="high"
+                style={{ width: 80, height: 80, objectFit: 'contain', borderRadius: 16 }}
+              />
+            )}
           </div>
           <h1 style={{
             fontSize: 26,
