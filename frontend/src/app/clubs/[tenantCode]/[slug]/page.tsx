@@ -7,9 +7,21 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { BlogPostSummary, LiffEvent, PublicCmsPage, TenantReview } from '@/lib/api';
 import { imgUrl } from '@/lib/imgUrl';
 import { SITE_URL, API_URL, IMAGE_BASE_URL } from '@/lib/config';
-import { ReservationViewShowcase, ReservationButton } from '@/components/public/ReservationViewShowcase';
-import { SnsBlock } from '@/components/public/SnsBlock';
-import { BellSchoolBreakdownSections } from '@/components/public/BellSchoolBreakdownSections';
+import dynamic from 'next/dynamic';
+// COMIUページでは描画されないClient Componentをdynamic importにすることで
+// COMIUページのクライアントJSバンドルから除外する（recharts等の重いライブラリを含む）
+const ReservationViewShowcase = dynamic(() =>
+  import('@/components/public/ReservationViewShowcase').then((m) => ({ default: m.ReservationViewShowcase }))
+);
+const ReservationButton = dynamic(() =>
+  import('@/components/public/ReservationViewShowcase').then((m) => ({ default: m.ReservationButton }))
+);
+const SnsBlock = dynamic(() =>
+  import('@/components/public/SnsBlock').then((m) => ({ default: m.SnsBlock }))
+);
+const BellSchoolBreakdownSections = dynamic(() =>
+  import('@/components/public/BellSchoolBreakdownSections').then((m) => ({ default: m.BellSchoolBreakdownSections }))
+);
 import { buildAutoSeoTitle, buildAutoSeoDescription, buildSeoProfileFromTenant, type TenantSeoProfile } from '@/lib/tenantSeo';
 import { isLightHexColor } from '@/lib/color';
 import { ComiuPublicPage } from '@/components/public/ComiuPublicPage';
