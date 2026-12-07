@@ -6,12 +6,12 @@ or finishing.
 
 ## Current objective
 
-**タスクA完了・タスクBバックエンド実装中**（2026-12-08）
+**タスクA完了・タスクB実装完了（本番デプロイ承認待ち）**（2026-12-08）
 
 - **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み** （deploy `7e00e815` SUCCESS）
-- **タスクB: LINEマーケティング機能** `feature/line-marketing`ブランチで実装中（ローカル検証のみ承認済み）
-  - 既存カスタム質問（`Tenant.customProfileQuestions`）とプロフィール（`Member.customAnswers`）を再利用する設計に確定
-  - バックエンドTSC確認済み（エラーゼロ）・フロントエンドページ実装が次のステップ
+- **タスクB: LINEマーケティング機能** `feature/line-marketing`ブランチ実装完了（ローカル検証済み）
+  - バックエンド commit `72efc78a`、フロントエンド commit `dc66be8f`
+  - 本番DBマイグレーション・本番LINE配信・本番デプロイは別途ユーザー承認が必要
 - **正常稼働基準SHA: `9aa5eea4`（2026-12-08）**
 
 ## Status
@@ -21,24 +21,27 @@ or finishing.
   - URL: https://comiu.link/clubs/45801967/ibento-komyuniti-f-one
   - ブラック×ゴールドデザイン、CMS連動（events/blog/reviews動的取得）、JSON-LD SEO
 
-- **LINEマーケティング機能（タスクB）: バックエンド実装完了・フロントエンド未実装（2026-12-08）**
+- **LINEマーケティング機能（タスクB）: バックエンド + フロントエンド実装完了（2026-12-08）**
   - ブランチ: `feature/line-marketing`
   - 設計方針: 既存`Tenant.customProfileQuestions`と`Member.customAnswers`を再利用（重複DB不要）
-  - 実装済みファイル:
+  - バックエンド実装済み（commit `72efc78a`）:
     - `backend/prisma/schema.prisma`: LineScenario/LineChatSession/LineBlastモデル追加、Member.lineMarketingConsent/lineMarketingOptOutAt追加
     - `backend/prisma/migrations/20261207200000_add_line_marketing/migration.sql`: 純粋additive
-    - `backend/src/line-scenario/line-scenario.dto.ts`: ScenarioNode（profile_question/consent型含む）
-    - `backend/src/line-scenario/line-scenario.service.ts`: チャットボットエンジン（skipIfAnswered・プロフィール保存・同意管理・統計）
-    - `backend/src/line-scenario/line-scenario.controller.ts`: 管理CRUD・統計・友だち管理
-    - `backend/src/line-scenario/line-scenario.module.ts`
-    - `backend/src/line-blast/line-blast.service.ts`: セグメント配信（customAnswersフィルター・multicast）
-    - `backend/src/line-blast/line-blast.controller.ts`
-    - `backend/src/line-blast/line-blast.module.ts`
+    - `backend/src/line-scenario/`: ScenarioNode・チャットボットエンジン（skipIfAnswered・プロフィール保存・同意管理・統計）
+    - `backend/src/line-blast/`: セグメント配信（customAnswersフィルター・multicast 500件バッチ）
     - `backend/src/line-messaging/line-messaging.service.ts`: replyMessage/multicastMessage追加
-    - `backend/src/webhook/webhook.service.ts`: message/postback/followイベントをLineScenarioServiceに委譲
+    - `backend/src/webhook/webhook.service.ts`: message/postback/followイベント委譲
     - `backend/src/app.module.ts`: LineScenarioModule/LineBlastModule登録
-  - TSC検証結果: **エラーゼロ**（prisma generate済み）
-  - 次のステップ: フロントエンド管理画面（admin/line-marketing/）・CMSサイドバーナビ
+  - フロントエンド実装済み（commit `dc66be8f`）:
+    - `frontend/src/app/admin/line-marketing/page.tsx`: 3タブ一覧（シナリオ/一斉配信/友だち管理）
+    - `frontend/src/app/admin/line-marketing/scenarios/ScenarioForm.tsx`: ノードエディタ付きフォーム
+    - `frontend/src/app/admin/line-marketing/scenarios/new/page.tsx`: 新規作成
+    - `frontend/src/app/admin/line-marketing/scenarios/[id]/page.tsx`: 編集
+    - `frontend/src/app/admin/line-marketing/blasts/new/page.tsx`: 配信作成+フィルター設定
+    - `frontend/src/components/admin/Sidebar.tsx`: F-ONE（code=45801967）限定ナビリンク
+    - `frontend/src/lib/api.ts`: lineMarketing/lineBlast APIクライアント・型定義追加
+  - TSC検証: バックエンド・フロントエンド両方 **エラーゼロ**
+  - 次のステップ: ユーザー承認後に本番DBマイグレーション + デプロイ
 
 - **COMIUページパフォーマンス改善: 完了・本番デプロイ済み（2026-12-07）**
   - Phase 1（commit `9bbcd1c6`）: Google Fonts削除・ロゴ画像Next.js Image priority化（FCP/LCP大幅改善）
