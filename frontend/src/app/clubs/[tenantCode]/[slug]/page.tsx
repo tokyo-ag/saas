@@ -25,6 +25,7 @@ const BellSchoolBreakdownSections = dynamic(() =>
 import { buildAutoSeoTitle, buildAutoSeoDescription, buildSeoProfileFromTenant, type TenantSeoProfile } from '@/lib/tenantSeo';
 import { isLightHexColor } from '@/lib/color';
 import { ComiuPublicPage } from '@/components/public/ComiuPublicPage';
+import { FonePublicPage } from '@/components/public/FonePublicPage';
 
 // フォールバック用: DBの footerText.customRenderer が未設定でも動作するようハードコードで保持
 const COMIU_TENANT_CODES = new Set(['53978920']);
@@ -316,16 +317,21 @@ export async function generateMetadata({
   const needsAutoSeo = !page.seoTitle || !page.seoDescription;
   const seoProfile = needsAutoSeo && !isComiu ? await fetchTenantSeoProfile(canonicalCode) : null;
   const isBell = canonicalCode === '11221185';
+  const isFone = canonicalCode === '45801967';
   const title = page.seoTitle || (isBell
     ? 'インカレサークルBELL｜東京No.1インカレ・初参加歓迎'
     : isComiu
       ? 'サークルのホームページを無料作成｜集客・LINE予約・会員管理ならCOMIU'
-      : buildAutoSeoTitle(tenantName, seoProfile));
+      : isFone
+        ? '新宿の学生・20代イベントコミュニティ f→one（フィフティーワン）'
+        : buildAutoSeoTitle(tenantName, seoProfile));
   const description = page.seoDescription || (isBell
     ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。'
     : isComiu
       ? 'COMIUはサークル・コミュニティのホームページを無料作成し、LINE予約・オンライン決済・自動リマインド・会員管理をまとめて管理できる運営SaaSです。スポーツ・趣味・社会人サークルのメンバー募集・集客・出欠管理に対応。初期費用¥0。'
-      : buildAutoSeoDescription(tenantName, seoProfile));
+      : isFone
+        ? 'f→oneは、新宿を中心に池袋・渋谷などで月約8回イベントを開催する、学生・20代のイベントコミュニティです。交流パーティー、スポーツ大会、ポーカー大会など、1人参加も大歓迎。参加費1,000円〜5,000円。'
+        : buildAutoSeoDescription(tenantName, seoProfile));
   const image = isComiu
     ? `${SITE_URL}/comiu-ogp.png`
     : imgUrl(page.imageUrls?.[0] ?? page.coverImageUrl ?? page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL) ??
@@ -382,6 +388,9 @@ export default async function ClubCmsPage({
   const customRenderer = typeof earlyConfig.customRenderer === 'string' ? earlyConfig.customRenderer : null;
   if (customRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalTenantCode)) {
     return <ComiuPublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
+  }
+  if (customRenderer === 'fone' || canonicalTenantCode === '45801967') {
+    return <FonePublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
   }
 
   const tenantName = page.title?.trim() || page.tenant.lineDisplayName || page.tenant.name;

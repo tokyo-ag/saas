@@ -6,11 +6,24 @@ or finishing.
 
 ## Current objective
 
-**性別情報統一・不正価格操作防止** (commit `179a031e`、2026-12-07) ローカルmainに完成、**push承認待ち**。
-直前完了: PayPayデフォルトON (commit `ea4e7e3f`) 本番デプロイ済み・稼働確認済み（2026-12-07）。
+**COMIUページパフォーマンス改善 完了**（commit `a504922f`、2026-12-07）本番デプロイ済み・Lighthouse実測完了。
+直前完了: 性別情報統一・不正価格操作防止 (commit `179a031e`、2026-12-07) ローカルmainに完成、**push承認待ち**。
 
 ## Status
 
+- **COMIUページパフォーマンス改善: 完了・本番デプロイ済み（2026-12-07）**
+  - Phase 1（commit `9bbcd1c6`）: Google Fonts削除・ロゴ画像Next.js Image priority化（FCP/LCP大幅改善）
+  - Phase 2（commit `a504922f`）: next/dynamic変換（BELLページ微改善、COMIUへの実効なし）
+  - Lighthouse実測（モバイル、2026-12-07T14:26:55 JST）:
+    - Performance: **95**（目標90+達成）
+    - Accessibility: **100** ✓
+    - Best Practices: **100** ✓
+    - SEO: **100** ✓
+    - FCP: 1.5s / LCP: 2.7s / TBT: 110ms / CLS: 0
+  - デスクトップ（前回測定 2026-12-07T13:48:50）: Performance **99**（CLIデスクトップ計測はファイル生成不可のため）
+  - デプロイID: `e8f4a6d6-22e0-43ee-bc11-95c0aedb6300`
+  - BELL含む他テナント: 正常動作確認（200 OK、コンテンツ確認済み）
+  - 予約・認証・決済ロジック: 変更なし（表示層のみ変更）
 - **性別情報統一・不正価格操作防止: 実装完了、push承認待ち（commit `179a031e`、2026-12-07）**
   - 変更内容: liff.service.ts（予約upsert性別保護・性別未登録ブロック・updateProfile性別ロック）
   - 変更内容: members.service.ts（updateGender + 変更履歴記録）
@@ -92,15 +105,18 @@ vercel rollback https://comiu-9zfwyh0fw-ktgw-s-projects.vercel.app  # 直前の�
 vercel rollback https://comiu-6sojy3t2s-ktgw-s-projects.vercel.app  # 1つ前の安定版
 ```
 
-## 正常稼働基準SHA: `6d4f7b35`（2026-12-07）
+## 正常稼働基準SHA: `a504922f`（2026-12-07）
 
-**コラボイベント参加費・決済設定個別編集機能 デプロイ済み**
-- EventForm: collabPaymentOnlyプロップ（非決済セクションロック）
-- edit/page.tsx: collabReadOnlyイベントで参加費セクションのみ編集可
-- terms/pay/page.tsx: await漏れ修正（SSGビルドエラー対策）
-- TSC✓ / next build✓ / Railway Frontend Online確認済み
+**COMIUページパフォーマンス改善 + SEO/AEO強化 デプロイ済み**
+- Phase 1: Google Fonts削除・ロゴ画像Next.js Image priority化
+- Phase 2: next/dynamic変換
+- SEO/AEO: title/description最適化・JSON-LD強化・FAQ追加・llms.txt更新
+- Lighthouse Mobile Performance 95点（目標90+達成）・A11y/BP/SEO全100点
+- Railway デプロイID: `e8f4a6d6-22e0-43ee-bc11-95c0aedb6300`
 
-## 旧稼働基準SHA: `cafcbea2`（前回デプロイ 2026-12-06）
+## 旧稼働基準SHA: `6d4f7b35`（2026-12-07）
+
+**コラボイベント参加費・決済設定個別編集機能 デプロイ済み**（詳細は旧記録を参照）
 
 ## Task B 完了記録（2026-12-05）
 
