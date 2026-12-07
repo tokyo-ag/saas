@@ -105,7 +105,7 @@ export async function generateMetadata({
   const description = bio
     ? `${bio}／${name}に実際に参加したメンバーのリアルな口コミ・感想を掲載。入会や参加を検討している方はぜひ参考にしてください。`
     : `${name}に実際に参加したメンバーのリアルな口コミ・感想を掲載。入会や参加を検討している方はぜひ参考にしてください。`;
-  const image = imgUrl(tenant.linePictureUrl ?? tenant.iconUrl, IMAGE_BASE_URL) ?? `${SITE_URL}/opengraph-image`;
+  const image = imgUrl(tenant.iconUrl ?? tenant.linePictureUrl, IMAGE_BASE_URL) ?? `${SITE_URL}/opengraph-image`;
   return {
     title,
     description,
@@ -159,15 +159,30 @@ export default async function ReviewsListPage({
     slug ? fetchPageStyle(tenantCode, slug) : Promise.resolve(null),
   ]);
 
-  const accentColor = page?.accentColor || '#06C755';
+  const isFone = tenantCode === '45801967';
+  const accentColor = isFone ? '#C9A84C' : (page?.accentColor || '#06C755');
   const accentTextColor = isLightHexColor(accentColor) ? '#111827' : accentColor;
-  const backgroundColor = page?.backgroundColor || '#F7F8FA';
-  const textColor = page?.textColor || '#111827';
+  const backgroundColor = isFone ? '#080808' : (page?.backgroundColor || '#F7F8FA');
+  const textColor = isFone ? '#ffffff' : (page?.textColor || '#111827');
   const name = tenant.lineDisplayName || tenant.name || tenantCode;
-  const icon = imgUrl(tenant.linePictureUrl ?? tenant.iconUrl, IMAGE_BASE_URL);
+  const icon = imgUrl(tenant.iconUrl ?? tenant.linePictureUrl, IMAGE_BASE_URL);
 
   return (
-    <div style={{ backgroundColor, minHeight: '100vh' }}>
+    <div style={{ backgroundColor, minHeight: '100vh' }} className={isFone ? 'fone-theme' : ''}>
+      {isFone && (
+        <style dangerouslySetInnerHTML={{ __html: `
+          .fone-theme .bg-white { background-color: #161616 !important; }
+          .fone-theme .border-gray-200 { border-color: #2C2C2C !important; }
+          .fone-theme .text-gray-900 { color: #ffffff !important; }
+          .fone-theme .text-gray-700 { color: #dddddd !important; }
+          .fone-theme .text-gray-600 { color: #cccccc !important; }
+          .fone-theme .text-gray-500 { color: #aaaaaa !important; }
+          .fone-theme .text-gray-400 { color: #666666 !important; }
+          .fone-theme .bg-gray-100 { background-color: #252525 !important; }
+          .fone-theme .text-gray-800 { color: #eeeeee !important; }
+          .fone-theme .shadow-sm { box-shadow: none !important; }
+        ` }} />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd(tenantCode, name, slug)) }}

@@ -350,7 +350,7 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
 
   const blogLabel = page.blogLabel || 'お知らせ';
   const tenantName = page.tenant.name || page.tenant.lineDisplayName || 'COMIU';
-  const iconSrc = imgUrl(page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL);
+  const iconSrc = imgUrl(page.tenant.iconUrl ?? page.tenant.linePictureUrl, IMAGE_BASE_URL);
 
   const upcomingEvents = reserveEvents
     .filter((e) => new Date(e.heldAt) > new Date() && e.status === 'open')

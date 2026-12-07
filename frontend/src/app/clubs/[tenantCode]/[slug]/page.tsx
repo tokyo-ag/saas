@@ -334,10 +334,10 @@ export async function generateMetadata({
         : buildAutoSeoDescription(tenantName, seoProfile));
   const image = isComiu
     ? `${SITE_URL}/comiu-ogp.png`
-    : imgUrl(page.imageUrls?.[0] ?? page.coverImageUrl ?? page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL) ??
+    : imgUrl(page.imageUrls?.[0] ?? page.coverImageUrl ?? page.tenant.iconUrl ?? page.tenant.linePictureUrl, IMAGE_BASE_URL) ??
       `${SITE_URL}/opengraph-image`;
   const url = `${SITE_URL}/clubs/${page.tenant.code ?? tenantCode}/${page.slug}`;
-  const favicon = imgUrl(page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL);
+  const favicon = imgUrl(page.tenant.iconUrl ?? page.tenant.linePictureUrl, IMAGE_BASE_URL);
 
   return {
     title: isComiu ? { absolute: title } : title,

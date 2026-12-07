@@ -42,6 +42,8 @@ export default async function TokushouhouPage(
   const info = await getBusinessInfo(tenantCode);
   if (!info) notFound();
 
+  const isFone = tenantCode === '45801967';
+
   const rows: { label: string; value: string | null | undefined }[] = [
     { label: '販売事業者', value: info.companyName ?? info.representativeName },
     { label: '代表者', value: info.representativeName },
@@ -59,24 +61,34 @@ export default async function TokushouhouPage(
     { label: 'キャンセル・返品', value: info.returnPolicy ?? 'イベント開催7日前までキャンセル可。詳細は各イベントページをご確認ください。' },
   ];
 
+  const foneStyle = isFone ? {
+    bg: '#080808', text: '#ffffff', sub: '#888888',
+    card: '#161616', border: '#2C2C2C', accent: '#C9A84C',
+  } : null;
+
   return (
-    <main className="min-h-screen bg-white">
+    <main style={foneStyle ? { background: foneStyle.bg, minHeight: '100vh' } : undefined}
+      className={foneStyle ? '' : 'min-h-screen bg-white'}>
       <div className="mx-auto max-w-2xl px-4 py-10">
-        <h1 className="text-xl font-bold text-gray-900 mb-2">特定商取引法に基づく表示</h1>
-        <p className="text-xs text-gray-400 mb-8">
+        <h1 className="text-xl font-bold mb-2" style={{ color: foneStyle ? foneStyle.text : undefined }}>
+          特定商取引法に基づく表示
+        </h1>
+        <p className="text-xs mb-8" style={{ color: foneStyle ? foneStyle.sub : '#9CA3AF' }}>
           特定商取引法（特商法）に基づき、以下の通り表示します。
         </p>
 
         <table className="w-full text-sm">
           <tbody>
             {rows.map((row) => row.value ? (
-              <tr key={row.label} className="border-b border-gray-100">
-                <th className="py-3 pr-4 text-left text-xs font-semibold text-gray-500 w-36 align-top whitespace-nowrap">
+              <tr key={row.label} style={{ borderBottom: `1px solid ${foneStyle ? foneStyle.border : '#F3F4F6'}` }}>
+                <th className="py-3 pr-4 text-left text-xs font-semibold w-36 align-top whitespace-nowrap"
+                  style={{ color: foneStyle ? foneStyle.sub : '#6B7280' }}>
                   {row.label}
                 </th>
-                <td className="py-3 text-gray-800 leading-relaxed">
+                <td className="py-3 leading-relaxed" style={{ color: foneStyle ? foneStyle.text : '#1F2937' }}>
                   {row.label === 'ウェブサイト' ? (
-                    <a href={row.value} className="text-blue-600 underline break-all" target="_blank" rel="noopener noreferrer">
+                    <a href={row.value} className="underline break-all" target="_blank" rel="noopener noreferrer"
+                      style={{ color: foneStyle ? foneStyle.accent : '#2563EB' }}>
                       {row.value}
                     </a>
                   ) : (
@@ -88,7 +100,7 @@ export default async function TokushouhouPage(
           </tbody>
         </table>
 
-        <p className="mt-10 text-xs text-gray-400">
+        <p className="mt-10 text-xs" style={{ color: foneStyle ? foneStyle.sub : '#9CA3AF' }}>
           本ページの内容は事業者の登録情報をもとに自動生成されています。
           お問い合わせは上記メールアドレスまでご連絡ください。
         </p>

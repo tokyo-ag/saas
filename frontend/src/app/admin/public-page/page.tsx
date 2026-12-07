@@ -3351,18 +3351,23 @@ export default function AdminPublicPage() {
         <div className="mb-2 flex items-center justify-between">
           <p className="text-xs font-bold text-gray-500">反映後の画面</p>
           <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-gray-400 ring-1 ring-gray-200">
-            {tenantCode === '53978920' ? 'ライブプレビュー' : '静止サイト型'}
+            {(tenantCode === '53978920' || tenantCode === '45801967') ? 'ライブプレビュー' : '静止サイト型'}
           </span>
         </div>
-        {tenantCode === '53978920' ? (
-          /* COMIU専用: 実際のライブページをiframeで表示 */
+        {(tenantCode === '53978920' || tenantCode === '45801967') ? (
+          /* 専用デザイン団体: 実際のライブページをiframeで表示 */
           <div className="overflow-hidden rounded-2xl bg-gray-100 p-2 shadow-inner">
+            {tenantCode === '45801967' && (
+              <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-[10px] text-amber-700 ring-1 ring-amber-200">
+                専用デザイン使用中 — 色・フォント・画像・レイアウト設定は公開ページに反映されません。有効: タイトル・SEO情報・団体アイコン
+              </p>
+            )}
             <div className="mx-auto overflow-hidden rounded-xl shadow-sm" style={{ width: 390, height: 720 }}>
               {previewUrl ? (
                 <iframe
                   key={iframeKey}
                   src={previewUrl}
-                  title="COMIU 公開ページプレビュー"
+                  title="公開ページプレビュー"
                   style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
                 />
               ) : (
@@ -3370,34 +3375,6 @@ export default function AdminPublicPage() {
               )}
             </div>
             <p className="mt-2 text-center text-[10px] text-gray-400">保存後に自動で更新されます</p>
-          </div>
-        ) : tenantCode === '45801967' ? (
-          /* F-ONE専用デザイン: 標準テンプレートプレビューは表示しない */
-          <div className="overflow-hidden rounded-2xl bg-gray-100 p-4 shadow-inner">
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <div className="rounded-full bg-indigo-50 p-4">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-sm font-bold text-gray-700">この団体は専用デザインを使用しています</p>
-                <p className="mt-1 text-xs text-gray-500">標準テンプレートのプレビューは表示されません</p>
-              </div>
-              {previewUrl && (
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700"
-                >
-                  実際のページを確認
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
-                </a>
-              )}
-            </div>
           </div>
         ) : (
         <div className="overflow-x-hidden rounded-2xl bg-gray-100 p-2 shadow-inner">

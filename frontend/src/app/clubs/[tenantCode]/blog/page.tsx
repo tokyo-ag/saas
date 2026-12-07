@@ -28,7 +28,7 @@ async function fetchPosts(tenantCode: string): Promise<{ posts: BlogPostSummary[
     const tenantName = tenant?.name ?? tenant?.lineDisplayName ?? tenantCode;
     const primarySlug = tenant?.pages?.[0]?.slug;
     const homeHref = primarySlug ? `/clubs/${tenantCode}/${primarySlug}` : `/clubs/${tenantCode}`;
-    const tenantIcon = imgUrl(tenant?.linePictureUrl ?? tenant?.iconUrl, IMAGE_BASE_URL);
+    const tenantIcon = imgUrl(tenant?.iconUrl ?? tenant?.linePictureUrl, IMAGE_BASE_URL);
     return { posts, tenantName, homeHref, tenantIcon };
   } catch {
     return null;
@@ -96,19 +96,32 @@ export default async function BlogListPage({
     ],
   };
 
+  const isFone = tenantCode === '45801967';
+
   return (
-    <main className="min-h-screen bg-[#F7F8FA]">
+    <main className={`min-h-screen ${isFone ? '' : 'bg-[#F7F8FA]'}`} style={isFone ? { background: '#080808' } : undefined}>
+      {isFone && (
+        <style dangerouslySetInnerHTML={{ __html: `
+          .fone-blog .bg-white { background-color: #161616 !important; }
+          .fone-blog .border-gray-200 { border-color: #2C2C2C !important; }
+          .fone-blog .text-gray-900 { color: #ffffff !important; }
+          .fone-blog .text-gray-500 { color: #aaaaaa !important; }
+          .fone-blog .text-gray-400 { color: #666666 !important; }
+          .fone-blog .bg-gray-100 { background-color: #252525 !important; }
+          .fone-blog .hover\\:shadow-md:hover { box-shadow: 0 0 0 1px #C9A84C44 !important; }
+        ` }} />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }}
       />
-      <div className="mx-auto max-w-2xl px-4 py-10">
+      <div className={`mx-auto max-w-2xl px-4 py-10 ${isFone ? 'fone-blog' : ''}`}>
         <div className="mb-8 flex items-center gap-3">
-          <Link href={homeHref} className="text-sm text-[#06C755] hover:underline">
+          <Link href={homeHref} className="text-sm hover:underline" style={{ color: isFone ? '#C9A84C' : '#06C755' }}>
             ← {tenantName}
           </Link>
         </div>
-        <h1 className="mb-6 text-2xl font-bold text-gray-900">ブログ</h1>
+        <h1 className="mb-6 text-2xl font-bold" style={{ color: isFone ? '#ffffff' : undefined }}>ブログ</h1>
         {posts.length === 0 ? (
           <p className="text-sm text-gray-400">まだ記事がありません。</p>
         ) : (

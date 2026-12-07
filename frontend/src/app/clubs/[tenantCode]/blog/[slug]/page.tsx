@@ -111,7 +111,7 @@ export async function generateMetadata({
   const description = post.excerpt ?? cleanDescription(post.body);
   const image =
     imgUrl(firstImageFromBody(post.body), IMAGE_BASE_URL) ??
-    imgUrl(post.tenant?.linePictureUrl ?? post.tenant?.iconUrl, IMAGE_BASE_URL) ??
+    imgUrl(post.tenant?.iconUrl ?? post.tenant?.linePictureUrl, IMAGE_BASE_URL) ??
     `${SITE_URL}/opengraph-image`;
   return {
     title: `${post.title} | ${tenantName}`,
@@ -814,7 +814,7 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   const tenantName = post.tenant?.name ?? post.tenant?.lineDisplayName ?? tenantCode;
-  const tenantIconUrl = imgUrl(post.tenant?.linePictureUrl ?? post.tenant?.iconUrl, IMAGE_BASE_URL);
+  const tenantIconUrl = imgUrl(post.tenant?.iconUrl ?? post.tenant?.linePictureUrl, IMAGE_BASE_URL);
   const description = post.excerpt ?? cleanDescription(post.body);
   const eyecatchImage =
     imgUrl(firstImageFromBody(post.body), IMAGE_BASE_URL) ??

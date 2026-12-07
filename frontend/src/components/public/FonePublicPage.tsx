@@ -62,6 +62,7 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
   const iconUrl = imgUrl(page.tenant.iconUrl ?? page.tenant.linePictureUrl, IMAGE_BASE_URL);
   const canonicalCode = page.tenant.code ?? tenantCode;
   const reserveHref = `/e/${canonicalCode}`;
+  const lineAddHref = 'https://lin.ee/Y4SI7AK';
   const blogHref = `/clubs/${canonicalCode}/blog`;
   const reviewsHref = `/clubs/${canonicalCode}/reviews`;
 
@@ -69,7 +70,7 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: tenantName,
-    description: page.seoDescription || 'f→oneは、新宿を中心に池袋・渋谷などで月約8回イベントを開催する、学生・20代のイベントコミュニティです。',
+    description: page.seoDescription || 'f→oneは、新宿を中心に池袋・渋谷などで月約8回イベントを開催する、学生・20代のイベントコミュニティです。東京の社会人サークル・インカレサークルとして、友達作りや交流会を提供しています。',
     url: `${SITE_URL}/clubs/${canonicalCode}/ibento-komyuniti-f-one`,
     ...(iconUrl ? { image: iconUrl, logo: iconUrl } : {}),
   };
@@ -103,28 +104,64 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
     })),
   } : null;
 
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: '一人で参加できますか？',
+        acceptedAnswer: { '@type': 'Answer', text: '大丈夫です、大歓迎です！参加者の多くが一人参加で、スタッフが必ずお迎えします。' },
+      },
+      {
+        '@type': 'Question',
+        name: '参加費はいくらですか？',
+        acceptedAnswer: { '@type': 'Answer', text: 'イベントによって1,000〜5,000円程度です。各イベントの詳細はLINEで告知されます。' },
+      },
+      {
+        '@type': 'Question',
+        name: '開催場所はどこですか？',
+        acceptedAnswer: { '@type': 'Answer', text: '新宿をメインに、池袋・渋谷など都内各地で開催しています。' },
+      },
+      {
+        '@type': 'Question',
+        name: '申込方法を教えてください。',
+        acceptedAnswer: { '@type': 'Answer', text: '公式LINEを友だち追加→LINEにイベント情報が届く→LINEから申し込みの3ステップです。' },
+      },
+      {
+        '@type': 'Question',
+        name: '社会人でも参加できますか？',
+        acceptedAnswer: { '@type': 'Answer', text: 'はい、参加できます。学生から20代・30代まで幅広く参加しています。参加者の約7割が18〜24歳です。' },
+      },
+    ],
+  };
+
   return (
-    <main style={{ ...baseFont, background: BLACK, color: '#fff', minHeight: '100vh' }}>
+    <main style={{ ...baseFont, background: BLACK, color: '#fff', minHeight: '100vh', paddingBottom: 80 }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
       {eventJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(eventJsonLd).replace(/</g, '\\u003c') }} />
       )}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
 
-      {/* スクロールアニメーション用 */}
       <style>{`
         @keyframes fone-fade-in { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
         .fone-fade { animation: fone-fade-in 0.6s ease both; }
         @media (prefers-reduced-motion: reduce) { .fone-fade { animation: none; } }
+        .fone-sticky-cta { display: flex; }
+        @media (min-width: 768px) { .fone-sticky-cta { display: none !important; } }
+        .fone-faq-details summary { list-style: none; cursor: pointer; }
+        .fone-faq-details summary::-webkit-details-marker { display: none; }
       `}</style>
 
       <div style={{ maxWidth: 480, margin: '0 auto', position: 'relative' }}>
 
-        {/* ===== HERO ===== */}
+        {/* ===== 1. HERO / ファーストビュー ===== */}
         <section
           style={{
             position: 'relative',
-            minHeight: 480,
+            minHeight: 520,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -133,7 +170,6 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             overflow: 'hidden',
           }}
         >
-          {/* 背景装飾 */}
           <div aria-hidden style={{
             position: 'absolute', inset: 0, pointerEvents: 'none',
             background: `radial-gradient(ellipse 60% 40% at 50% 30%, rgba(201,168,76,0.08) 0%, transparent 70%)`,
@@ -147,7 +183,6 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             background: `linear-gradient(to right, transparent, ${BORDER_COLOR}, transparent)`,
           }} />
 
-          {/* アイコン */}
           {iconUrl && (
             <div className="fone-fade" style={{ marginBottom: 24 }}>
               <Image
@@ -161,7 +196,6 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             </div>
           )}
 
-          {/* バッジ */}
           <div className="fone-fade" style={{ animationDelay: '0.05s', marginBottom: 20 }}>
             <span style={{
               display: 'inline-block',
@@ -177,7 +211,6 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             </span>
           </div>
 
-          {/* メインコピー */}
           <h1 className="fone-fade" style={{
             animationDelay: '0.1s',
             fontSize: 34,
@@ -199,52 +232,66 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             margin: '0 0 36px',
             letterSpacing: '0.03em',
           }}>
-            学生と社会人がつながる東京のイベントコミュニティ
+            東京の20代が集まる社会人・インカレサークル<br />
+            交流会・スポーツ・友達作りのイベントコミュニティ
           </p>
 
-          {/* CTA */}
-          <Link
-            href={reserveHref}
-            className="fone-fade"
-            style={{
-              animationDelay: '0.2s',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              background: GOLD,
-              color: '#000',
-              fontWeight: 700,
-              fontSize: 14,
-              letterSpacing: '0.05em',
-              padding: '14px 32px',
-              borderRadius: 2,
-              textDecoration: 'none',
-              width: '100%',
-              justifyContent: 'center',
-              maxWidth: 320,
-            }}
-          >
-            イベントスケジュールを見る
-          </Link>
+          <div className="fone-fade" style={{ animationDelay: '0.2s', display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 320 }}>
+            <Link
+              href={reserveHref}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                background: GOLD,
+                color: '#000',
+                fontWeight: 700,
+                fontSize: 14,
+                letterSpacing: '0.05em',
+                padding: '14px 32px',
+                borderRadius: 2,
+                textDecoration: 'none',
+                width: '100%',
+              }}
+            >
+              イベントを見る
+            </Link>
+            <a
+              href={lineAddHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                background: 'transparent',
+                color: GOLD,
+                fontWeight: 700,
+                fontSize: 13,
+                letterSpacing: '0.05em',
+                padding: '12px 32px',
+                borderRadius: 2,
+                border: `1px solid ${GOLD}66`,
+                textDecoration: 'none',
+                width: '100%',
+              }}
+            >
+              LINE友だち追加
+            </a>
+          </div>
         </section>
 
-        {/* ===== ABOUT ===== */}
-        <section id="about" style={{ padding: '48px 24px' }}>
-          <SectionLabel number="01" text="ABOUT US" />
-          <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.3, margin: '0 0 16px', color: '#fff' }}>
-            肩書きを越えた、出会いを。
-          </h2>
-          <p style={{ fontSize: 14, color: TEXT_SUB, lineHeight: 2, margin: '0 0 24px' }}>
-            大学生も、社会人も。学校や職場だけでは出会えない仲間と、新しい日常を楽しむコミュニティ。
-          </p>
-          <GoldDivider />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        {/* ===== 2. 数値実績・信頼性 ===== */}
+        <section style={{ padding: '40px 24px', background: '#0D0D0D' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[
-              { icon: '🎉', label: '交流会', desc: '1人参加大歓迎' },
-              { icon: '⚽', label: 'スポーツ', desc: 'バスケ・フットサル他' },
-              { icon: '🌸', label: '季節イベント', desc: 'BBQ・花見・旅行' },
-              { icon: '🃏', label: 'ゲーム大会', desc: 'ポーカー・ボドゲ' },
-            ].map(({ icon, label, desc }) => (
+              { value: '約10,000人', label: '累計参加数', sub: '2020年の設立以来' },
+              { value: '約300回', label: '累計開催数', sub: '月約8回ペースで継続' },
+              { value: '約430名', label: 'LINEオープンチャット', sub: 'アクティブなコミュニティ' },
+              { value: '1,000〜5,000円', label: '参加費（イベント別）', sub: 'LINEで都度告知' },
+            ].map(({ value, label, sub }) => (
               <div key={label} style={{
                 background: CARD_BG,
                 border: `1px solid ${BORDER_COLOR}`,
@@ -252,19 +299,19 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
                 padding: '20px 16px',
                 textAlign: 'center',
               }}>
-                <div style={{ fontSize: 24, marginBottom: 8 }}>{icon}</div>
-                <p style={{ fontSize: 13, fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>{label}</p>
-                <p style={{ fontSize: 11, color: TEXT_SUB, margin: 0 }}>{desc}</p>
+                <p style={{ fontSize: 20, fontWeight: 900, color: GOLD, margin: '0 0 4px', letterSpacing: '-0.01em' }}>{value}</p>
+                <p style={{ fontSize: 12, fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>{label}</p>
+                <p style={{ fontSize: 10, color: TEXT_SUB, margin: 0 }}>{sub}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* ===== EVENTS ===== */}
-        <section id="reserve" style={{ padding: '48px 24px', background: '#0D0D0D' }}>
-          <SectionLabel number="02" text="UPCOMING EVENTS" />
+        {/* ===== 3. 開催予定イベント ===== */}
+        <section id="reserve" style={{ padding: '48px 24px' }}>
+          <SectionLabel number="01" text="UPCOMING EVENTS" />
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 20 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0, color: '#fff' }}>イベントスケジュール</h2>
+            <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0, color: '#fff' }}>開催予定のイベント</h2>
             <Link href={reserveHref} style={{ fontSize: 11, color: GOLD, textDecoration: 'none', letterSpacing: '0.05em' }}>
               一覧を見る →
             </Link>
@@ -336,37 +383,136 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
           )}
         </section>
 
-        {/* ===== COMMUNITY ===== */}
-        <section style={{ padding: '48px 24px' }}>
-          <SectionLabel number="03" text="COMMUNITY" />
-          <h2 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 16px', color: '#fff' }}>新しい仲間、新しい体験。</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+        {/* ===== 4. F-ONEとは ===== */}
+        <section id="about" style={{ padding: '48px 24px', background: '#0D0D0D' }}>
+          <SectionLabel number="02" text="ABOUT US" />
+          <h2 style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.3, margin: '0 0 12px', color: '#fff' }}>
+            東京の20代向けイベントコミュニティ
+          </h2>
+          <p style={{ fontSize: 14, color: TEXT_SUB, lineHeight: 2, margin: '0 0 8px' }}>
+            大学生も、社会人も。学校や職場だけでは出会えない仲間と、新しい日常を楽しむコミュニティ。
+          </p>
+          <p style={{ fontSize: 13, color: TEXT_SUB, lineHeight: 1.9, margin: '0 0 24px' }}>
+            東京で友達作りや交流会をお探しの方、社会人サークル・インカレサークルに興味がある方に向け、新宿（メイン）・池袋・渋谷を中心に毎月約8回のイベントを開催しています。参加者の約7割が18〜24歳、約半数が大学生。運営メンバー約40名が毎回サポートします。
+          </p>
+          <GoldDivider />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {[
-              { icon: '👥', label: '交流会' },
-              { icon: '🏃', label: 'スポーツ' },
-              { icon: '🌟', label: '季節イベント' },
-            ].map(({ icon, label }) => (
-              <Link
-                key={label}
-                href={reserveHref}
-                style={{
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
-                  background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 4,
-                  padding: '20px 8px', textDecoration: 'none',
-                }}
-              >
-                <span style={{ fontSize: 24 }}>{icon}</span>
-                <span style={{ fontSize: 12, color: '#fff', fontWeight: 600 }}>{label}</span>
-              </Link>
+              { icon: '🎉', label: '交流会・パーティー', desc: '30〜100名規模' },
+              { icon: '⚽', label: 'スポーツ大会', desc: 'バスケ・フットサル他' },
+              { icon: '🃏', label: 'ポーカー大会', desc: 'f→one Pokers（月1）' },
+              { icon: '🌸', label: '季節イベント', desc: 'BBQ・花見・忘年会' },
+            ].map(({ icon, label, desc }) => (
+              <div key={label} style={{
+                background: CARD_BG,
+                border: `1px solid ${BORDER_COLOR}`,
+                borderRadius: 4,
+                padding: '20px 16px',
+                textAlign: 'center',
+              }}>
+                <div style={{ fontSize: 24, marginBottom: 8 }}>{icon}</div>
+                <p style={{ fontSize: 13, fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>{label}</p>
+                <p style={{ fontSize: 11, color: TEXT_SUB, margin: 0 }}>{desc}</p>
+              </div>
             ))}
           </div>
         </section>
 
-        {/* ===== BLOG ===== */}
-        <section id="blog" style={{ padding: '48px 24px', background: '#0D0D0D' }}>
-          <SectionLabel number="04" text="ACTIVITY" />
+        {/* ===== 5. 初参加者向けの案内 ===== */}
+        <section style={{ padding: '48px 24px' }}>
+          <SectionLabel number="03" text="FIRST TIMERS" />
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 20px', color: '#fff' }}>
+            初参加でも安心の理由
+          </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {[
+              { icon: '👤', title: '1人参加 大歓迎', desc: '参加者の多くが一人参加。初めてでも馴染みやすい雰囲気で、スタッフが必ずお迎えします。' },
+              { icon: '👥', title: '30〜100名規模', desc: '1回あたり30〜100名が参加。大人数で多様な出会いが生まれます。' },
+              { icon: '🤝', title: '運営メンバー約40名', desc: 'イベント当日はスタッフが丁寧にご案内。迷ったときもすぐ相談できます。' },
+              { icon: '💰', title: '参加費1,000〜5,000円', desc: 'イベントにより異なります。参加費はLINEで都度告知されます。' },
+            ].map(({ icon, title, desc }) => (
+              <div key={title} style={{
+                display: 'flex', gap: 16,
+                background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 4, padding: '18px 16px',
+                alignItems: 'flex-start',
+              }}>
+                <span style={{ fontSize: 24, flexShrink: 0 }}>{icon}</span>
+                <div>
+                  <p style={{ fontSize: 14, fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>{title}</p>
+                  <p style={{ fontSize: 13, color: TEXT_SUB, lineHeight: 1.7, margin: 0 }}>{desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: 24, textAlign: 'center' }}>
+            <Link
+              href={reserveHref}
+              style={{
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                background: GOLD, color: '#000', fontWeight: 700, fontSize: 14,
+                padding: '14px 32px', borderRadius: 2, textDecoration: 'none',
+                letterSpacing: '0.05em', width: '100%',
+              }}
+            >
+              イベントに参加してみる
+            </Link>
+          </div>
+        </section>
+
+        {/* ===== 6. 参加者の口コミ ===== */}
+        <section id="reviews" style={{ padding: '48px 24px', background: '#0D0D0D' }}>
+          <SectionLabel number="04" text="VOICE" />
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 20 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0, color: '#fff' }}>活動実績</h2>
+            <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0, color: '#fff' }}>参加者の声</h2>
+            {reviews.length > 3 && (
+              <Link href={reviewsHref} style={{ fontSize: 11, color: GOLD, textDecoration: 'none' }}>
+                一覧を見る →
+              </Link>
+            )}
+          </div>
+          {reviews.length === 0 ? (
+            <p style={{ fontSize: 13, color: TEXT_SUB, lineHeight: 1.8 }}>参加者の声を随時掲載予定です。</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {reviews.slice(0, 5).map((r) => (
+                <div key={r.id} style={{ display: 'flex', gap: 12, background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 4, padding: '14px 16px', alignItems: 'flex-start' }}>
+                  {r.authorIconUrl ? (
+                    <Image src={r.authorIconUrl} alt="" width={32} height={32} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                  ) : (
+                    <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#252525', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: TEXT_SUB, flexShrink: 0 }}>
+                      {r.authorName.slice(0, 1)}
+                    </div>
+                  )}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontSize: 11, color: GOLD, fontWeight: 600, margin: '0 0 6px' }}>{r.authorName}</p>
+                    <p style={{ fontSize: 13, color: '#ccc', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>{r.content}</p>
+                  </div>
+                </div>
+              ))}
+              {reviews.length > 5 && (
+                <Link href={reviewsHref} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px', border: `1px solid ${BORDER_COLOR}`, borderRadius: 4, color: TEXT_SUB, fontSize: 13, textDecoration: 'none' }}>
+                  口コミ一覧を見る
+                </Link>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* ===== 7. 事業内容 ===== */}
+        <section style={{ padding: '40px 24px' }}>
+          <SectionLabel number="05" text="ABOUT COMPANY" />
+          <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 12px', color: '#fff' }}>運営会社について</h2>
+          <p style={{ fontSize: 13, color: TEXT_SUB, lineHeight: 2, margin: 0 }}>
+            f→oneは合同会社Next Valueが運営する、学生・20代向けの東京発イベントコミュニティです。
+            交流会・スポーツ・季節イベントなど多彩な企画を通じ、日常に新しい出会いと体験を提供しています。
+          </p>
+        </section>
+
+        {/* ===== 8. 活動実績・ブログ ===== */}
+        <section id="blog" style={{ padding: '48px 24px', background: '#0D0D0D' }}>
+          <SectionLabel number="06" text="ACTIVITY" />
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 20 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0, color: '#fff' }}>活動実績・ブログ</h2>
             {blogPosts.length > 0 && (
               <Link href={blogHref} style={{ fontSize: 11, color: GOLD, textDecoration: 'none' }}>
                 一覧を見る →
@@ -410,67 +556,155 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
           )}
         </section>
 
-        {/* ===== REVIEWS ===== */}
-        <section id="reviews" style={{ padding: '48px 24px' }}>
-          <SectionLabel number="05" text="VOICE" />
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 20 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0, color: '#fff' }}>参加者の声</h2>
-            {reviews.length > 3 && (
-              <Link href={reviewsHref} style={{ fontSize: 11, color: GOLD, textDecoration: 'none' }}>
-                一覧を見る →
-              </Link>
-            )}
-          </div>
-          {reviews.length === 0 ? (
-            <p style={{ fontSize: 13, color: TEXT_SUB, lineHeight: 1.8 }}>参加者の声を随時掲載予定です。</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {reviews.slice(0, 5).map((r) => (
-                <div key={r.id} style={{ display: 'flex', gap: 12, background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 4, padding: '14px 16px', alignItems: 'flex-start' }}>
-                  {r.authorIconUrl ? (
-                    <Image src={r.authorIconUrl} alt="" width={32} height={32} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-                  ) : (
-                    <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#252525', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: TEXT_SUB, flexShrink: 0 }}>
-                      {r.authorName.slice(0, 1)}
-                    </div>
-                  )}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: 11, color: GOLD, fontWeight: 600, margin: '0 0 6px' }}>{r.authorName}</p>
-                    <p style={{ fontSize: 13, color: '#ccc', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>{r.content}</p>
-                  </div>
+        {/* ===== 9. FAQ ===== */}
+        <section style={{ padding: '48px 24px' }}>
+          <SectionLabel number="07" text="FAQ" />
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 20px', color: '#fff' }}>よくある質問</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {[
+              { q: '一人で参加できますか？', a: '大丈夫です、大歓迎です！参加者の多くが一人参加で、スタッフが必ずお迎えします。はじめてでも安心してご参加ください。' },
+              { q: '参加費はいくらですか？', a: 'イベントによって1,000〜5,000円程度です。各イベントの詳細はLINEで告知されます。' },
+              { q: '開催場所はどこですか？', a: '新宿をメインに、池袋・渋谷など都内各地で開催しています。各イベントページで会場をご確認ください。' },
+              { q: '申込方法を教えてください。', a: '公式LINEを友だち追加→LINEにイベント情報が届く→LINEから申し込みの3ステップです。' },
+              { q: '社会人でも参加できますか？', a: 'はい、参加できます。学生から20代・30代まで幅広く参加しています。参加者の約7割が18〜24歳です。' },
+            ].map(({ q, a }, i) => (
+              <details
+                key={i}
+                className="fone-faq-details"
+                style={{ background: CARD_BG, border: `1px solid ${BORDER_COLOR}`, borderRadius: 4 }}
+              >
+                <summary style={{
+                  padding: '16px 16px',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: '#fff',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                }}>
+                  <span>Q. {q}</span>
+                  <span style={{ color: GOLD, fontSize: 18, lineHeight: 1, flexShrink: 0 }}>+</span>
+                </summary>
+                <div style={{ padding: '0 16px 16px', fontSize: 13, color: TEXT_SUB, lineHeight: 1.8 }}>
+                  {a}
                 </div>
-              ))}
-              {reviews.length > 5 && (
-                <Link href={reviewsHref} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px', border: `1px solid ${BORDER_COLOR}`, borderRadius: 4, color: TEXT_SUB, fontSize: 13, textDecoration: 'none' }}>
-                  口コミ一覧を見る
-                </Link>
-              )}
-            </div>
-          )}
+              </details>
+            ))}
+          </div>
         </section>
 
-        {/* ===== FOOTER ===== */}
-        <footer style={{ borderTop: `1px solid ${BORDER_COLOR}`, padding: '32px 24px', textAlign: 'center' }}>
+        {/* ===== 10. 参加方法 ===== */}
+        <section style={{ padding: '48px 24px', background: '#0D0D0D' }}>
+          <SectionLabel number="08" text="HOW TO JOIN" />
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 24px', color: '#fff' }}>参加方法は3ステップ</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 0, position: 'relative' }}>
+            {/* 縦ライン */}
+            <div aria-hidden style={{
+              position: 'absolute', left: 27, top: 32, bottom: 32, width: 1,
+              background: `linear-gradient(to bottom, ${GOLD}66, ${BORDER_COLOR})`,
+            }} />
+            {[
+              { step: '01', title: '公式LINEを友だち追加', desc: '公式LINEを追加するとイベント情報が届きます。まずはLINEの友だち追加から。' },
+              { step: '02', title: 'イベント情報がLINEで届く', desc: '開催日・場所・参加費などの情報がLINEで通知されます。気になるイベントをチェックしましょう。' },
+              { step: '03', title: 'LINEから申し込む', desc: '参加したいイベントを選んでLINEから申し込み完了。簡単にお申し込みできます。' },
+              { step: '04', title: '当日、会場でスタッフがお迎え', desc: '手ぶらでOK。スタッフが笑顔でお迎えします。一人でも安心して来てください！' },
+            ].map(({ step, title, desc }) => (
+              <div key={step} style={{ display: 'flex', gap: 20, paddingBottom: 32, alignItems: 'flex-start', position: 'relative' }}>
+                <div style={{
+                  width: 40, height: 40, borderRadius: '50%', background: GOLD,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  flexShrink: 0, zIndex: 1,
+                }}>
+                  <span style={{ fontSize: 11, fontWeight: 900, color: '#000', letterSpacing: '0.05em' }}>{step}</span>
+                </div>
+                <div style={{ paddingTop: 8 }}>
+                  <p style={{ fontSize: 15, fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>{title}</p>
+                  <p style={{ fontSize: 13, color: TEXT_SUB, lineHeight: 1.7, margin: 0 }}>{desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <a
+            href={lineAddHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: GOLD, color: '#000', fontWeight: 700, fontSize: 14,
+              padding: '16px 32px', borderRadius: 2, textDecoration: 'none',
+              letterSpacing: '0.05em',
+            }}
+          >
+            公式LINEを友だち追加する
+          </a>
+        </section>
+
+        {/* ===== 11. フッター（運営会社概要・特商法） ===== */}
+        <footer style={{ borderTop: `1px solid ${BORDER_COLOR}`, padding: '40px 24px', textAlign: 'center' }}>
           <div style={{ marginBottom: 20 }}>
-            <p style={{ fontSize: 20, fontWeight: 900, letterSpacing: '0.08em', color: GOLD_LIGHT, margin: '0 0 4px' }}>
+            <p style={{ fontSize: 22, fontWeight: 900, letterSpacing: '0.08em', color: GOLD_LIGHT, margin: '0 0 4px' }}>
               F &rarr; ONE
             </p>
-            <p style={{ fontSize: 11, color: TEXT_SUB, margin: 0, letterSpacing: '0.1em' }}>since 2020</p>
+            <p style={{ fontSize: 11, color: TEXT_SUB, margin: '0 0 4px', letterSpacing: '0.1em' }}>since 2020</p>
+            <p style={{ fontSize: 11, color: '#444', margin: 0 }}>運営：合同会社Next Value</p>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 24, marginBottom: 20, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 20, marginBottom: 20, flexWrap: 'wrap' }}>
             <Link href={reserveHref} style={{ fontSize: 12, color: TEXT_SUB, textDecoration: 'none' }}>イベント</Link>
             <Link href={blogHref} style={{ fontSize: 12, color: TEXT_SUB, textDecoration: 'none' }}>活動実績</Link>
             <Link href={reviewsHref} style={{ fontSize: 12, color: TEXT_SUB, textDecoration: 'none' }}>参加者の声</Link>
+            <Link href={`/clubs/${canonicalCode}/tokushouhou`} style={{ fontSize: 12, color: TEXT_SUB, textDecoration: 'none' }}>特定商取引法に基づく表記</Link>
           </div>
           <p style={{ fontSize: 11, color: '#444', margin: 0 }}>
             Powered by{' '}
             <a href="https://comiu.link" target="_blank" rel="noopener noreferrer" style={{ color: '#666', textDecoration: 'none', fontWeight: 700 }}>COMIU</a>
-            {' '}·{' '}
-            <a href={`/clubs/${canonicalCode}/tokushouhou`} style={{ color: '#555', textDecoration: 'none' }}>特定商取引法に基づく表記</a>
           </p>
         </footer>
 
       </div>
+
+      {/* ===== スマートフォン追従CTA ===== */}
+      <div
+        className="fone-sticky-cta"
+        style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 100,
+          borderTop: `1px solid ${GOLD}55`,
+          background: 'rgba(8,8,8,0.95)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          padding: '12px 20px',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <a
+          href={lineAddHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: GOLD,
+            color: '#000',
+            fontWeight: 700,
+            fontSize: 14,
+            letterSpacing: '0.05em',
+            padding: '13px 24px',
+            borderRadius: 2,
+            textDecoration: 'none',
+            width: '100%',
+            maxWidth: 440,
+          }}
+        >
+          LINE友だち追加してイベントを見る
+        </a>
+      </div>
+
     </main>
   );
 }
