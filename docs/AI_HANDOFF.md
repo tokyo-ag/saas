@@ -6,12 +6,12 @@ or finishing.
 
 ## Current objective
 
-**タスクA完了・タスクB実装完了（本番デプロイ承認待ち）**（2026-12-08）
+**タスクA・B・C実装完了（本番デプロイ承認待ち）**（2026-12-08）
 
 - **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み** （deploy `7e00e815` SUCCESS）
-- **タスクB: LINEマーケティング機能** `feature/line-marketing`ブランチ実装完了（ローカル検証済み）
-  - バックエンド commit `72efc78a`、フロントエンド commit `dc66be8f`
-  - 本番DBマイグレーション・本番LINE配信・本番デプロイは別途ユーザー承認が必要
+- **タスクB: LINEマーケティング機能** `feature/line-marketing`実装完了（commits `72efc78a`・`dc66be8f`）
+- **タスクC: PRO権限制御・事業者登録・特商法ページ** 実装完了（commit `ecb3c35c`）
+  - 本番DBマイグレーション2件・本番デプロイは別途ユーザー承認が必要
 - **正常稼働基準SHA: `9aa5eea4`（2026-12-08）**
 
 ## Status
@@ -42,6 +42,19 @@ or finishing.
     - `frontend/src/lib/api.ts`: lineMarketing/lineBlast APIクライアント・型定義追加
   - TSC検証: バックエンド・フロントエンド両方 **エラーゼロ**
   - 次のステップ: ユーザー承認後に本番DBマイグレーション + デプロイ
+
+- **PRO権限制御・事業者登録・特商法ページ（タスクC）: 実装完了（2026-12-08）**
+  - commit `ecb3c35c`、ブランチ: `feature/line-marketing`
+  - Sidebar再構成: カテゴリ整理、PRO機能（COMIU PAY・サブスク・LINEマーケティング）にPROバッジ表示（freeプラン時はロック）
+  - Prismaスキーマ: BusinessInfoモデル追加（uniqueでTenantに1:1リレーション）
+  - マイグレーション: `20261208100000_add_business_info`（純粋additive）
+  - バックエンド: `backend/src/business-info/`（service/controller/module）
+    - `GET/PUT /admin/business-info`（AdminGuard）
+    - `GET /public/business-info/:tenantCode`（公開）
+  - フロントエンド: `/admin/business-registration`（事業者情報登録フォーム）
+  - 公開ページ: `/clubs/[tenantCode]/tokushouhou`（特定商取引法に基づく表示、ISR 1時間）
+  - TSC検証: バックエンド・フロントエンド両方 **エラーゼロ**
+  - 本番適用には追加マイグレーションの承認が必要
 
 - **COMIUページパフォーマンス改善: 完了・本番デプロイ済み（2026-12-07）**
   - Phase 1（commit `9bbcd1c6`）: Google Fonts削除・ロゴ画像Next.js Image priority化（FCP/LCP大幅改善）
