@@ -6,41 +6,54 @@ or finishing.
 
 ## Current objective
 
-**F-ONE全ページ黒×金テーマ 本番デプロイ完了**（2026-12-08）
+**メディア形式 + F-ONE公開サイト刷新 ローカル実装完了（push承認待ち）**（2026-12-08）
 
 - **正常稼働基準SHA: `c487be80`（2026-12-08 F-ONE全ページ黒×金テーマ統一）**
   - ロールバック先: `e3f50bb6`（1世代前の正常稼働基準）
-  - ロールバック方法: `git revert c487be80`（force-push禁止）
+  - ロールバック方法: `git revert eb10b42e 288f21de`（force-push禁止）
 
-### 画像アップロード不具合（原因確定・切り替え計画中）
+### 未push コミット（push承認待ち）
 
-**ユーザー確認済み Railway frontend 環境変数（2026-12-08）:**
-- `STORAGE_PROVIDER=r2`（設定済み → Cloudflare R2モードで動作中）
-- `BLOB_READ_WRITE_TOKEN`：**未設定**
-- R2認証情報5項目：設定済み
+| SHA | 内容 |
+|-----|------|
+| `288f21de` | feat: 全テナント共通メディア形式イベント表示 |
+| `eb10b42e` | feat(fone): F-ONE公開サイト刷新 |
 
-**根本原因（確定）:**
-現在アップロードはCloudflare R2を使用しているが、`images.comiu.link`（R2カスタムドメイン）がHTTP 404を返す。  
-→ アップロード自体は成功するが、生成されたURL（`https://images.comiu.link/icons/...`）にアクセスできないためCMSサムネイルが表示されない。
+**コミット① `288f21de` — 全テナント共通 MediaView:**
+- `UnifiedReservationSchedule.tsx`: `MediaView` 追加（4:5比率・object-contain・左右交互）
+- `ReservationViewShowcase.tsx`: `MediaMini` 追加（CMS管理画面プレビュー）
+- `admin/public-page/page.tsx`: 'media' を許可リスト・UIに追加（グリッド4列化）
+- `admin/events/page.tsx`: 'media' をオプション・許可リストに追加
+- backend DTO は `@IsString()` のみのため変更不要
 
-**既存DB内画像URLの状態（移行ログから確認済み）:**
-- 既存画像（イベント/ブログ/PublicPage等）: Vercel Blob URL → **HTTP 200で正常アクセス可能**
-- R2への画像コピーは完了したが、DBのURL書き換え（`--update-db`）は未実施
-- つまりDB内はVercel Blob URLのまま（壊れていない）
-- F-ONEのCMS画像はそもそもDBに未登録（imageUrls空）
+**コミット② `eb10b42e` — F-ONE公開サイト刷新:**
+- 白×黒交互セクション（全面黒廃止）
+- `orgLogoWordmarkUrl` によるロゴ画像表示（フォント再現廃止）
+- `coverImageUrl`/`imageUrls` ヒーロー表示（`heroImageMode` 対応）
+- `page.subtitle` キャッチコピー化（ハードコード廃止）
+- CSS checkbox ハンバーガーメニュー（開閉・リンク遷移・アクセシブル）
+- `aboutLabel`/`reserveLabel`/`blogLabel` CMS連携
+- `footerText.reserveLineUrl` から LINE URL 取得（ハードコード廃止）
 
-**切り替え計画（環境変数変更のみ・コード変更不要）:**
-1. Railway Variables で `STORAGE_PROVIDER=r2` を削除（vercelモードに戻す）
-2. Vercel Blob ダッシュボードで `BLOB_READ_WRITE_TOKEN` を発行しRailwayに設定
-3. 既存R2画像（images.comiu.link URL）がDBに存在しないことを確認 → `next.config.ts` のremotePatterns整理は後日
-- **環境変数の変更はユーザーが手動で実施（Claude不要）。切り替え後に動作確認を行う。**
+**TSC・production build: エラーなし ✓**
 
-**コードのR2依存除去（既存データ確認後・別タスク）:**
-- `frontend/src/app/api/upload/route.ts`のR2コード除去
-- `frontend/next.config.ts`の `images.comiu.link` / `*.r2.cloudflarestorage.com` remotePatterns除去
-- `frontend/package.json`の `@aws-sdk/client-s3` 削除
-- R2移行スクリプト・テストファイル削除
-- **注意:** 上記変更前にDBに `images.comiu.link` / `r2.cloudflarestorage.com` URLが存在しないことをSQLで確認必須
+### 画像アップロード（Vercel Blob・復旧完了 2026-12-08）
+
+**現在の状態:**
+- `STORAGE_PROVIDER=vercel`・`BLOB_READ_WRITE_TOKEN` 設定済み・デプロイ反映済み
+- `POST /api/upload` → `https://pc2eyeqk22ch6su6.public.blob.vercel-storage.com/icons/...` → **HTTP 200 ✓**
+- 復旧確認日時: 2026-12-08 03:23 JST（実測）
+
+**既存DB内画像URLの状態（確認済み）:**
+- 既存画像（イベント/ブログ/PublicPage等）: Vercel Blob URL → HTTP 200（壊れていない）
+- DB内に `images.comiu.link`（R2）URLは存在しない
+- F-ONEのCMS画像はDBに未登録（coverImageUrl・imageUrls null）
+
+**コードのR2依存除去（別タスク・個別承認制）:**
+- `frontend/src/app/api/upload/route.ts` のR2コード除去
+- `frontend/next.config.ts` の `images.comiu.link` / `*.r2.cloudflarestorage.com` remotePatterns除去
+- `frontend/package.json` の `@aws-sdk/client-s3` 削除
+- **注意:** 変更前にDBに `images.comiu.link` / `r2.cloudflarestorage.com` URLが存在しないことをSQLで確認必須
 
 ## インフラ運用方針（確定・2026-12-08）
 
