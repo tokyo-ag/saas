@@ -390,6 +390,7 @@ export default function EventForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [upgradeRequired, setUpgradeRequired] = useState(false);
+  const [upgradeMessage, setUpgradeMessage] = useState('');
   const [uploading, setUploading] = useState(false);
   const [isFreePlan, setIsFreePlan] = useState(false);
   const [isPro, setIsPro] = useState(false);
@@ -453,7 +454,7 @@ export default function EventForm({
     flexMessageEnabled: initial?.flexMessageEnabled ?? false,
     followFlexEnabled: initial?.followFlexEnabled ?? false,
     reservationMessageTemplate: initial?.reservationMessageTemplate ?? '',
-    remindEnabled: initial?.remindEnabled ?? true,
+    remindEnabled: initial?.remindEnabled ?? false,
     remindPreset: inferRemindPreset(initial?.remindAt, initial?.heldAt),
     remindAt: toLocalDatetimeValue(initial?.remindAt),
     reminderMessageTemplate: initial?.reminderMessageTemplate ?? '',
@@ -719,6 +720,7 @@ export default function EventForm({
     e.preventDefault();
     setError('');
     setUpgradeRequired(false);
+    setUpgradeMessage('');
     setSubmitting(true);
 
     const heldAtMs = new Date(form.heldAt).getTime();
@@ -830,7 +832,7 @@ export default function EventForm({
       if (onSaved) onSaved();
       else { router.refresh(); router.push('/admin/events'); }
     } catch (err: any) {
-      if (err.message?.includes('スタンダード') || err.message?.includes('プラン')) setUpgradeRequired(true);
+      if (err.message?.includes('スタンダード') || err.message?.includes('プラン')) { setUpgradeRequired(true); setUpgradeMessage(err.message); }
       else setError(err.message);
     } finally {
       setSubmitting(false);
@@ -884,7 +886,7 @@ export default function EventForm({
       )}
       {upgradeRequired && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          フリープランの上限に達しました。
+          {upgradeMessage || 'フリープランの上限に達しました。'}
           {!simplified && <Link href="/admin/settings/plan" className="ml-1 font-medium underline">プランを確認する</Link>}
         </div>
       )}
