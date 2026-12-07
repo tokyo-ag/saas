@@ -594,6 +594,17 @@ export default async function PublicEventPage({
                 </div>
               </div>
 
+              {(event.price > 0 || (event.priceMale != null && event.priceMale > 0) || (event.priceFemale != null && event.priceFemale > 0)) && (
+                <div className="flex items-start gap-2">
+                  <span className="mt-0.5 text-gray-400">💳</span>
+                  <div>
+                    <p className="text-xs font-semibold text-gray-400">支払方法</p>
+                    <p className="text-gray-800 text-sm">クレジットカード（Visa・Mastercard・JCB・American Express）、PayPay</p>
+                    <p className="text-xs text-gray-500 mt-0.5">※ 決済は予約確定時に処理されます</p>
+                  </div>
+                </div>
+              )}
+
               {event.capacity != null && event.capacityMale == null && event.capacityFemale == null && (
                 <div className="flex items-start gap-2">
                   <span className="mt-0.5 text-gray-400">人</span>
@@ -720,6 +731,18 @@ export default async function PublicEventPage({
                 </SmartLiffButton>
               )
             )}
+
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 justify-center">
+              <Link href={`/clubs/${event.tenantCode}/tokushouhou`} className="text-xs text-gray-400 hover:text-gray-600 hover:underline">
+                特定商取引法に基づく表記
+              </Link>
+              <Link href="/terms" className="text-xs text-gray-400 hover:text-gray-600 hover:underline">
+                利用規約
+              </Link>
+              <Link href="/privacy" className="text-xs text-gray-400 hover:text-gray-600 hover:underline">
+                プライバシーポリシー
+              </Link>
+            </div>
           </div>
         </section>
 
