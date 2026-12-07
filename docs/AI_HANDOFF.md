@@ -6,11 +6,12 @@ or finishing.
 
 ## Current objective
 
-**タスクA・B・C実装完了（本番デプロイ承認待ち）**（2026-12-08）
+**タスクA・B・C実装完了・最終検証完了（本番デプロイ承認待ち）**（2026-12-08）
 
-- **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み** （deploy `7e00e815` SUCCESS）
-- **タスクB: LINEマーケティング機能** `feature/line-marketing`実装完了（commits `72efc78a`・`dc66be8f`）
-- **タスクC: PRO権限制御・事業者登録・特商法ページ** 実装完了（commit `ecb3c35c`）
+- **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み**
+- **タスクB: LINEマーケティング** `feature/line-marketing`実装完了（commits `72efc78a`・`dc66be8f`）
+- **タスクC: PRO権限制御・事業者登録・特商法ページ** 実装完了（commits `ecb3c35c`・`1a88b413`）
+  - バックエンドPROガード全面実装・特商法フッターリンク追加
   - 本番DBマイグレーション2件・本番デプロイは別途ユーザー承認が必要
 - **正常稼働基準SHA: `9aa5eea4`（2026-12-08）**
 
