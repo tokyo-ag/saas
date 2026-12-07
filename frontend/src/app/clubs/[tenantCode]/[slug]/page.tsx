@@ -14,7 +14,7 @@ import { buildAutoSeoTitle, buildAutoSeoDescription, buildSeoProfileFromTenant, 
 import { isLightHexColor } from '@/lib/color';
 import { ComiuPublicPage } from '@/components/public/ComiuPublicPage';
 
-// COMIU 専用レンダラーを使うテナントコード一覧
+// フォールバック用: DBの footerText.customRenderer が未設定でも動作するようハードコードで保持
 const COMIU_TENANT_CODES = new Set(['53978920']);
 
 export const revalidate = 60;
@@ -299,14 +299,25 @@ export async function generateMetadata({
 
   const tenantName = page.tenant.name || page.tenant.lineDisplayName || '';
   const canonicalCode = page.tenant.code ?? tenantCode;
+  const metaConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const isComiu = metaConfig.customRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalCode);
   const needsAutoSeo = !page.seoTitle || !page.seoDescription;
-  const seoProfile = needsAutoSeo ? await fetchTenantSeoProfile(canonicalCode) : null;
+  const seoProfile = needsAutoSeo && !isComiu ? await fetchTenantSeoProfile(canonicalCode) : null;
   const isBell = canonicalCode === '11221185';
-  const title = page.seoTitle || (isBell ? 'インカレサークルBELL｜東京No.1インカレ・初参加歓迎' : buildAutoSeoTitle(tenantName, seoProfile));
-  const description = page.seoDescription || (isBell ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。' : buildAutoSeoDescription(tenantName, seoProfile));
-  const image =
-    imgUrl(page.imageUrls?.[0] ?? page.coverImageUrl ?? page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL) ??
-    `${SITE_URL}/opengraph-image`;
+  const title = page.seoTitle || (isBell
+    ? 'インカレサークルBELL｜東京No.1インカレ・初参加歓迎'
+    : isComiu
+      ? 'COMIU（コミュ）- サークル・コミュニティ運営SaaS | LINEで予約・決済・会員管理'
+      : buildAutoSeoTitle(tenantName, seoProfile));
+  const description = page.seoDescription || (isBell
+    ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。'
+    : isComiu
+      ? 'COMIUはスポーツ・趣味・社会人サークルの予約・オンライン決済・自動リマインド・会員管理をLINEでまとめて管理できるSaaS。初期費用¥0で今すぐ始められます。'
+      : buildAutoSeoDescription(tenantName, seoProfile));
+  const image = isComiu
+    ? `${SITE_URL}/comiu-ogp.png`
+    : imgUrl(page.imageUrls?.[0] ?? page.coverImageUrl ?? page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL) ??
+      `${SITE_URL}/opengraph-image`;
   const url = `${SITE_URL}/clubs/${page.tenant.code ?? tenantCode}/${page.slug}`;
   const favicon = imgUrl(page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL);
 
@@ -353,8 +364,11 @@ export default async function ClubCmsPage({
   const canonicalTenantCode = page.tenant.code ?? tenantCode;
   if (canonicalTenantCode !== tenantCode) permanentRedirect(`/clubs/${canonicalTenantCode}/${slug}`);
 
-  // COMIU専用レンダラー（既存テンプレートと完全に分離）
-  if (COMIU_TENANT_CODES.has(canonicalTenantCode)) {
+  // カスタムレンダラー判定: DB側 footerText.customRenderer で制御（コード変更不要）
+  // フォールバックとしてハードコードの COMIU_TENANT_CODES も維持
+  const earlyConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const customRenderer = typeof earlyConfig.customRenderer === 'string' ? earlyConfig.customRenderer : null;
+  if (customRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalTenantCode)) {
     return <ComiuPublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
   }
 

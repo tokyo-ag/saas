@@ -25,3 +25,6 @@ Allow: /
 
 User-agent: GoogleOther
 Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
