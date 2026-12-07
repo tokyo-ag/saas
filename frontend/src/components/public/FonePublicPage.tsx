@@ -59,7 +59,7 @@ function formatPrice(event: LiffEvent) {
 
 export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenantCode }: Props) {
   const tenantName = page.title?.trim() || page.tenant.lineDisplayName || page.tenant.name || 'f→one';
-  const iconUrl = imgUrl(page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL);
+  const iconUrl = imgUrl(page.tenant.iconUrl ?? page.tenant.linePictureUrl, IMAGE_BASE_URL);
   const canonicalCode = page.tenant.code ?? tenantCode;
   const reserveHref = `/e/${canonicalCode}`;
   const blogHref = `/clubs/${canonicalCode}/blog`;
