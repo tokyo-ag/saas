@@ -307,12 +307,12 @@ export async function generateMetadata({
   const title = page.seoTitle || (isBell
     ? 'インカレサークルBELL｜東京No.1インカレ・初参加歓迎'
     : isComiu
-      ? 'COMIU（コミュ）- サークル・コミュニティ運営SaaS | LINEで予約・決済・会員管理'
+      ? 'サークルのホームページを無料作成｜集客・LINE予約・会員管理ならCOMIU'
       : buildAutoSeoTitle(tenantName, seoProfile));
   const description = page.seoDescription || (isBell
     ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。'
     : isComiu
-      ? 'COMIUはスポーツ・趣味・社会人サークルの予約・オンライン決済・自動リマインド・会員管理をLINEでまとめて管理できるSaaS。初期費用¥0で今すぐ始められます。'
+      ? 'COMIUはサークル・コミュニティのホームページを無料作成し、LINE予約・オンライン決済・自動リマインド・会員管理をまとめて管理できる運営SaaSです。スポーツ・趣味・社会人サークルのメンバー募集・集客・出欠管理に対応。初期費用¥0。'
       : buildAutoSeoDescription(tenantName, seoProfile));
   const image = isComiu
     ? `${SITE_URL}/comiu-ogp.png`
@@ -322,7 +322,7 @@ export async function generateMetadata({
   const favicon = imgUrl(page.tenant.linePictureUrl ?? page.tenant.iconUrl, IMAGE_BASE_URL);
 
   return {
-    title,
+    title: isComiu ? { absolute: title } : title,
     description,
     alternates: { canonical: url },
     ...(favicon ? { icons: { icon: favicon, apple: favicon } } : {}),

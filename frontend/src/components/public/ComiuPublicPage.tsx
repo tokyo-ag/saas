@@ -49,6 +49,55 @@ function IconChat({ style }: { style?: CSSProperties }) {
   );
 }
 
+function IconHome({ style }: { style?: CSSProperties }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden>
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <polyline points="9 22 9 12 15 12 15 22" />
+    </svg>
+  );
+}
+
+function IconCreditCard({ style }: { style?: CSSProperties }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden>
+      <rect x="1" y="4" width="22" height="16" rx="2" />
+      <line x1="1" y1="10" x2="23" y2="10" />
+    </svg>
+  );
+}
+
+function IconUsers({ style }: { style?: CSSProperties }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden>
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  );
+}
+
+function IconDoc({ style }: { style?: CSSProperties }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="8" y1="13" x2="16" y2="13" />
+      <line x1="8" y1="17" x2="16" y2="17" />
+    </svg>
+  );
+}
+
+function IconRefresh({ style }: { style?: CSSProperties }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden>
+      <polyline points="23 4 23 10 17 10" />
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+    </svg>
+  );
+}
+
 function ComiuLogo() {
   return (
     <svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
@@ -178,6 +227,106 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
   chat: <IconChat style={{ color: '#5BC8A8' }} />,
 };
 
+// ===== Static content =====
+
+const FEATURES = [
+  {
+    icon: <IconHome style={{ color: '#5BC8A8' }} />,
+    title: '無料ホームページ作成',
+    desc: 'サークル専用の公開ページを無料で作成。イベント情報・ブログ・口コミを一元表示。',
+    id: 'feature-homepage',
+  },
+  {
+    icon: <IconCalendar style={{ color: '#5BC8A8' }} />,
+    title: 'LINE予約システム',
+    desc: '参加者はLINEから1クリックで予約。アカウント登録不要でメンバー集客を簡単に。',
+    id: 'feature-reserve',
+  },
+  {
+    icon: <IconCreditCard style={{ color: '#5BC8A8' }} />,
+    title: 'オンライン決済',
+    desc: 'Stripe・PayPay対応。参加費の事前決済でキャンセル率を削減し、当日の集金をゼロに。',
+    id: 'feature-payment',
+  },
+  {
+    icon: <IconBell style={{ color: '#5BC8A8' }} />,
+    title: '自動リマインド',
+    desc: 'イベント前日にLINEで参加者全員へ自動通知。連絡の手間を大幅に削減。',
+    id: 'feature-remind',
+  },
+  {
+    icon: <IconUsers style={{ color: '#5BC8A8' }} />,
+    title: '会員・参加者管理',
+    desc: '参加者名簿・出欠管理・入金状況をダッシュボードでまとめて管理。',
+    id: 'feature-members',
+  },
+  {
+    icon: <IconDoc style={{ color: '#5BC8A8' }} />,
+    title: '活動ブログ',
+    desc: 'SEO対応の活動記事を投稿して、検索からの新規メンバー集客を強化。',
+    id: 'feature-blog',
+  },
+  {
+    icon: <IconStar style={{ color: '#5BC8A8' }} />,
+    title: '口コミ管理',
+    desc: '参加者からのレビューを公開ページに表示。信頼性を高めてサークル集客を促進。',
+    id: 'feature-reviews',
+  },
+  {
+    icon: <IconRefresh style={{ color: '#5BC8A8' }} />,
+    title: 'サブスクリプション',
+    desc: '月額会費の自動請求に対応。毎月の請求作業を自動化してサークル運営を効率化。',
+    id: 'feature-subscription',
+  },
+];
+
+const TARGET_ORGS = [
+  'スポーツサークル（バドミントン・バスケ・フットサルなど）',
+  '趣味サークル（読書・料理・音楽・ゲームなど）',
+  '社会人サークル・コミュニティ',
+  'インカレサークル・大学サークル',
+  '地域コミュニティ・自治会',
+  'オンラインコミュニティ',
+];
+
+const HOW_TO_START = [
+  { step: '1', title: 'LINEで無料登録', desc: 'COMIU公式LINEを友達追加して、無料でアカウントを作成します。' },
+  { step: '2', title: 'ホームページを作成', desc: 'サークル名・説明文・画像を入力するだけで、公開ページが完成します。' },
+  { step: '3', title: 'イベントを掲載・集客', desc: 'イベント情報を登録し、参加者にLINEで予約受付URLをシェアします。' },
+  { step: '4', title: '運営を自動化', desc: '自動リマインド・決済・出欠管理で、運営の手間を大幅に削減できます。' },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'サークルのホームページは無料で作れますか？',
+    a: 'はい。無料プランでサークル専用のホームページを作成できます。イベント掲載・LINE予約受付・ブログ投稿もすべて無料プランで利用できます。',
+  },
+  {
+    q: 'LINEで予約受付とはどういう仕組みですか？',
+    a: '参加者はCOMIUのLINE公式アカウントから1クリックでイベントに予約できます。アカウント登録や面倒な手続きは一切不要です。運営者にはLINEで予約通知が届きます。',
+  },
+  {
+    q: '参加費のオンライン決済はできますか？',
+    a: 'はい。Stripe・PayPayによるオンライン決済に対応しています。参加費の事前徴収ができるため、当日のキャンセルや集金の手間を大幅に削減できます。',
+  },
+  {
+    q: 'どのような団体が使えますか？',
+    a: 'スポーツサークル・趣味サークル・社会人サークル・インカレサークル・コミュニティなど、あらゆる団体の運営に対応しています。',
+  },
+  {
+    q: '自動リマインドはどんな機能ですか？',
+    a: 'イベント開催前日に、参加申込者全員へLINEで自動的に参加案内を送信します。連絡の手間が省け、当日のドタキャンを減らす効果があります。',
+  },
+  {
+    q: '月額会費の請求も自動化できますか？',
+    a: 'はい。サブスクリプション機能で月額会費の自動請求に対応しています。毎月の請求作業を自動化できます。',
+  },
+  {
+    q: '会員・参加者の管理はできますか？',
+    a: 'はい。参加者名簿・出欠管理・入金状況をダッシュボードでまとめて管理できます。サークルの出欠管理や会員管理を一元化できます。',
+  },
+];
+
 // ===== Main Component =====
 export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenantCode }: Props) {
   const sectionCopy = (() => {
@@ -210,7 +359,7 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
   const hasEvents = upcomingEvents.length > 0;
   const hasReviews = reviews.length > 0;
 
-  // ナビゲーション: 予約する・お知らせ・口コミ の3項目のみ（常時表示）
+  // ナビゲーション: お知らせ・予約する・口コミ の3項目のみ（常時表示）
   const NAV_CONFIG = [
     { key: 'news', label: blogLabel, href: `/clubs/${tenantCode}/blog`, icon: 'bell', show: !navHiddenKeys.has('blog') },
     { key: 'reserve', label: page.reserveLabel || '予約する', href: `/e/${tenantCode}`, icon: 'calendar', show: !navHiddenKeys.has('reserve') },
@@ -230,7 +379,7 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY', description: '無料プランあり' },
     url: SITE_URL,
     applicationSubCategory: 'コミュニティ管理',
-    featureList: 'LINE連携,イベント予約,オンライン決済,自動リマインド,会員管理,活動ブログ,口コミ',
+    featureList: 'LINE連携,イベント予約,オンライン決済,自動リマインド,会員管理,活動ブログ,口コミ,サブスクリプション管理',
   };
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -249,6 +398,32 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
     ...(iconSrc ? { logo: iconSrc } : {}),
     contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', availableLanguage: 'Japanese' },
   };
+  const webSiteJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'COMIU',
+    url: SITE_URL,
+    description: 'サークル・コミュニティ運営のオールインワンSaaS。ホームページ無料作成・LINE予約・決済・会員管理。',
+  };
+  const webPageJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'サークルのホームページを無料作成｜集客・LINE予約・会員管理ならCOMIU',
+    description: 'COMIUはサークル・コミュニティのホームページを無料作成し、LINE予約・オンライン決済・自動リマインド・会員管理をまとめて管理できる運営SaaSです。',
+    url: canonicalUrl,
+    isPartOf: { '@type': 'WebSite', name: 'COMIU', url: SITE_URL },
+    inLanguage: 'ja',
+    about: { '@type': 'SoftwareApplication', name: 'COMIU', url: SITE_URL },
+  };
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_ITEMS.map(item => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  };
 
   const font = "'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo',sans-serif";
 
@@ -262,6 +437,9 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppJsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageJsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
 
       {/* Google Font */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
@@ -275,7 +453,7 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
           <div style={{ display: 'inline-flex', marginBottom: 20, filter: 'drop-shadow(0 6px 20px rgba(91,200,168,0.32))' }}>
             <img
               src={iconSrc ?? '/comiu-icon.png'}
-              alt={tenantName}
+              alt={`${tenantName}のロゴ`}
               width={80}
               height={80}
               style={{ width: 80, height: 80, objectFit: 'contain', borderRadius: 16 }}
@@ -348,15 +526,95 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
         {/* ===== CONTENT ===== */}
         <div style={{ padding: '8px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
 
-          {/* About */}
+          {/* COMIUについて（DBから取得した動的コンテンツ） */}
           {page.body && (
-            <article style={{ ...glass, padding: '24px 22px' }} aria-label="COMIUについて">
+            <article style={{ ...glass, padding: '24px 22px' }} aria-labelledby="section-about-db">
               <SectionTitle>COMIUについて</SectionTitle>
-              <RenderBody body={page.body} />
+              <div id="section-about-db" style={{ display: 'contents' }}>
+                <RenderBody body={page.body} />
+              </div>
             </article>
           )}
 
-          {/* 予約する（常時表示） */}
+          {/* ===== COMIUとは（静的サービス説明） ===== */}
+          <article id="about-comiu" style={{ ...glass, padding: '24px 22px' }} aria-labelledby="section-what-is-comiu">
+            <SectionTitle>COMIUとは</SectionTitle>
+            <p id="section-what-is-comiu" style={{ fontSize: 14, lineHeight: 1.85, color: '#2a4052', marginBottom: 14 }}>
+              COMIUはスポーツ・趣味・社会人サークルなど、あらゆるコミュニティの運営者向けオールインワンSaaSです。
+              サークルのホームページ無料作成から、LINE予約・オンライン決済・自動リマインド・会員管理・活動ブログ・口コミ収集まで、サークル運営に必要な機能をひとつのツールで提供します。
+            </p>
+            <p style={{ fontSize: 14, lineHeight: 1.85, color: '#2a4052', marginBottom: 14 }}>
+              参加者はLINEから1クリックで予約でき、アカウント登録は一切不要。運営者は管理画面でイベント掲載・出欠確認・入金状況をまとめて管理できます。
+              初期費用¥0で始められるため、小規模なサークルでも気軽に導入できます。
+            </p>
+            <ul style={{ padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }} aria-label="COMIUの主な特徴">
+              {[
+                'サークルホームページを無料作成・カスタマイズ',
+                'LINEでメンバー募集・イベント集客',
+                '参加費のオンライン決済でキャッシュレス化',
+                'イベント前日の自動リマインドで当日欠席を削減',
+                '参加者名簿・出欠管理・入金状況をダッシュボードで一元管理',
+              ].map((item, i) => (
+                <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13.5, color: '#2a4052', lineHeight: 1.65 }}>
+                  <span style={{ display: 'block', width: 6, height: 6, background: 'linear-gradient(135deg,#5BC8A8,#F4A0B5)', borderRadius: '50%', flexShrink: 0, marginTop: 8 }} aria-hidden />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </article>
+
+          {/* ===== 無料ホームページ作成 CTA ===== */}
+          <section id="create-homepage" style={{ ...glass, padding: '24px 22px' }} aria-labelledby="section-cta-title">
+            <SectionTitle>無料でホームページ作成</SectionTitle>
+            <p id="section-cta-title" style={{ fontSize: 14, lineHeight: 1.85, color: '#2a4052', marginBottom: 16 }}>
+              サークルのホームページを今すぐ無料で作成できます。イベント掲載・メンバー募集・LINE予約受付・ブログ投稿がすべて無料プランで利用可能。
+              初期費用¥0・月額費用¥0で始められます。
+            </p>
+            <a
+              href="https://comiu.link/organizers"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                padding: '16px',
+                background: 'linear-gradient(135deg,#5BC8A8,#7baee0)',
+                color: 'white',
+                textDecoration: 'none',
+                borderRadius: 20,
+                fontSize: 15,
+                fontWeight: 700,
+                letterSpacing: '0.02em',
+                boxShadow: '0 4px 20px rgba(91,200,168,0.32), 0 2px 8px rgba(0,0,0,0.08)',
+                fontFamily: font,
+              }}
+            >
+              <IconHome style={{ color: 'rgba(255,255,255,0.9)' }} />
+              無料でホームページを作成する
+            </a>
+            <p style={{ marginTop: 10, fontSize: 11, color: '#608090', textAlign: 'center' }}>
+              初期費用¥0 ・ アカウント登録無料
+            </p>
+          </section>
+
+          {/* ===== 主な機能 ===== */}
+          <section id="features" style={{ ...glass, padding: '24px 22px' }} aria-labelledby="section-features-title">
+            <h2 id="section-features-title" style={{ ...sectionTitleStyle }}>
+              <span style={{ display: 'block', width: 3, height: 16, background: 'linear-gradient(to bottom,#5BC8A8,#F4A0B5)', borderRadius: 2, flexShrink: 0 }} aria-hidden />
+              主な機能
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              {FEATURES.map((f) => (
+                <div key={f.id} id={f.id} style={{ ...innerCard, padding: '14px 12px' }}>
+                  <div style={{ marginBottom: 6 }}>{f.icon}</div>
+                  <h3 style={{ fontSize: 12.5, fontWeight: 700, color: '#1a3040', marginBottom: 4, lineHeight: 1.3 }}>{f.title}</h3>
+                  <p style={{ fontSize: 11.5, color: '#608090', lineHeight: 1.6 }}>{f.desc}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ===== 予約する（動的コンテンツ） ===== */}
           <section style={{ ...glass, padding: '24px 22px' }} id="reserve" aria-label="予約する">
             <SectionTitle>予約する</SectionTitle>
             {hasEvents ? (
@@ -408,7 +666,7 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
             )}
           </section>
 
-          {/* お知らせ（常時表示） */}
+          {/* ===== お知らせ（動的コンテンツ） ===== */}
           <section style={{ ...glass, padding: '24px 22px' }} id="news" aria-label={blogLabel}>
             <SectionTitle>{blogLabel}</SectionTitle>
             {hasBlog ? (
@@ -452,7 +710,7 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
             )}
           </section>
 
-          {/* 口コミ（常時表示） */}
+          {/* ===== 口コミ（動的コンテンツ） ===== */}
           <section style={{ ...glass, padding: '24px 22px' }} id="reviews" aria-label="口コミ">
             <SectionTitle>口コミ</SectionTitle>
             {hasReviews ? (
@@ -464,7 +722,7 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
                     <div key={review.id} style={{ ...innerCard, padding: '14px 16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                         {avatarUrl ? (
-                          <img src={avatarUrl} alt={review.authorName} width={32} height={32} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                          <img src={avatarUrl} alt={`${review.authorName}のアイコン`} width={32} height={32} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
                         ) : (
                           <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'linear-gradient(135deg,#5BC8A8,#F4A0B5)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 13, fontWeight: 700, flexShrink: 0 }} aria-hidden>
                             {initial}
@@ -491,9 +749,78 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
             )}
           </section>
 
-          {/* Contact */}
+          {/* ===== 対象となる団体 ===== */}
+          <section id="target-users" style={{ ...glass, padding: '24px 22px' }} aria-labelledby="section-target-title">
+            <h2 id="section-target-title" style={sectionTitleStyle}>
+              <span style={{ display: 'block', width: 3, height: 16, background: 'linear-gradient(to bottom,#5BC8A8,#F4A0B5)', borderRadius: 2, flexShrink: 0 }} aria-hidden />
+              対象となる団体
+            </h2>
+            <p style={{ fontSize: 13.5, color: '#2a4052', lineHeight: 1.7, marginBottom: 14 }}>
+              COMIUはさまざまなコミュニティ運営に対応しています。
+            </p>
+            <ul style={{ padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {TARGET_ORGS.map((org, i) => (
+                <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13.5, color: '#2a4052', lineHeight: 1.65 }}>
+                  <span style={{ display: 'block', width: 6, height: 6, background: 'linear-gradient(135deg,#5BC8A8,#F4A0B5)', borderRadius: '50%', flexShrink: 0, marginTop: 8 }} aria-hidden />
+                  {org}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* ===== 利用開始までの流れ ===== */}
+          <section id="how-to-start" style={{ ...glass, padding: '24px 22px' }} aria-labelledby="section-howto-title">
+            <h2 id="section-howto-title" style={sectionTitleStyle}>
+              <span style={{ display: 'block', width: 3, height: 16, background: 'linear-gradient(to bottom,#5BC8A8,#F4A0B5)', borderRadius: 2, flexShrink: 0 }} aria-hidden />
+              利用開始までの流れ
+            </h2>
+            <ol style={{ padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {HOW_TO_START.map((step) => (
+                <li key={step.step} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                  <span style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
+                    background: 'linear-gradient(135deg,#5BC8A8,#7baee8)',
+                    color: 'white', fontSize: 13, fontWeight: 700,
+                  }}>{step.step}</span>
+                  <div>
+                    <h3 style={{ fontSize: 13.5, fontWeight: 700, color: '#1a3040', marginBottom: 2 }}>{step.title}</h3>
+                    <p style={{ fontSize: 12.5, color: '#608090', lineHeight: 1.6 }}>{step.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {/* ===== よくある質問 ===== */}
+          <section id="faq" style={{ ...glass, padding: '24px 22px' }} aria-labelledby="section-faq-title">
+            <h2 id="section-faq-title" style={sectionTitleStyle}>
+              <span style={{ display: 'block', width: 3, height: 16, background: 'linear-gradient(to bottom,#5BC8A8,#F4A0B5)', borderRadius: 2, flexShrink: 0 }} aria-hidden />
+              よくある質問
+            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {FAQ_ITEMS.map((item, i) => (
+                <details key={i} style={{ ...innerCard, overflow: 'hidden' }}>
+                  <summary style={{
+                    display: 'flex', cursor: 'pointer', listStyle: 'none',
+                    alignItems: 'center', justifyContent: 'space-between',
+                    padding: '14px 16px', userSelect: 'none',
+                    fontFamily: font,
+                  }}>
+                    <h3 style={{ flex: 1, fontSize: 13.5, fontWeight: 700, color: '#1a3040', margin: 0, lineHeight: 1.5 }}>{item.q}</h3>
+                    <span style={{ marginLeft: 8, flexShrink: 0, fontSize: 12, color: '#5BC8A8', fontWeight: 700 }}>▼</span>
+                  </summary>
+                  <div style={{ borderTop: '1px solid rgba(91,200,168,0.15)', padding: '12px 16px' }}>
+                    <p style={{ fontSize: 13, lineHeight: 1.75, color: '#2a4052', margin: 0 }}>{item.a}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          {/* ===== お問い合わせ ===== */}
           {contactUrl && !navHiddenKeys.has('contact') && (
-            <section style={{ ...glass, padding: '24px 22px' }} id="contact">
+            <section style={{ ...glass, padding: '24px 22px' }} id="contact" aria-label="お問い合わせ">
               <SectionTitle>お問い合わせ</SectionTitle>
               <a
                 href={contactUrl}
@@ -526,7 +853,15 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
 
         {/* Footer */}
         <footer style={{ padding: '20px 20px 8px', textAlign: 'center', color: 'rgba(26,48,64,0.4)', fontSize: 11 }}>
-          <p>Powered by COMIU</p>
+          <nav aria-label="フッターナビゲーション" style={{ marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <a href="https://comiu.link/organizers" style={{ color: 'rgba(26,48,64,0.5)', textDecoration: 'none', fontSize: 11 }}>運営者向け</a>
+              <a href="https://comiu.link/pricing" style={{ color: 'rgba(26,48,64,0.5)', textDecoration: 'none', fontSize: 11 }}>料金プラン</a>
+              <a href="https://comiu.link/contact" style={{ color: 'rgba(26,48,64,0.5)', textDecoration: 'none', fontSize: 11 }}>お問い合わせ</a>
+              <a href={`/clubs/${tenantCode}/tokushouhou`} style={{ color: 'rgba(26,48,64,0.5)', textDecoration: 'none', fontSize: 11 }}>特定商取引法</a>
+            </div>
+          </nav>
+          <p>Powered by <a href="https://comiu.link" style={{ color: 'rgba(26,48,64,0.5)', fontWeight: 700 }}>COMIU</a></p>
         </footer>
 
       </div>
