@@ -18,6 +18,7 @@ describe('PublicController', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
   beforeEach(() => {

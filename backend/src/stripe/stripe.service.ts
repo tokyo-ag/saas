@@ -141,6 +141,45 @@ export class StripeService {
     );
   }
 
+  // ゲスト（LINE未認証）向けCheckout Session。reservationIdを持たないため
+  // webhookはこのセッションを予約更新せずログのみ記録する（決済リンクと同等扱い）。
+  async createGuestCheckoutSession(
+    accountId: string,
+    opts: {
+      eventTitle: string;
+      price: number;
+      tenantId: string;
+      successUrl: string;
+      cancelUrl: string;
+      paymentMethodTypes?: string[];
+    },
+  ) {
+    const stripe = this.getPlatformClient();
+    return stripe.checkout.sessions.create(
+      {
+        line_items: [
+          {
+            price_data: {
+              currency: 'jpy',
+              product_data: { name: opts.eventTitle },
+              unit_amount: opts.price,
+            },
+            quantity: 1,
+          },
+        ],
+        mode: 'payment',
+        success_url: opts.successUrl,
+        cancel_url: opts.cancelUrl,
+        metadata: { tenantId: opts.tenantId },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ...(opts.paymentMethodTypes && opts.paymentMethodTypes.length > 0
+          ? { payment_method_types: opts.paymentMethodTypes as any }
+          : {}),
+      },
+      { stripeAccount: accountId },
+    );
+  }
+
   async deactivateConnectPaymentLink(accountId: string, paymentLinkId: string) {
     const stripe = this.getPlatformClient();
     return stripe.paymentLinks.update(
