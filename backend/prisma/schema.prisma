@@ -971,3 +971,14 @@ model BusinessInfo {
 
   @@map("business_info")
 }
+
+// Webhook重複受信防止（LINE再送対策、30日後に自動削除）
+model ProcessedWebhookEvent {
+  id             String   @id
+  tenantId       String   @map("tenant_id")
+  processedAt    DateTime @default(now()) @map("processed_at")
+
+  @@index([tenantId, id])
+  @@index([processedAt])
+  @@map("processed_webhook_events")
+}

@@ -41,6 +41,9 @@ describe('WebhookService follow event', () => {
       event: {
         findMany: jest.fn().mockResolvedValue(events),
       },
+      processedWebhookEvent: {
+        create: jest.fn().mockResolvedValue({}),
+      },
     };
   }
 

@@ -33,7 +33,6 @@ const emptyForm: UpsertBusinessInfoInput = {
   email: '',
   businessCategory: '',
   serviceDescription: '',
-  websiteUrl: null,
   deliveryInfo: null,
   returnPolicy: null,
 };
@@ -73,6 +72,14 @@ export default function BusinessRegistrationPage() {
     setError('');
     try {
       await api.businessInfo.upsert(form);
+      // 特商法ページのISRキャッシュをオンデマンド再検証
+      if (tenant?.code) {
+        await fetch('/api/revalidate-tokushouhou', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tenantCode: tenant.code }),
+        }).catch(() => {});
+      }
       setSaved(true);
     } catch (e: unknown) {
       setError((e as Error)?.message ?? '保存に失敗しました');
@@ -83,6 +90,7 @@ export default function BusinessRegistrationPage() {
 
   const tenantCode = tenant?.code;
   const tokushouhouUrl = tenantCode ? `/clubs/${tenantCode}/tokushouhou` : null;
+  const comiuPublicUrl = tenantCode ? `https://comiu.link/clubs/${tenantCode}` : null;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-6">
@@ -93,12 +101,25 @@ export default function BusinessRegistrationPage() {
         </p>
       </div>
 
-      {tokushouhouUrl && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700 flex items-center justify-between">
-          <span>特商法ページ</span>
-          <a href={tokushouhouUrl} target="_blank" rel="noopener noreferrer" className="underline font-medium">
-            {tokushouhouUrl} ↗
-          </a>
+      {(tokushouhouUrl || comiuPublicUrl) && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-700 space-y-2">
+          {comiuPublicUrl && (
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium">公開ホームページ</span>
+              <a href={comiuPublicUrl} target="_blank" rel="noopener noreferrer" className="underline font-medium text-xs break-all">
+                {comiuPublicUrl} ↗
+              </a>
+            </div>
+          )}
+          {tokushouhouUrl && (
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium">特商法ページ</span>
+              <a href={tokushouhouUrl} target="_blank" rel="noopener noreferrer" className="underline font-medium text-xs break-all">
+                {tokushouhouUrl} ↗
+              </a>
+            </div>
+          )}
+          <p className="text-[10px] text-blue-500">保存後に特商法ページが自動更新されます</p>
         </div>
       )}
 
@@ -219,16 +240,15 @@ export default function BusinessRegistrationPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">ウェブサイトURL</label>
-            <input
-              type="url"
-              value={form.websiteUrl ?? ''}
-              onChange={(e) => update('websiteUrl', e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              placeholder="https://example.com"
-            />
-          </div>
+          {comiuPublicUrl && (
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">事業者ウェブサイト（自動設定）</label>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500 break-all">
+                {comiuPublicUrl}
+                <span className="ml-2 text-[10px] text-gray-400">（COMIU公開ページが自動的に使用されます）</span>
+              </div>
+            </div>
+          )}
         </fieldset>
 
         <fieldset className="rounded-xl border border-gray-200 bg-white p-5 space-y-4">

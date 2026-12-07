@@ -7,14 +7,24 @@ import { LineScenarioService } from '../line-scenario/line-scenario.service';
 @Injectable()
 export class WebhookService {
   private readonly logger = new Logger(WebhookService.name);
-  // LINE リトライ重複防止: webhookEventId をメモリに保持（最大10,000件）
-  private readonly processedWebhookEventIds = new Set<string>();
 
   constructor(
     private prisma: PrismaService,
     private lineMessaging: LineMessagingService,
     @Optional() private lineScenario: LineScenarioService | null,
   ) {}
+
+  // DB永続化による重複防止（複数インスタンス・サーバー再起動対応）
+  private async isDuplicateEvent(tenantId: string, webhookEventId: string): Promise<boolean> {
+    try {
+      await this.prisma.processedWebhookEvent.create({
+        data: { id: webhookEventId, tenantId },
+      });
+      return false; // 新規イベント
+    } catch {
+      return true; // 既に処理済み（unique constraint violation）
+    }
+  }
 
   async handleWebhook(tenantId: string, body: any): Promise<void> {
     const tenant = await this.prisma.tenant.findUnique({
@@ -32,17 +42,13 @@ export class WebhookService {
 
     for (const event of events) {
       try {
-        // Webhook重複受信防止（LINE リトライ対策）
+        // Webhook重複受信防止（LINE リトライ対策・DB永続化）
         const webhookEventId = event.webhookEventId as string | undefined;
         if (webhookEventId) {
-          if (this.processedWebhookEventIds.has(webhookEventId)) {
+          const duplicate = await this.isDuplicateEvent(tenantId, webhookEventId);
+          if (duplicate) {
             this.logger.debug(`Duplicate webhook event skipped: ${webhookEventId}`);
             continue;
-          }
-          this.processedWebhookEventIds.add(webhookEventId);
-          if (this.processedWebhookEventIds.size > 10000) {
-            const first = this.processedWebhookEventIds.values().next().value as string;
-            this.processedWebhookEventIds.delete(first);
           }
         }
 

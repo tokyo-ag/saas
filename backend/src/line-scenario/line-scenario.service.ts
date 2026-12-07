@@ -150,6 +150,12 @@ export class LineScenarioService {
     });
 
     if (activeSession) {
+      // checkbox専用Postbackの処理
+      const checkboxOp = this.parseCheckboxPostback(data);
+      if (checkboxOp) {
+        await this.processCheckboxPostback(activeSession, checkboxOp, replyToken, accessToken, lineUserId, tenantId);
+        return;
+      }
       await this.processSessionAnswer(activeSession, data, replyToken, accessToken, lineUserId, tenantId);
       return;
     }
@@ -159,6 +165,106 @@ export class LineScenarioService {
     });
     if (scenario) {
       await this.startScenario(tenantId, lineUserId, scenario, replyToken, accessToken);
+    }
+  }
+
+  private async processCheckboxPostback(
+    session: { id: string; currentNodeId: string; answers: any; scenario: { nodes: any }; tenantId: string; lineUserId: string },
+    op: { action: string; nodeId: string; value?: string },
+    replyToken: string,
+    accessToken: string,
+    lineUserId: string,
+    tenantId: string,
+  ): Promise<void> {
+    const nodes = session.scenario.nodes as ScenarioNode[];
+    const currentNode = nodes.find((n) => n.id === op.nodeId);
+    if (!currentNode || currentNode.type !== 'profile_question') return;
+
+    const [tenantData] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { customProfileQuestions: true },
+      }),
+    ]);
+    const profileQuestions = (tenantData?.customProfileQuestions as CustomProfileQuestion[] | null) ?? [];
+    const question = profileQuestions.find((q) => q.id === currentNode.questionId);
+    if (!question || question.type !== 'checkbox') return;
+
+    // 選択状態はセッションのansewers['checkbox_state:{nodeId}']に保持
+    const stateKey = `checkbox_state:${op.nodeId}`;
+    const sessionAnswers = session.answers as Record<string, any>;
+    let currentSelected: string[] = Array.isArray(sessionAnswers[stateKey]) ? sessionAnswers[stateKey] : [];
+
+    if (op.action === 'toggle' && op.value) {
+      const noneOption = '今は特に興味なし';
+      if (op.value === noneOption) {
+        // 「今は特に興味なし」は排他：他の選択を全解除
+        currentSelected = currentSelected.includes(noneOption) ? [] : [noneOption];
+      } else {
+        // 通常選択：「今は特に興味なし」を解除
+        const withoutNone = currentSelected.filter((s) => s !== noneOption);
+        if (withoutNone.includes(op.value)) {
+          currentSelected = withoutNone.filter((s) => s !== op.value);
+        } else {
+          currentSelected = [...withoutNone, op.value];
+        }
+      }
+
+      // 選択状態を更新してFlex Messageを再送
+      await this.prisma.lineChatSession.update({
+        where: { id: session.id },
+        data: { answers: { ...sessionAnswers, [stateKey]: currentSelected } },
+      });
+      await this.sendCheckboxNode(currentNode, replyToken, accessToken, question.label, question.options ?? [], currentSelected);
+      return;
+    }
+
+    if (op.action === 'confirm') {
+      // 「今は特に興味なし」のみ or 空の場合は空配列として保存
+      const noneOption = '今は特に興味なし';
+      const finalSelected = currentSelected.includes(noneOption) ? [] : currentSelected;
+
+      // プロフィールに保存（配列として）
+      if (currentNode.questionId) {
+        const member = await this.prisma.member.findUnique({
+          where: { tenantId_lineUserId: { tenantId, lineUserId } },
+        });
+        const existing = (member?.customAnswers as Record<string, unknown>) ?? {};
+        await this.prisma.member.updateMany({
+          where: { tenantId, lineUserId },
+          data: { customAnswers: { ...existing, [currentNode.questionId]: finalSelected } as any },
+        });
+      }
+
+      // 次ノードへ進む
+      const profileQuestionsAll = profileQuestions;
+      const memberNow = await this.prisma.member.findUnique({
+        where: { tenantId_lineUserId: { tenantId, lineUserId } },
+        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true },
+      });
+      const existingAnswersNow = (memberNow?.customAnswers as Record<string, string | string[]> | null) ?? {};
+      const nextNode = currentNode.nextNodeId
+        ? this.findNextActiveNode(nodes, currentNode.nextNodeId, profileQuestionsAll, existingAnswersNow, memberNow)
+        : null;
+
+      await this.prisma.lineChatSession.update({
+        where: { id: session.id },
+        data: {
+          answers: { ...sessionAnswers, [currentNode.id]: finalSelected },
+          currentNodeId: nextNode?.id ?? currentNode.id,
+          ...(!nextNode || nextNode.type === 'end' ? { completedAt: new Date() } : {}),
+        },
+      });
+
+      if (!nextNode || nextNode.type === 'end') {
+        if (nextNode?.text) {
+          await this.lineMessaging.replyMessage(accessToken, replyToken, [
+            { type: 'text', text: nextNode.text },
+          ]);
+        }
+      } else {
+        await this.sendNode(nextNode, replyToken, accessToken, profileQuestionsAll);
+      }
     }
   }
 
@@ -346,6 +452,98 @@ export class LineScenarioService {
     await this.sendNode(nextNode, replyToken, accessToken, profileQuestions);
   }
 
+  // checkbox型: Flex Messageで選択中の状態を表示し確定ボタンを提供
+  private async sendCheckboxNode(
+    node: ScenarioNode,
+    replyToken: string,
+    accessToken: string,
+    label: string,
+    options: string[],
+    selected: string[],
+  ): Promise<void> {
+    const noneOption = '今は特に興味なし';
+    const allOptions = [...options.slice(0, 10), noneOption]; // 最大10選択肢+排他選択肢
+
+    const bubbleContents = allOptions.map((opt) => {
+      const isSelected = selected.includes(opt);
+      const isNone = opt === noneOption;
+      return {
+        type: 'button',
+        action: {
+          type: 'postback',
+          label: (isSelected ? '✓ ' : '') + opt.slice(0, 20),
+          data: `checkbox_toggle:${node.id}:${opt}`,
+          displayText: isSelected ? `「${opt}」の選択を解除` : `「${opt}」を選択`,
+        },
+        style: isSelected ? 'primary' : 'secondary',
+        color: isSelected ? (isNone ? '#888888' : '#06C755') : undefined,
+        height: 'sm',
+        margin: 'xs',
+      };
+    });
+
+    const hasSelection = selected.length > 0;
+    const confirmButton = {
+      type: 'button',
+      action: {
+        type: 'postback',
+        label: hasSelection ? `決定（${selected.length}件選択中）` : '選択せずに進む',
+        data: `checkbox_confirm:${node.id}`,
+        displayText: hasSelection ? `${selected.join('、')}を選択しました` : 'スキップ',
+      },
+      style: 'primary',
+      color: '#1B1F2E',
+      margin: 'md',
+    };
+
+    const flex: any = {
+      type: 'flex',
+      altText: label,
+      contents: {
+        type: 'bubble',
+        body: {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: label,
+              weight: 'bold',
+              size: 'md',
+              wrap: true,
+              margin: 'none',
+            },
+            {
+              type: 'text',
+              text: '複数選択できます',
+              size: 'xs',
+              color: '#888888',
+              margin: 'xs',
+            },
+            ...bubbleContents,
+            confirmButton,
+          ],
+        },
+      },
+    };
+
+    await this.lineMessaging.replyMessage(accessToken, replyToken, [flex]);
+  }
+
+  // checkboxのPostbackデータ解析・状態管理
+  private parseCheckboxPostback(data: string): { action: string; nodeId: string; value?: string } | null {
+    if (data.startsWith('checkbox_toggle:')) {
+      const parts = data.split(':');
+      return { action: 'toggle', nodeId: parts[1], value: parts.slice(2).join(':') };
+    }
+    if (data.startsWith('checkbox_confirm:')) {
+      const nodeId = data.replace('checkbox_confirm:', '');
+      return { action: 'confirm', nodeId };
+    }
+    return null;
+  }
+
   private async saveNodeAnswer(
     tenantId: string,
     lineUserId: string,
@@ -402,8 +600,15 @@ export class LineScenarioService {
         return;
       }
 
-      // radio / select / checkbox → Quick Reply（最大13個）
       const options = question.options ?? [];
+
+      // checkbox型: Flex Message + Postbackで複数選択実装
+      if (question.type === 'checkbox') {
+        await this.sendCheckboxNode(node, replyToken, accessToken, question.label, options, []);
+        return;
+      }
+
+      // radio / select → Quick Reply（最大13個）
       await this.lineMessaging.replyMessage(accessToken, replyToken, [
         {
           type: 'text',

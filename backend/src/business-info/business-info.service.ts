@@ -13,7 +13,6 @@ export interface UpsertBusinessInfoDto {
   email: string;
   businessCategory: string;
   serviceDescription: string;
-  websiteUrl?: string;
   deliveryInfo?: string;
   returnPolicy?: string;
 }
@@ -52,6 +51,9 @@ export class BusinessInfoService {
       throw new NotFoundException('事業者情報が登録されていません');
     }
     const b = tenant.businessInfo;
+    // COMIUのcanonical URLを自動生成
+    const comiuPublicUrl = `https://comiu.link/clubs/${tenantCode}`;
+    const tokushouhouUrl = `https://comiu.link/clubs/${tenantCode}/tokushouhou`;
     return {
       companyName: b.companyName ?? b.representativeName,
       representativeName: b.representativeName,
@@ -64,7 +66,8 @@ export class BusinessInfoService {
       email: b.email,
       businessCategory: b.businessCategory,
       serviceDescription: b.serviceDescription,
-      websiteUrl: b.websiteUrl,
+      websiteUrl: comiuPublicUrl,
+      tokushouhouUrl,
       deliveryInfo: b.deliveryInfo,
       returnPolicy: b.returnPolicy,
     };

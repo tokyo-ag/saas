@@ -2446,7 +2446,6 @@ export interface BusinessInfo {
   email: string;
   businessCategory: string;
   serviceDescription: string;
-  websiteUrl: string | null;
   deliveryInfo: string | null;
   returnPolicy: string | null;
   createdAt: string;
@@ -2455,8 +2454,20 @@ export interface BusinessInfo {
 
 export type UpsertBusinessInfoInput = Omit<BusinessInfo, 'id' | 'tenantId' | 'createdAt' | 'updatedAt'>;
 
-export type PublicBusinessInfo = Pick<BusinessInfo,
-  'companyName' | 'representativeName' | 'legalType' | 'postalCode' | 'prefecture' |
-  'address1' | 'address2' | 'phone' | 'email' | 'businessCategory' |
-  'serviceDescription' | 'websiteUrl' | 'deliveryInfo' | 'returnPolicy'
->;
+export interface PublicBusinessInfo {
+  companyName: string | null;
+  representativeName: string;
+  legalType: string;
+  postalCode: string;
+  prefecture: string;
+  address1: string;
+  address2: string | null;
+  phone: string;
+  email: string;
+  businessCategory: string;
+  serviceDescription: string;
+  websiteUrl: string;        // COMIUが自動生成
+  tokushouhouUrl: string;    // 特商法ページURL（自動生成）
+  deliveryInfo: string | null;
+  returnPolicy: string | null;
+}

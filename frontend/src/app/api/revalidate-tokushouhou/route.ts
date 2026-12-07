@@ -1,0 +1,37 @@
+import { revalidatePath } from 'next/cache';
+import { NextRequest, NextResponse } from 'next/server';
+import { API_URL } from '@/lib/config';
+
+async function verifyAdminToken(token: string | undefined): Promise<boolean> {
+  if (!token) return false;
+  try {
+    const res = await fetch(`${API_URL}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const adminToken =
+    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ??
+    request.cookies.get('admin_token')?.value;
+
+  if (!(await verifyAdminToken(adminToken))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const tenantCode = typeof body.tenantCode === 'string' ? body.tenantCode.trim() : '';
+
+  if (!tenantCode) {
+    return NextResponse.json({ error: 'tenantCode is required' }, { status: 400 });
+  }
+
+  revalidatePath(`/clubs/${tenantCode}/tokushouhou`);
+
+  return NextResponse.json({ ok: true, revalidated: [`/clubs/${tenantCode}/tokushouhou`] });
+}
