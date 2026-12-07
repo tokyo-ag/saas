@@ -6,18 +6,20 @@ or finishing.
 
 ## Current objective
 
-**メディア形式 + F-ONE公開サイト刷新 ローカル実装完了（push承認待ち）**（2026-12-08）
+**メディア形式 + F-ONE公開サイト刷新 本番デプロイ完了（2026-12-08）**
 
-- **正常稼働基準SHA: `c487be80`（2026-12-08 F-ONE全ページ黒×金テーマ統一）**
-  - ロールバック先: `e3f50bb6`（1世代前の正常稼働基準）
-  - ロールバック方法: `git revert eb10b42e 288f21de`（force-push禁止）
+- **正常稼働基準SHA: `34702e60`（2026-12-08 CMS注意バナー更新）**
+  - ロールバック先: `c487be80`（1世代前の正常稼働基準）
+  - ロールバック方法: `git revert 34702e60 09739730 eb10b42e 288f21de`（force-push禁止）
 
-### 未push コミット（push承認待ち）
+### デプロイ済みコミット（2026-12-08）
 
 | SHA | 内容 |
 |-----|------|
 | `288f21de` | feat: 全テナント共通メディア形式イベント表示 |
-| `eb10b42e` | feat(fone): F-ONE公開サイト刷新 |
+| `eb10b42e` | feat(fone): F-ONE公開サイト刷新・CMS連携・ハンバーガーメニュー追加 |
+| `09739730` | docs: AI_HANDOFF更新 |
+| `34702e60` | fix(cms): F-ONE専用デザインCMS注意バナー有効フィールド一覧を更新 |
 
 **コミット① `288f21de` — 全テナント共通 MediaView:**
 - `UnifiedReservationSchedule.tsx`: `MediaView` 追加（4:5比率・object-contain・左右交互）
@@ -36,6 +38,18 @@ or finishing.
 - `footerText.reserveLineUrl` から LINE URL 取得（ハードコード廃止）
 
 **TSC・production build: エラーなし ✓**
+
+### デプロイ後確認事項（ユーザー手動確認待ち）
+
+- [ ] F-ONE公開サイト正常表示（CMS画像・正式ロゴ反映）
+- [ ] 背景モード（heroImageMode=background）でヒーローデザイン確認
+- [ ] ハンバーガーメニュー開閉動作
+- [ ] メディア形式の保存・再読み込み
+- [ ] 公開予約ページ・LIFFへの反映
+- [ ] イベント詳細の既存構造維持
+- [ ] F-ONE予約ページの配色統一
+- [ ] BELL・YURUBADO・COMIUへの影響なし確認
+- [ ] 既存3種類（カード/カレンダー/スレッド）の表示形式正常動作
 
 ### 画像アップロード（Vercel Blob・復旧完了 2026-12-08）
 
