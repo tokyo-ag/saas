@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
+import { LineScenarioService } from '../line-scenario/line-scenario.service';
 
 @Injectable()
 export class WebhookService {
@@ -12,6 +13,7 @@ export class WebhookService {
   constructor(
     private prisma: PrismaService,
     private lineMessaging: LineMessagingService,
+    @Optional() private lineScenario: LineScenarioService | null,
   ) {}
 
   async handleWebhook(tenantId: string, body: any): Promise<void> {
@@ -61,6 +63,35 @@ export class WebhookService {
           // FONE限定: 友だち追加カード送信（新規・再フォロー・ブロック解除すべて対象）
           if (tenant.code === '45801967') {
             await this.sendFollowGreetingCard(tenant, lineUserId, replyToken);
+          }
+          // LINEシナリオ: followトリガーを処理（sendFollowGreetingCardの後）
+          if (tenant.lineChannelAccessToken && this.lineScenario) {
+            await this.lineScenario.handleFollowEvent(
+              tenantId, tenant.code ?? '', lineUserId,
+              replyToken ?? '', tenant.lineChannelAccessToken,
+            );
+          }
+        } else if (event.type === 'message' && event.message?.type === 'text' && event.source.type === 'user') {
+          const lineUserId = event.source.userId as string;
+          const text = event.message.text as string;
+          const replyToken = event.replyToken as string;
+          if (tenant.lineChannelAccessToken && this.lineScenario) {
+            await this.lineScenario.handleIncomingMessage(
+              tenantId, tenant.code ?? '', lineUserId, text, replyToken, tenant.lineChannelAccessToken,
+            );
+          } else {
+            this.logger.debug(`Unhandled text message for tenant=${tenantId}: ${text.slice(0, 50)}`);
+          }
+        } else if (event.type === 'postback' && event.source.type === 'user') {
+          const lineUserId = event.source.userId as string;
+          const data = event.postback?.data as string;
+          const replyToken = event.replyToken as string;
+          if (tenant.lineChannelAccessToken && this.lineScenario) {
+            await this.lineScenario.handlePostbackEvent(
+              tenantId, tenant.code ?? '', lineUserId, data, replyToken, tenant.lineChannelAccessToken,
+            );
+          } else {
+            this.logger.debug(`Unhandled postback for tenant=${tenantId}: ${data}`);
           }
         } else {
           // 未処理イベントはデバッグログに出す

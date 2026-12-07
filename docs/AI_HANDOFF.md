@@ -6,10 +6,39 @@ or finishing.
 
 ## Current objective
 
-**COMIUページパフォーマンス改善 完了**（commit `a504922f`、2026-12-07）本番デプロイ済み・Lighthouse実測完了。
-直前完了: 性別情報統一・不正価格操作防止 (commit `179a031e`、2026-12-07) ローカルmainに完成、**push承認待ち**。
+**タスクA完了・タスクBバックエンド実装中**（2026-12-08）
+
+- **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み** （deploy `7e00e815` SUCCESS）
+- **タスクB: LINEマーケティング機能** `feature/line-marketing`ブランチで実装中（ローカル検証のみ承認済み）
+  - 既存カスタム質問（`Tenant.customProfileQuestions`）とプロフィール（`Member.customAnswers`）を再利用する設計に確定
+  - バックエンドTSC確認済み（エラーゼロ）・フロントエンドページ実装が次のステップ
+- **正常稼働基準SHA: `9aa5eea4`（2026-12-08）**
 
 ## Status
+
+- **F-ONE専用ページ（タスクA）: 完了・本番デプロイ済み（2026-12-07）**
+  - commit `9aa5eea4`、deploy ID `7e00e815` SUCCESS
+  - URL: https://comiu.link/clubs/45801967/ibento-komyuniti-f-one
+  - ブラック×ゴールドデザイン、CMS連動（events/blog/reviews動的取得）、JSON-LD SEO
+
+- **LINEマーケティング機能（タスクB）: バックエンド実装完了・フロントエンド未実装（2026-12-08）**
+  - ブランチ: `feature/line-marketing`
+  - 設計方針: 既存`Tenant.customProfileQuestions`と`Member.customAnswers`を再利用（重複DB不要）
+  - 実装済みファイル:
+    - `backend/prisma/schema.prisma`: LineScenario/LineChatSession/LineBlastモデル追加、Member.lineMarketingConsent/lineMarketingOptOutAt追加
+    - `backend/prisma/migrations/20261207200000_add_line_marketing/migration.sql`: 純粋additive
+    - `backend/src/line-scenario/line-scenario.dto.ts`: ScenarioNode（profile_question/consent型含む）
+    - `backend/src/line-scenario/line-scenario.service.ts`: チャットボットエンジン（skipIfAnswered・プロフィール保存・同意管理・統計）
+    - `backend/src/line-scenario/line-scenario.controller.ts`: 管理CRUD・統計・友だち管理
+    - `backend/src/line-scenario/line-scenario.module.ts`
+    - `backend/src/line-blast/line-blast.service.ts`: セグメント配信（customAnswersフィルター・multicast）
+    - `backend/src/line-blast/line-blast.controller.ts`
+    - `backend/src/line-blast/line-blast.module.ts`
+    - `backend/src/line-messaging/line-messaging.service.ts`: replyMessage/multicastMessage追加
+    - `backend/src/webhook/webhook.service.ts`: message/postback/followイベントをLineScenarioServiceに委譲
+    - `backend/src/app.module.ts`: LineScenarioModule/LineBlastModule登録
+  - TSC検証結果: **エラーゼロ**（prisma generate済み）
+  - 次のステップ: フロントエンド管理画面（admin/line-marketing/）・CMSサイドバーナビ
 
 - **COMIUページパフォーマンス改善: 完了・本番デプロイ済み（2026-12-07）**
   - Phase 1（commit `9bbcd1c6`）: Google Fonts削除・ロゴ画像Next.js Image priority化（FCP/LCP大幅改善）
