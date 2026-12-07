@@ -8,6 +8,7 @@ export type LiffTheme = {
   navBg: string;
   eventCardBg: string;
   borderColor: string;
+  textColor?: string;
 };
 
 export const DEFAULT_LIFF_THEME: LiffTheme = {

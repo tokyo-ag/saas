@@ -12,6 +12,7 @@ import {
 import { TenantEventsClient } from '@/components/public/TenantEventsClient';
 import { SITE_URL, API_URL, IMAGE_BASE_URL } from '@/lib/config';
 import { imgUrl } from '@/lib/imgUrl';
+import { isFoneTenant, FONE, FONE_CSS } from '@/lib/foneTheme';
 
 type TenantEventsData = {
   id?: string | null;
@@ -234,16 +235,17 @@ export default async function TenantEventsPage({
   if (canonicalCode !== tenantCode) permanentRedirect(`/e/${canonicalCode}`);
 
   const isBell = canonicalCode === '11221185';
+  const isFone = isFoneTenant(canonicalCode);
   const slug = tenant.pages?.[0]?.slug;
-  const page = slug ? await fetchPageStyle(tenantCode, slug) : null;
+  const page = slug && !isFone ? await fetchPageStyle(tenantCode, slug) : null;
 
-  const reservationColors = parseReservationColors(page);
-  const accentColor = reservationColors.reserveButtonColor || page?.accentColor || '#06C755';
-  const backgroundBase = page?.backgroundColor || '#F7F8FA';
-  const backgroundColor = hexToRgba(backgroundBase, page?.backgroundOpacity ?? 100);
-  const navBase = page?.navColor || '#ffffff';
-  const navBg = hexToRgba(navBase, page?.navOpacity ?? 100);
-  const textColor = page?.textColor || '#111827';
+  const reservationColors = parseReservationColors(isFone ? null : page);
+  const accentColor = isFone ? FONE.gold : (reservationColors.reserveButtonColor || page?.accentColor || '#06C755');
+  const backgroundBase = isFone ? FONE.bg : (page?.backgroundColor || '#F7F8FA');
+  const backgroundColor = isFone ? FONE.bg : hexToRgba(backgroundBase, page?.backgroundOpacity ?? 100);
+  const navBase = isFone ? FONE.navBg : (page?.navColor || '#ffffff');
+  const navBg = isFone ? FONE.navBg : hexToRgba(navBase, page?.navOpacity ?? 100);
+  const textColor = isFone ? FONE.text : (page?.textColor || '#111827');
   const name = tenant.lineDisplayName || tenant.name;
   const icon = tenant.linePictureUrl;
   const events = tenant.events ?? [];
@@ -251,7 +253,8 @@ export default async function TenantEventsPage({
   const jsonLd = [breadcrumbJsonLd(canonicalCode, name, slug), ...eventsJsonLd];
 
   return (
-    <div className="min-h-screen w-full min-w-0 max-w-[100vw] overflow-x-hidden sm:bg-gray-200" style={{ backgroundColor }}>
+    <div className={`min-h-screen w-full min-w-0 max-w-[100vw] overflow-x-hidden sm:bg-gray-200${isFone ? ' fone-theme' : ''}`} style={{ backgroundColor }}>
+      {isFone && <style dangerouslySetInnerHTML={{ __html: FONE_CSS }} />}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -331,7 +334,7 @@ export default async function TenantEventsPage({
         <div className="p-2">
           <TenantEventsClient
             accentColor={accentColor}
-            cardBg={reservationColors.eventCardBg}
+            cardBg={isFone ? FONE.card : reservationColors.eventCardBg}
             viewStyle={tenant.liffEventView}
             events={events}
             tenantCode={tenantCode}

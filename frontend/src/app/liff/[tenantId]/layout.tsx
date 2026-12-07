@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Script from 'next/script';
 import { API_URL } from '@/lib/config';
 import { LiffThemeProvider, DEFAULT_LIFF_THEME, type LiffTheme } from '@/components/liff/LiffThemeProvider';
+import { FONE_TENANT_CODE, foneLiffTheme, FONE_CSS } from '@/lib/foneTheme';
 
 // LIFFはLINEアプリ内ブラウザで開かれることが多く、古いキャッシュ済みページが
 // 一瞬表示される事例があったため、この配下は一切キャッシュしない。
@@ -19,11 +20,18 @@ function hexToRgba(hex: string, opacity: number): string {
   return `rgba(${r},${g},${b},${opacity / 100})`;
 }
 
-async function fetchTheme(tenantId: string): Promise<LiffTheme> {
+async function fetchTheme(tenantId: string): Promise<{ theme: LiffTheme; isFone: boolean }> {
   try {
-    const data = await fetch(`${API_URL}/api/public/tenant-theme/${tenantId}`, { cache: 'no-store' })
-      .then(r => r.ok ? r.json() : null);
-    if (!data) return DEFAULT_LIFF_THEME;
+    const [tenantData, data] = await Promise.all([
+      fetch(`${API_URL}/api/liff/${tenantId}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+      fetch(`${API_URL}/api/public/tenant-theme/${tenantId}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+    ]);
+
+    if (tenantData?.code === FONE_TENANT_CODE) {
+      return { theme: foneLiffTheme(), isFone: true };
+    }
+
+    if (!data) return { theme: DEFAULT_LIFF_THEME, isFone: false };
 
     // WEBサイト側と同じテナント背景色を使う。カード等の中身は各ページ側で白固定にする。
     const bgBase = data.backgroundColor?.trim() || DEFAULT_LIFF_THEME.backgroundColor;
@@ -46,9 +54,9 @@ async function fetchTheme(tenantId: string): Promise<LiffTheme> {
 
     const accentColor = reserveButtonColor || data.accentColor?.trim() || DEFAULT_LIFF_THEME.accentColor;
 
-    return { accentColor, backgroundColor, navBg, eventCardBg, borderColor };
+    return { theme: { accentColor, backgroundColor, navBg, eventCardBg, borderColor }, isFone: false };
   } catch {
-    return DEFAULT_LIFF_THEME;
+    return { theme: DEFAULT_LIFF_THEME, isFone: false };
   }
 }
 
@@ -108,12 +116,17 @@ const cacheCheckScript = `
 
 export default async function LiffLayout({ children, params }: { children: React.ReactNode; params: Promise<{ tenantId: string }> }) {
   const { tenantId } = await params;
-  const theme = await fetchTheme(tenantId);
+  const { theme, isFone } = await fetchTheme(tenantId);
   return (
     <LiffThemeProvider theme={theme}>
       {/* eslint-disable-next-line @next/next/no-before-interactive-script-outside-document */}
       <Script id="liff-cache-check" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: cacheCheckScript }} />
-      {children}
+      {isFone ? (
+        <>
+          <style dangerouslySetInnerHTML={{ __html: FONE_CSS }} />
+          <div className="fone-liff">{children}</div>
+        </>
+      ) : children}
     </LiffThemeProvider>
   );
 }

@@ -9,6 +9,7 @@ import PublicFooter from '@/components/public/PublicFooter';
 import { SmartLiffButton } from '@/components/public/SmartLiffButton';
 import { SITE_URL, API_URL, IMAGE_BASE_URL, buildLiffUrl } from '@/lib/config';
 import { isLightHexColor, readableTextColor } from '@/lib/color';
+import { isFoneTenant, FONE, FONE_CSS } from '@/lib/foneTheme';
 import { genderCapacityStatus, EventSocialProof } from '@/lib/api';
 
 type EventDetail = {
@@ -391,8 +392,12 @@ export default async function PublicEventPage({
 
   if (!event || !event.tenantCode || event.tenantCode !== tenantCode) notFound();
 
-  const { backgroundColor, accentColor: tenantAccentColor, fontFamily, buttonRadius, buttonStyle, slug: tenantSlug } = await fetchTenantStyling(tenantCode);
-  const rawAccentColor = tenantAccentColor || '#06C755';
+  const isFone = isFoneTenant(tenantCode);
+  const { backgroundColor: cmsBg, accentColor: tenantAccentColor, fontFamily, buttonRadius, buttonStyle, slug: tenantSlug } = isFone
+    ? { backgroundColor: null, accentColor: null, fontFamily: null, buttonRadius: null, buttonStyle: null, slug: undefined }
+    : await fetchTenantStyling(tenantCode);
+  const backgroundColor = isFone ? FONE.bg : (cmsBg || '#F9FAFB');
+  const rawAccentColor = isFone ? FONE.gold : (tenantAccentColor || '#06C755');
   // アクセントカラーが白系だと、カード上のバッジやボタンの塗りに使うと文字ごと
   // 見えなくなるため、その場合は濃色にフォールバックする。
   const accentColor = isLightHexColor(rawAccentColor) ? '#111827' : rawAccentColor;
@@ -448,8 +453,9 @@ export default async function PublicEventPage({
   const schedule = formatEventScheduleParts(event.heldAt, endAt);
 
   return (
-    <main className="min-h-screen sm:bg-gray-200" style={{ backgroundColor: backgroundColor || '#F9FAFB', ...(fontFamily ? { fontFamily } : {}) }}>
-    <div className="mx-auto w-full max-w-[480px] sm:my-8 sm:overflow-hidden sm:rounded-3xl sm:shadow-2xl" style={{ backgroundColor: backgroundColor || '#F9FAFB', minHeight: '100dvh' }}>
+    <main className={`min-h-screen sm:bg-gray-200${isFone ? ' fone-theme' : ''}`} style={{ backgroundColor, ...(fontFamily ? { fontFamily } : {}) }}>
+    {isFone && <style dangerouslySetInnerHTML={{ __html: FONE_CSS }} />}
+    <div className="mx-auto w-full max-w-[480px] sm:my-8 sm:overflow-hidden sm:rounded-3xl sm:shadow-2xl" style={{ backgroundColor, minHeight: '100dvh' }}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -457,7 +463,7 @@ export default async function PublicEventPage({
         }}
       />
 
-      <header className="sticky top-0 z-10 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-10 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between" style={isFone ? { backgroundColor: FONE.navBg, borderColor: FONE.border } : {}}>
         <Link href="/" className="text-[#06C755] font-bold text-lg tracking-tight">
           COMIU
         </Link>

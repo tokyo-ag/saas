@@ -6,38 +6,79 @@ or finishing.
 
 ## Current objective
 
-**F-ONE改善タスク: 本番デプロイ完了（commit `5a877f16`、2026-12-08 01:19 JST）**
+**F-ONE全ページ黒×金テーマ実装完了（push/デプロイ承認待ち）/ Vercel Blob切り替え動作確認実施済み**（2026-12-08）
 
-- **F-ONE改善タスクデプロイ済み（commit `5a877f16` = HEAD、2026-12-08 01:19 JST）**
-  - フロントエンドデプロイID: `acae1221` SUCCESS
-  - デプロイ前本番デプロイID: `fd16fe7d`（ロールバック基準`a78e3acb`と一致）
-  - DBマイグレーション・環境変数変更なし
-- **正常稼働基準SHA: `5a877f16`（2026-12-08 F-ONE改善タスク完了後）**
-  - 旧基準`a78e3acb`はロールバック先として有効
+- **正常稼働基準SHA: `e3f50bb6`（2026-12-08 F-ONE改善タスク完了）**
+  - RailwayデプロイID: `acae1221` SUCCESS（フロントエンド）
+  - ロールバック先: `a78e3acb`（1世代前の正常稼働基準）
 
-### F-ONE改善タスク内容（commit `238a7142` + `d2c642e7`）
+### 画像アップロード不具合（原因確定・切り替え計画中）
 
-- **FonePublicPage 集客特化版リライト**: セクション再構成（Hero/数値実績/イベント/F-ONEとは/初参加者向け/口コミ/事業内容/ブログ/FAQ/参加方法/フッター）、実績数値反映（累計約10,000人・約300回・LINEオープンチャット約430名）、LINE友だち追加CTA（lin.ee/Y4SI7AK）、スマートフォン追従CTA、FAQPage JSON-LD追加
-- **CMSプレビュー**: F-ONE（45801967）をiframeライブプレビューに変更、非反映設定の注意バナー追加
-- **黒×金テーマ統一**: reviews/blog一覧/tokushouhouページのF-ONE検出・ダークテーマ適用
-- **アイコン優先度統一**: 全関連ページで `iconUrl ?? linePictureUrl`（CMS優先）に統一
-- **事業者登録データ準備**: nextvaluetokyo.com公表情報をもとに事前入力データを整理（電話番号未確認・住所表記不一致あり、ユーザー確認要）
+**ユーザー確認済み Railway frontend 環境変数（2026-12-08）:**
+- `STORAGE_PROVIDER=r2`（設定済み → Cloudflare R2モードで動作中）
+- `BLOB_READ_WRITE_TOKEN`：**未設定**
+- R2認証情報5項目：設定済み
 
-### 動作確認結果（本番 2026-12-08 01:19）
+**根本原因（確定）:**
+現在アップロードはCloudflare R2を使用しているが、`images.comiu.link`（R2カスタムドメイン）がHTTP 404を返す。  
+→ アップロード自体は成功するが、生成されたURL（`https://images.comiu.link/icons/...`）にアクセスできないためCMSサムネイルが表示されない。
 
-- F-ONE公開サイト: HTTP 200、LINE CTA正常、イベント6件表示 ✓
-- F-ONE口コミ・ブログ: HTTP 200 ✓
-- COMIU・BELL: F-ONE固有変更なし ✓
-- **F-ONE特商法（/tokushouhou）: 404** ← 事業者登録データがDBにないため（`if (!info) notFound()`）。事業者登録後に正常表示される。**既知の保留事項。**
-- **テストイベント「【テスト】事前決済の動作確認（非公開）」が公開一覧に表示** ← イベントstatus=openのため表示。今回の変更と無関係だが要確認。
-- CMSプレビューiframe: **保存後にリロード**（`iframeKey`を`setIframeKey(k+1)`でインクリメント）。未保存の変更は即時反映されない。
+**既存DB内画像URLの状態（移行ログから確認済み）:**
+- 既存画像（イベント/ブログ/PublicPage等）: Vercel Blob URL → **HTTP 200で正常アクセス可能**
+- R2への画像コピーは完了したが、DBのURL書き換え（`--update-db`）は未実施
+- つまりDB内はVercel Blob URLのまま（壊れていない）
+- F-ONEのCMS画像はそもそもDBに未登録（imageUrls空）
 
-### 残存課題（別タスク保留）
+**切り替え計画（環境変数変更のみ・コード変更不要）:**
+1. Railway Variables で `STORAGE_PROVIDER=r2` を削除（vercelモードに戻す）
+2. Vercel Blob ダッシュボードで `BLOB_READ_WRITE_TOKEN` を発行しRailwayに設定
+3. 既存R2画像（images.comiu.link URL）がDBに存在しないことを確認 → `next.config.ts` のremotePatterns整理は後日
+- **環境変数の変更はユーザーが手動で実施（Claude不要）。切り替え後に動作確認を行う。**
 
-- 事業者登録: 運営者本人確認後、本番DB書き込み → tokushouhou正常表示
-- テストイベントの公開設定確認
-- 画像表示不具合・追加デザイン改修
-- LINE Webhook設定・本番LINE配信（承認待ち）
+**コードのR2依存除去（既存データ確認後・別タスク）:**
+- `frontend/src/app/api/upload/route.ts`のR2コード除去
+- `frontend/next.config.ts`の `images.comiu.link` / `*.r2.cloudflarestorage.com` remotePatterns除去
+- `frontend/package.json`の `@aws-sdk/client-s3` 削除
+- R2移行スクリプト・テストファイル削除
+- **注意:** 上記変更前にDBに `images.comiu.link` / `r2.cloudflarestorage.com` URLが存在しないことをSQLで確認必須
+
+## インフラ運用方針（確定・2026-12-08）
+
+| 役割 | サービス |
+|-----|---------|
+| ホスティング | Railway |
+| データベース | Railway PostgreSQL |
+| 画像ストレージ | **Vercel Blob**（BLOB_READ_WRITE_TOKENで認証） |
+| DNS管理 | Vercel DNS |
+| **Cloudflare** | **廃止方針**（依存を解消する） |
+| GitHub/LINE/Stripe | 維持 |
+
+**R2移行は実施しない。Cloudflare R2・R2カスタムドメイン（images.comiu.link）は使用しない。**
+既存画像のURLおよびデータは破損・消失させないこと。
+
+### 完了タスク（2026-12-08）
+
+**F-ONE改善タスク（commit `238a7142` + `d2c642e7`）本番デプロイ完了**
+
+- FonePublicPage 集客特化版リライト（Hero/数値実績/イベント/F-ONEとは/初参加者向け/口コミ/事業内容/ブログ/FAQ/参加方法/フッター）
+- CMSプレビュー: F-ONE iframeライブプレビュー対応（保存後リロード）・非反映設定の注意バナー追加
+- 黒×金テーマ統一: reviews/blog一覧/tokushouhouページ
+- アイコン優先度統一: 全関連ページで `iconUrl ?? linePictureUrl`（CMS優先）
+- 動作確認: F-ONE公開・口コミ・ブログ HTTP 200 ✓ / COMIU・BELL影響なし ✓
+
+### 独立した保留タスク（個別承認制）
+
+各タスクは独立して調査・実装・検証し、本番反映前に承認を得ること。
+
+| タスク | 状態 | 備考 |
+|--------|------|------|
+| 非公開イベントの公開一覧表示 | 要調査 | テストイベントstatus=openのため表示中 |
+| F-ONE事業者登録・特商法ページ | 承認待ち | 登録後 `/tokushouhou` が正常表示 |
+| 画像ストレージ切り替え | **環境変数変更完了・動作確認実施済み** | Vercel Blob URL HTTP 200 ✓。アップロードAPIは管理者認証が必要なため手動テスト推奨。DBのR2 URL残存確認は未実施（DB接続不可） |
+| F-ONE全ページ黒×金テーマ | **ローカル実装完了・push/デプロイ承認待ち** | TSCエラーなし。foneTheme.ts新規作成 + LiffLayout/e/[tenantCode]両ページ対応。payページは tenantCode 未取得のため除外（バックエンド改修が必要） |
+| 公開サイトデザイン改善 | 保留 | 別タスク |
+| LINEマーケティングUI・UX改善 | 保留 | 別タスク |
+| LINE Webhook・本番配信 | 承認待ち | 設定未実施 |
 
 ### 事業者登録（承認待ち・本番未書き込み）
 - 合同会社Next Value / 代表社員 丸谷 七森 / 〒160-0023 東京都新宿区西新宿7-19-15 小田切ビル（4階/402の表記不一致確認要）/ fone.alwaysworking@gmail.com
