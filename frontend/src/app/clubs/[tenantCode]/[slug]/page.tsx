@@ -1173,7 +1173,7 @@ export default async function ClubCmsPage({
             <p className="mt-4 text-[11px]" style={{ color: footerTextColor }}>
               Powered by <a href="https://comiu.link" target="_blank" rel="noopener noreferrer" className="font-bold hover:underline">COMIU</a>
               {' '}·{' '}
-              <a href="https://comiu.link/tokushouhou" target="_blank" rel="noopener noreferrer" className="hover:underline">特定商取引法に基づく表記</a>
+              <a href={`/clubs/${tenantCode}/tokushouhou`} className="hover:underline">特定商取引法に基づく表記</a>
             </p>
           </footer>
         );
