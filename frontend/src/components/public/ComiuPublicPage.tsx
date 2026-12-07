@@ -273,11 +273,13 @@ export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenan
         {/* ===== HEADER ===== */}
         <header style={{ textAlign: 'center', padding: '48px 24px 20px' }}>
           <div style={{ display: 'inline-flex', marginBottom: 20, filter: 'drop-shadow(0 6px 20px rgba(91,200,168,0.32))' }}>
-            {iconSrc ? (
-              <img src={iconSrc} alt={tenantName} width={80} height={80} style={{ width: 80, height: 80, objectFit: 'contain', borderRadius: 0 }} />
-            ) : (
-              <ComiuLogo />
-            )}
+            <img
+              src={iconSrc ?? '/comiu-icon.png'}
+              alt={tenantName}
+              width={80}
+              height={80}
+              style={{ width: 80, height: 80, objectFit: 'contain', borderRadius: 16 }}
+            />
           </div>
           <h1 style={{
             fontSize: 26,
