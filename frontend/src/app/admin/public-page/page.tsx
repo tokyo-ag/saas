@@ -3360,7 +3360,7 @@ export default function AdminPublicPage() {
           <div className="overflow-hidden rounded-2xl bg-gray-100 p-2 shadow-inner">
             {tenantCode === '45801967' && (
               <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-[10px] text-amber-700 ring-1 ring-amber-200">
-                専用デザイン使用中 — 色・フォント・画像・レイアウト設定は公開ページに反映されません。有効: タイトル・SEO情報・団体アイコン
+                専用デザイン使用中 — 色・フォント・レイアウト設定は反映されません。有効: タイトル・キャッチフレーズ・SEO情報・ロゴ画像・ヒーロー画像・ナビラベル・フッターLINE URL
               </p>
             )}
             <div className="mx-auto overflow-hidden rounded-xl shadow-sm" style={{ width: 390, height: 720 }}>
