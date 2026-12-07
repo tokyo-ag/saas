@@ -631,6 +631,7 @@ export default function AdminPublicPage() {
   const heroFocalDragRef = useRef<{ startX: number; startY: number; startFocal: { x: number; y: number } } | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const [iframeKey, setIframeKey] = useState(0);
   const [hiddenNavKeys, setHiddenNavKeys] = useState<string[]>(['about', 'contact']);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     global: true, seo: false, header: true, structure: true, reserve: false, blog: false, reviews: false, footer: false,
@@ -1551,6 +1552,7 @@ export default function AdminPublicPage() {
           body: JSON.stringify({ tenantCode, slug: page.slug || generatedSlug }),
         }).catch(() => null);
       }
+      setIframeKey((k) => k + 1);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (err: any) {
@@ -3349,9 +3351,27 @@ export default function AdminPublicPage() {
         <div className="mb-2 flex items-center justify-between">
           <p className="text-xs font-bold text-gray-500">反映後の画面</p>
           <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-gray-400 ring-1 ring-gray-200">
-            静止サイト型
+            {tenantCode === '53978920' ? 'ライブプレビュー' : '静止サイト型'}
           </span>
         </div>
+        {tenantCode === '53978920' ? (
+          /* COMIU専用: 実際のライブページをiframeで表示 */
+          <div className="overflow-hidden rounded-2xl bg-gray-100 p-2 shadow-inner">
+            <div className="mx-auto overflow-hidden rounded-xl shadow-sm" style={{ width: 390, height: 720 }}>
+              {previewUrl ? (
+                <iframe
+                  key={iframeKey}
+                  src={previewUrl}
+                  title="COMIU 公開ページプレビュー"
+                  style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-xs text-gray-400">読み込み中...</div>
+              )}
+            </div>
+            <p className="mt-2 text-center text-[10px] text-gray-400">保存後に自動で更新されます</p>
+          </div>
+        ) : (
         <div className="overflow-x-hidden rounded-2xl bg-gray-100 p-2 shadow-inner">
         <div className="mx-auto min-w-0 max-w-[390px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm" style={{ fontFamily, backgroundColor: bgColor }}>
 
@@ -3670,6 +3690,7 @@ export default function AdminPublicPage() {
             </>
         </div>
         </div>
+        )}
       </aside>
       </div>
     </form>

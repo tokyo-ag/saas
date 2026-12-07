@@ -12,6 +12,10 @@ import { SnsBlock } from '@/components/public/SnsBlock';
 import { BellSchoolBreakdownSections } from '@/components/public/BellSchoolBreakdownSections';
 import { buildAutoSeoTitle, buildAutoSeoDescription, buildSeoProfileFromTenant, type TenantSeoProfile } from '@/lib/tenantSeo';
 import { isLightHexColor } from '@/lib/color';
+import { ComiuPublicPage } from '@/components/public/ComiuPublicPage';
+
+// COMIU 専用レンダラーを使うテナントコード一覧
+const COMIU_TENANT_CODES = new Set(['53978920']);
 
 export const revalidate = 60;
 
@@ -349,6 +353,11 @@ export default async function ClubCmsPage({
   const canonicalTenantCode = page.tenant.code ?? tenantCode;
   if (canonicalTenantCode !== tenantCode) permanentRedirect(`/clubs/${canonicalTenantCode}/${slug}`);
 
+  // COMIU専用レンダラー（既存テンプレートと完全に分離）
+  if (COMIU_TENANT_CODES.has(canonicalTenantCode)) {
+    return <ComiuPublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
+  }
+
   const tenantName = page.title?.trim() || page.tenant.lineDisplayName || page.tenant.name;
   const orgDisplayType = (page as any).orgNameDisplayType ?? 'text';
   const orgLogoUrl = (page as any).orgLogoWordmarkUrl as string | null;
@@ -487,6 +496,7 @@ export default async function ClubCmsPage({
         customNavButtons?: Array<{ id: string; label: string; url: string }>;
         contentOrder?: string[];
         blockOrder?: string[];
+        customCss?: string;
       };
     } catch {
       return {};
@@ -789,13 +799,19 @@ export default async function ClubCmsPage({
     );
   }
 
+  const hasCustomCss = typeof sectionCopy.customCss === 'string' && sectionCopy.customCss.length > 0;
+
   return (
-    <main className="min-h-screen sm:bg-gray-200" style={{ fontFamily, backgroundColor: bgColor }}>
+    <main className="min-h-screen sm:bg-gray-200" style={{ fontFamily, backgroundColor: bgColor }} {...(hasCustomCss ? { 'data-comiu': '1' } : {})}>
       <div className="mx-auto w-full max-w-[480px] sm:my-8 sm:overflow-hidden sm:rounded-3xl sm:shadow-2xl" style={{ backgroundColor: bgColor, minHeight: '100dvh' }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
       {faqJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
+      )}
+      {hasCustomCss && (
+        // eslint-disable-next-line react/no-danger
+        <style dangerouslySetInnerHTML={{ __html: sectionCopy.customCss! }} />
       )}
       <style>{`
         @keyframes public-site-slide-2 {
