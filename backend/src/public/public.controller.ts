@@ -7,7 +7,6 @@ import {
   Query,
   Body,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Prisma, ReservationStatus } from '@prisma/client';
@@ -20,7 +19,6 @@ import {
 import { CollabService } from '../collab/collab.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { PayTosService } from '../pay-tos/pay-tos.service';
-import { StripeService } from '../stripe/stripe.service';
 
 class UpdateRosterReservationDto {
   @IsOptional() @IsString() @MaxLength(100) referrer?: string;
@@ -112,10 +110,6 @@ type OfficialArticleRow = {
   updated_at: Date;
 };
 
-class GuestCheckoutDto {
-  @IsOptional() @IsIn(['male', 'female']) gender?: 'male' | 'female';
-}
-
 @Controller('public')
 export class PublicController {
   constructor(
@@ -125,7 +119,6 @@ export class PublicController {
     private readonly collabService: CollabService,
     private readonly reservationsService: ReservationsService,
     private readonly payTos: PayTosService,
-    private readonly stripeService: StripeService,
   ) {}
 
   // ─── 公開規約 ───────────────────────────────────────────────────────────────
@@ -1084,11 +1077,6 @@ export class PublicController {
             iconUrl: true,
             liffId: true,
             eventSocialProofSettings: true,
-            stripeAccountId: true,
-            paymentMode: true,
-            plan: true,
-            paypayEnabled: true,
-            paypayWanted: true,
             publicPages: {
               take: 1,
               select: { footerText: true },
@@ -1165,108 +1153,7 @@ export class PublicController {
       footerText: event.tenant.publicPages[0]?.footerText ?? null,
       reserveActionStyle: event.reserveActionStyle,
       isEnded,
-      paymentTiming: event.paymentTiming ?? 'onsite',
-      paypayAvailable:
-        event.tenant.plan === 'pro' &&
-        !!(event.tenant as unknown as { paypayEnabled?: boolean }).paypayEnabled &&
-        !!(event.tenant as unknown as { paypayWanted?: boolean }).paypayWanted,
-      guestCheckoutAvailable:
-        (event.paymentTiming === 'prepay' || event.paymentTiming === 'both') &&
-        event.tenant.paymentMode === 'connect' &&
-        !!event.tenant.stripeAccountId &&
-        (event.price > 0 || (event.priceMale ?? 0) > 0 || (event.priceFemale ?? 0) > 0),
     };
-  }
-
-  @Post('events/:eventId/checkout')
-  async createGuestCheckout(
-    @Param('eventId') eventId: string,
-    @Body() body: GuestCheckoutDto,
-  ) {
-    const event = await this.prisma.event.findFirst({
-      where: { id: eventId, tenant: { deletedAt: null, bannedAt: null } },
-      include: {
-        tenant: {
-          select: {
-            id: true,
-            stripeAccountId: true,
-            paymentMode: true,
-            plan: true,
-            paypayEnabled: true,
-            paypayWanted: true,
-          },
-        },
-      },
-    });
-    if (!event) throw new NotFoundException('Event not found');
-
-    const paymentTiming = event.paymentTiming ?? 'onsite';
-    if (paymentTiming === 'onsite') {
-      throw new BadRequestException('このイベントはオンライン決済非対応です');
-    }
-
-    const now = new Date();
-    const isEnded =
-      event.status !== 'open' ||
-      (event.endAt ? event.endAt < now : event.heldAt < now);
-    if (isEnded) {
-      throw new BadRequestException('このイベントは終了しています');
-    }
-
-    const tenant = event.tenant;
-    if (tenant.paymentMode !== 'connect' || !tenant.stripeAccountId) {
-      throw new BadRequestException('決済が設定されていません');
-    }
-
-    const isMale = body.gender === 'male';
-    const isFemale = body.gender === 'female';
-    let price: number;
-    if (event.priceMale != null && event.priceFemale != null) {
-      price = isMale
-        ? event.priceMale
-        : isFemale
-          ? event.priceFemale
-          : Math.max(event.priceMale, event.priceFemale);
-    } else {
-      price = event.price;
-    }
-
-    if (price <= 0) {
-      throw new BadRequestException('無料イベントです');
-    }
-
-    const frontendUrl = process.env.FRONTEND_URL ?? 'https://comiu.link';
-    const eventUrl = `${frontendUrl}/e/${tenant.id}/${event.id}`;
-
-    const wantPaypay =
-      tenant.plan === 'pro' &&
-      !!(tenant as unknown as { paypayEnabled?: boolean }).paypayEnabled &&
-      !!(tenant as unknown as { paypayWanted?: boolean }).paypayWanted;
-
-    const checkoutOpts = {
-      eventTitle: event.title,
-      price,
-      tenantId: tenant.id,
-      successUrl: `${eventUrl}?checkout=success`,
-      cancelUrl: `${eventUrl}?checkout=cancel`,
-    };
-
-    const session = wantPaypay
-      ? await this.stripeService
-          .createGuestCheckoutSession(tenant.stripeAccountId, {
-            ...checkoutOpts,
-            paymentMethodTypes: ['card', 'paypay'],
-          })
-          .catch(() =>
-            this.stripeService.createGuestCheckoutSession(tenant.stripeAccountId!, checkoutOpts),
-          )
-      : await this.stripeService.createGuestCheckoutSession(tenant.stripeAccountId, checkoutOpts);
-
-    if (!session.url) {
-      throw new BadRequestException('決済URLの取得に失敗しました');
-    }
-
-    return { url: session.url };
   }
 
   @Get('tenants')

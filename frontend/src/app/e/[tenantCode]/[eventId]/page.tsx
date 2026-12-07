@@ -7,7 +7,6 @@ import Link from 'next/link';
 
 import PublicFooter from '@/components/public/PublicFooter';
 import { SmartLiffButton } from '@/components/public/SmartLiffButton';
-import { GuestCheckoutButton } from '@/components/public/GuestCheckoutButton';
 import { SITE_URL, API_URL, IMAGE_BASE_URL, buildLiffUrl } from '@/lib/config';
 import { isLightHexColor, readableTextColor } from '@/lib/color';
 import { genderCapacityStatus, EventSocialProof } from '@/lib/api';
@@ -45,9 +44,6 @@ type EventDetail = {
   isEnded?: boolean;
   footerText?: string | null;
   reserveActionStyle?: string | null;
-  paymentTiming?: string | null;
-  paypayAvailable?: boolean;
-  guestCheckoutAvailable?: boolean;
 };
 
 async function fetchEvent(eventId: string): Promise<EventDetail | null> {
@@ -734,17 +730,6 @@ export default async function PublicEventPage({
                   {isFull ? '満席のため受付終了' : '予約する'}
                 </SmartLiffButton>
               )
-            )}
-
-            {!isEnded && !isFull && event.guestCheckoutAvailable && (
-              <GuestCheckoutButton
-                eventId={event.id}
-                tenantId={event.tenantCode ?? event.id}
-                hasMalePrice={event.priceMale != null}
-                hasFemalePrice={event.priceFemale != null}
-                paypayAvailable={event.paypayAvailable ?? false}
-                borderRadius={buttonRadius ?? 12}
-              />
             )}
 
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 justify-center">
