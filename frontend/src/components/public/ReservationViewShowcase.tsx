@@ -562,6 +562,124 @@ function ThreadMini({
   );
 }
 
+function MediaMini({
+  accentColor, events, fallbackHref, tenantCode,
+  eventTitleColor, eventMetaColor, cardBg,
+  showPrice = true, showLocation = true,
+  linkToLiff, liffId, linkToEventList,
+}: {
+  accentColor: string;
+  events?: ReservationShowcaseEvent[];
+  fallbackHref?: string;
+  tenantCode?: string;
+  eventTitleColor?: string;
+  eventMetaColor?: string;
+  cardBg?: string;
+  linkToLiff?: boolean;
+  liffId?: string | null;
+  linkToEventList?: boolean;
+} & FieldFlags) {
+  const visible = readableAccent(accentColor);
+  const cardText = readableAccent(cardBg || '#ffffff').text;
+
+  if (!events || events.length === 0) {
+    return events ? <EmptyEvents accentColor={accentColor} /> : (
+      <div className="space-y-3">
+        {[0, 1].map((i) => (
+          <div key={i} className="flex items-start gap-3 overflow-hidden rounded-xl p-3 shadow-sm ring-1 ring-gray-100" style={{ backgroundColor: cardBg || '#ffffff' }}>
+            <div className="shrink-0 rounded-lg bg-gray-100" style={{ width: 80, aspectRatio: '4 / 5' }} />
+            <div className="flex-1 space-y-2 py-1">
+              <div className="h-2 w-5/6 rounded-full bg-gray-200" />
+              <div className="h-1.5 w-2/3 rounded-full bg-gray-100" />
+              <div className="h-4 w-16 rounded-full" style={{ backgroundColor: `${visible.accent}22` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {events.map((event, index) => {
+        const image = imgUrl(event.imageUrl, API_URL);
+        const status = eventStatus(event);
+        const full = status === '満席';
+        const price = eventPrice(event);
+        const imageFirst = index % 2 === 0;
+
+        const imageBlock = (
+          <div className="shrink-0" style={{ width: 80 }}>
+            <div className="relative overflow-hidden rounded-lg" style={{ aspectRatio: '4 / 5' }}>
+              <img
+                src={image || getDefaultEventImage(event.category)}
+                alt={event.title}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          </div>
+        );
+
+        const textBlock = (
+          <div className="min-w-0 flex-1 space-y-1 py-0.5">
+            <p className="line-clamp-2 text-[13px] font-bold leading-snug" style={{ color: eventTitleColor || cardText }}>
+              {event.title}
+            </p>
+            <p className="text-[11px] opacity-70" style={{ color: cardText }}>
+              {eventFullDateTime(event)}
+            </p>
+            {showLocation && event.location && (
+              <p className="truncate text-[11px] opacity-60" style={{ color: eventMetaColor || cardText }}>
+                {event.locationHint || event.location}
+              </p>
+            )}
+            {showPrice && price && (
+              <p className="text-[11px] opacity-60" style={{ color: eventMetaColor || cardText }}>{price}</p>
+            )}
+            <span
+              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${full ? 'bg-gray-100 text-gray-400' : ''}`}
+              style={full ? undefined : { backgroundColor: visible.accent, color: visible.text }}
+            >
+              {status}
+            </span>
+          </div>
+        );
+
+        const rowBody = (
+          <>
+            {imageFirst ? imageBlock : textBlock}
+            {imageFirst ? textBlock : imageBlock}
+          </>
+        );
+
+        if (linkToLiff) {
+          return (
+            <div key={event.id} className="relative flex items-start gap-3 overflow-hidden rounded-xl p-3 shadow-sm ring-1 ring-gray-100 transition hover:opacity-90" style={{ backgroundColor: cardBg || '#ffffff' }}>
+              <Link
+                href={eventReserveHref(tenantCode, event.id, liffId)}
+                onClick={handleLiffLinkClick(tenantCode, event.id)}
+                className="absolute inset-0 z-0"
+                aria-label={event.title}
+              />
+              <div className="relative flex w-full items-start gap-3">{rowBody}</div>
+            </div>
+          );
+        }
+        return (
+          <Link
+            key={event.id}
+            href={eventDetailHref(tenantCode, event.id, fallbackHref, linkToEventList)}
+            className="flex items-start gap-3 overflow-hidden rounded-xl p-3 shadow-sm ring-1 ring-gray-100 transition hover:opacity-90"
+            style={{ backgroundColor: cardBg || '#ffffff' }}
+          >
+            {rowBody}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ReservationViewShowcase({
   accentColor,
   buttonLabel,
@@ -587,7 +705,7 @@ export function ReservationViewShowcase({
   linkToEventList,
 }: ReservationViewShowcaseProps) {
   const horizontalCards = viewStyle === 'slider';
-  const selectedView = viewStyle === 'card' || viewStyle === 'slider' || viewStyle === 'thread'
+  const selectedView = viewStyle === 'card' || viewStyle === 'slider' || viewStyle === 'thread' || viewStyle === 'media'
     ? (viewStyle === 'slider' ? 'card' : viewStyle)
     : 'calendar';
   const fieldProps = { showLocation, showPrice, showCapacity, showDescription };
@@ -600,6 +718,7 @@ export function ReservationViewShowcase({
         <div className="rounded-xl">
           {selectedView === 'card' && <CardMini accentColor={accentColor} events={events} fallbackHref={href} tenantCode={tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={linkToLiff} liffId={liffId} linkToEventList={linkToEventList} horizontalCards={horizontalCards} {...fieldProps} />}
           {selectedView === 'thread' && <ThreadMini accentColor={accentColor} events={events} fallbackHref={href} tenantCode={tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={linkToLiff} liffId={liffId} linkToEventList={linkToEventList} {...fieldProps} />}
+          {selectedView === 'media' && <MediaMini accentColor={accentColor} events={events} fallbackHref={href} tenantCode={tenantCode} eventTitleColor={eventTitleColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={linkToLiff} liffId={liffId} linkToEventList={linkToEventList} {...fieldProps} />}
         </div>
       )}
       {showButton && selectedView !== 'card' && (

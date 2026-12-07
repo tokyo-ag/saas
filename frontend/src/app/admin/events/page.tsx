@@ -13,6 +13,7 @@ const reserveViewOptions = [
   { label: 'カレンダー', value: 'calendar' },
   { label: 'カード', value: 'card' },
   { label: 'スレッド', value: 'thread' },
+  { label: 'メディア', value: 'media' },
 ];
 
 type ReservationActionStyle = 'comiu' | 'line';
@@ -117,7 +118,7 @@ export default function EventsPage() {
     api.tenant.get().then((t) => {
       setTenantId(t.code ?? t.id);
       setReserveViewStyle(
-        ['calendar', 'card', 'thread'].includes(t.liffEventView ?? '')
+        ['calendar', 'card', 'thread', 'media'].includes(t.liffEventView ?? '')
           ? t.liffEventView!
           : 'card',
       );

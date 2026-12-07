@@ -351,6 +351,88 @@ function CalendarView({ events, tenantCode, accentColor }: Omit<Props, 'viewStyl
   );
 }
 
+function MediaView({ events, tenantCode, accentColor, cardBg, reservedEventIds }: Omit<Props, 'viewStyle'>) {
+  return (
+    <div className="min-w-0 space-y-3">
+      {events.map((event, index) => {
+        const image = imgUrl(event.imageUrl, API_URL);
+        const reserved = reservedEventIds?.has(event.id) ?? false;
+        const status = statusLabel(event);
+        const full = status === '満席';
+        const imageFirst = index % 2 === 0;
+        const textColor = readableTextColor(cardBg);
+
+        const imageBlock = (
+          <div className="shrink-0" style={{ width: 112 }}>
+            <div
+              className="relative overflow-hidden rounded-xl"
+              style={{ aspectRatio: '4 / 5' }}
+            >
+              <Image
+                src={image || getDefaultEventImage(event.category)}
+                alt={event.title}
+                fill
+                sizes="112px"
+                className="object-contain"
+                unoptimized
+              />
+            </div>
+          </div>
+        );
+
+        const textBlock = (
+          <div className="min-w-0 flex-1 space-y-1.5 py-1">
+            <p
+              className="line-clamp-3 text-[14px] font-bold leading-snug"
+              style={{ color: textColor }}
+            >
+              {event.title}
+            </p>
+            <p className="text-[11px] opacity-60" style={{ color: textColor }}>
+              {formatEventSchedule(event.heldAt, event.endAt)}
+            </p>
+            <p className="truncate text-[11px] opacity-50" style={{ color: textColor }}>
+              {displayLocation(event)}
+            </p>
+            {priceLabel(event) ? (
+              <span
+                className="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium"
+                style={{ backgroundColor: `${accentColor}1a`, color: accentColor }}
+              >
+                {priceLabel(event)}
+              </span>
+            ) : null}
+            {reserved ? (
+              <span className="inline-block rounded-full bg-[#06C755] px-2 py-0.5 text-[11px] font-bold text-white">
+                参加確定！
+              </span>
+            ) : (
+              <span
+                className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${full ? 'bg-gray-100 text-gray-500' : ''}`}
+                style={full ? undefined : { backgroundColor: `${accentColor}1a`, color: accentColor }}
+              >
+                {status}
+              </span>
+            )}
+          </div>
+        );
+
+        return (
+          <Link
+            key={event.id}
+            href={eventHref(tenantCode, event.id)}
+            className="flex items-start gap-3 overflow-hidden rounded-xl px-3 py-3 active:opacity-70"
+            style={{ backgroundColor: cardBg, boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}
+          >
+            {imageFirst ? imageBlock : textBlock}
+            {imageFirst ? textBlock : imageBlock}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 export function UnifiedReservationSchedule(props: Props) {
   if (props.events.length === 0) {
     return (
@@ -365,6 +447,7 @@ export function UnifiedReservationSchedule(props: Props) {
   }
 
   if (props.viewStyle === 'calendar') return <CalendarView {...props} />;
+  if (props.viewStyle === 'media') return <MediaView {...props} />;
   if (props.viewStyle === 'thread') return <ThreadView {...props} />;
   return <CardView {...props} />;
 }

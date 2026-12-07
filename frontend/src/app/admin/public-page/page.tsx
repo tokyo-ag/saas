@@ -1415,7 +1415,7 @@ export default function AdminPublicPage() {
     // 初回作成時（savedSlugがまだ無い）だけは自由に編集できるようにし、
     // 既存ページの保存（値を変えていない場合も含む）からは常にロックする。
     const nextSlugLocked = form.slugLocked === true || savedSlug !== null;
-    const selectedReserveViewStyle = ['calendar', 'card', 'thread'].includes(form.reserveViewStyle ?? '')
+    const selectedReserveViewStyle = ['calendar', 'card', 'thread', 'media'].includes(form.reserveViewStyle ?? '')
       ? form.reserveViewStyle!
       : 'calendar';
     const payload: PublicPageInput = {
@@ -1833,11 +1833,12 @@ export default function AdminPublicPage() {
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold text-gray-500">イベントの表示形式</p>
                       <p className="text-[10px] text-gray-400">団体ごとに1つ選びます。カードはWEBサイト内では横1行、予約ページでは2列で表示します。</p>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-4 gap-2">
                         {([
                           { value: 'calendar', label: 'カレンダー' },
                           { value: 'card', label: 'カード' },
                           { value: 'thread', label: 'スレッド' },
+                          { value: 'media', label: 'メディア' },
                         ] as const).map((option) => {
                           const active = (form.reserveViewStyle || 'calendar') === option.value;
                           return (
