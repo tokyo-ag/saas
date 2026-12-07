@@ -9,10 +9,11 @@ or finishing.
 **タスクA・B・C実装完了・最終検証完了（本番デプロイ承認待ち）**（2026-12-08）
 
 - **タスクA: F-ONE専用ページ（`9aa5eea4`）本番デプロイ済み**
-- **タスクB: LINEマーケティング** `feature/line-marketing`実装完了（commits `72efc78a`・`dc66be8f`）
-- **タスクC: PRO権限制御・事業者登録・特商法ページ** 実装完了（commits `ecb3c35c`・`1a88b413`）
+- **タスクB: LINEマーケティング** `feature/line-marketing`実装完了（最新commit `20ae57f0`）
+- **タスクC: PRO権限制御・事業者登録・特商法ページ** 実装完了（commits `ecb3c35c`・`1a88b413`・`20ae57f0`）
   - バックエンドPROガード全面実装・特商法フッターリンク追加
-  - 本番DBマイグレーション2件・本番デプロイは別途ユーザー承認が必要
+  - LINEチェックボックス複数選択・Webhookデdup DB永続化・事業者登録websiteUrl自動生成・on-demand revalidation
+  - 本番DBマイグレーション3件・本番デプロイは別途ユーザー承認が必要
 - **正常稼働基準SHA: `9aa5eea4`（2026-12-08）**
 
 ## Status
@@ -45,17 +46,28 @@ or finishing.
   - 次のステップ: ユーザー承認後に本番DBマイグレーション + デプロイ
 
 - **PRO権限制御・事業者登録・特商法ページ（タスクC）: 実装完了（2026-12-08）**
-  - commit `ecb3c35c`、ブランチ: `feature/line-marketing`
+  - commits `ecb3c35c`・`1a88b413`・`20ae57f0`、ブランチ: `feature/line-marketing`
   - Sidebar再構成: カテゴリ整理、PRO機能（COMIU PAY・サブスク・LINEマーケティング）にPROバッジ表示（freeプラン時はロック）
-  - Prismaスキーマ: BusinessInfoモデル追加（uniqueでTenantに1:1リレーション）
-  - マイグレーション: `20261208100000_add_business_info`（純粋additive）
+  - Prismaスキーマ: BusinessInfo・ProcessedWebhookEventモデル追加
+  - マイグレーション: `20261208100000_add_business_info`・`20261208200000_add_webhook_dedup`（純粋additive）
   - バックエンド: `backend/src/business-info/`（service/controller/module）
     - `GET/PUT /admin/business-info`（AdminGuard）
-    - `GET /public/business-info/:tenantCode`（公開）
-  - フロントエンド: `/admin/business-registration`（事業者情報登録フォーム）
+    - `GET /public/business-info/:tenantCode`（公開、websiteUrl/tokushouhouUrlを自動生成）
+  - フロントエンド: `/admin/business-registration`（websiteUrl入力欄なし、COMIUcanonical URL自動表示）
   - 公開ページ: `/clubs/[tenantCode]/tokushouhou`（特定商取引法に基づく表示、ISR 1時間）
-  - TSC検証: バックエンド・フロントエンド両方 **エラーゼロ**
+  - `frontend/src/app/api/revalidate-tokushouhou/route.ts`: 保存時on-demand revalidation
+  - TSC検証: バックエンド・フロントエンド両方 **エラーゼロ**（2026-12-08最終確認）
   - 本番適用には追加マイグレーションの承認が必要
+
+- **LINEチェックボックス複数選択・Webhookデdup改善（2026-12-08、commit `20ae57f0`）**
+  - LINE複数選択: Flex Message + Postback(`checkbox_toggle:{nodeId}:{value}` / `checkbox_confirm:{nodeId}`)
+    - Quick Replyは単一選択のみのため代替実装
+    - トグル状態はLineChatSession.answers['checkbox_state:{nodeId}']に一時保持
+    - confirm時にMember.customAnswers[questionId]へ配列保存
+    - 「今は特に興味なし」は排他選択
+  - Webhook重複排除をDB永続化へ変更（ProcessedWebhookEvent テーブル使用）
+    - in-memory Setはマルチインスタンス環境で重複処理が発生するリスクがあった
+    - unique constraintのviolationで重複を検知（try/catch）
 
 - **COMIUページパフォーマンス改善: 完了・本番デプロイ済み（2026-12-07）**
   - Phase 1（commit `9bbcd1c6`）: Google Fonts削除・ロゴ画像Next.js Image priority化（FCP/LCP大幅改善）
