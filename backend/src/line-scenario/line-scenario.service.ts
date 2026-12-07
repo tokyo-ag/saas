@@ -20,17 +20,20 @@ export class LineScenarioService {
     private lineMessaging: LineMessagingService,
   ) {}
 
-  private assertAllowed(tenantCode: string | null | undefined) {
+  private assertAllowed(tenantCode: string | null | undefined, plan?: string | null) {
     if (!tenantCode || !LINE_MARKETING_ALLOWED_TENANT_CODES.has(tenantCode)) {
       throw new ForbiddenException('LINEマーケティング機能はF-ONEのみ利用可能です');
+    }
+    if (plan === 'free' || !plan) {
+      throw new ForbiddenException('LINEマーケティング機能はPROプランが必要です');
     }
   }
 
   // ========== シナリオ CRUD ==========
 
   async findAll(tenantId: string) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true } });
-    this.assertAllowed(tenant?.code);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true, plan: true } });
+    this.assertAllowed(tenant?.code, tenant?.plan);
     return this.prisma.lineScenario.findMany({
       where: { tenantId },
       orderBy: { createdAt: 'desc' },
@@ -38,16 +41,16 @@ export class LineScenarioService {
   }
 
   async findOne(tenantId: string, id: string) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true } });
-    this.assertAllowed(tenant?.code);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true, plan: true } });
+    this.assertAllowed(tenant?.code, tenant?.plan);
     const scenario = await this.prisma.lineScenario.findFirst({ where: { id, tenantId } });
     if (!scenario) throw new NotFoundException('シナリオが見つかりません');
     return scenario;
   }
 
   async create(tenantId: string, dto: CreateLineScenarioDto) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true } });
-    this.assertAllowed(tenant?.code);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true, plan: true } });
+    this.assertAllowed(tenant?.code, tenant?.plan);
     return this.prisma.lineScenario.create({
       data: {
         tenantId,
@@ -522,9 +525,9 @@ export class LineScenarioService {
   async getAnswerStats(tenantId: string, questionId: string) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { code: true, customProfileQuestions: true },
+      select: { code: true, plan: true, customProfileQuestions: true },
     });
-    this.assertAllowed(tenant?.code);
+    this.assertAllowed(tenant?.code, tenant?.plan);
 
     const questions = (tenant?.customProfileQuestions as CustomProfileQuestion[] | null) ?? [];
     const question = questions.find((q) => q.id === questionId);
@@ -553,8 +556,8 @@ export class LineScenarioService {
   // ========== 回答履歴 ==========
 
   async findSessions(tenantId: string, limit = 50) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true } });
-    this.assertAllowed(tenant?.code);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true, plan: true } });
+    this.assertAllowed(tenant?.code, tenant?.plan);
     return this.prisma.lineChatSession.findMany({
       where: { tenantId },
       include: { scenario: { select: { name: true } } },
@@ -566,8 +569,8 @@ export class LineScenarioService {
   // ========== 友だち（未予約含む）管理 ==========
 
   async findMembers(tenantId: string, params: { consentOnly?: boolean; limit?: number }) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true } });
-    this.assertAllowed(tenant?.code);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true, plan: true } });
+    this.assertAllowed(tenant?.code, tenant?.plan);
     return this.prisma.member.findMany({
       where: {
         tenantId,

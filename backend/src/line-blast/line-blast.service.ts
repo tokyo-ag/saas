@@ -53,9 +53,12 @@ export class LineBlastService {
   ) {}
 
   private async assertAllowed(tenantId: string) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true } });
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true, plan: true } });
     if (!tenant?.code || !LINE_MARKETING_ALLOWED_TENANT_CODES.has(tenant.code)) {
       throw new ForbiddenException('LINEマーケティング機能はF-ONEのみ利用可能です');
+    }
+    if (tenant.plan === 'free' || !tenant.plan) {
+      throw new ForbiddenException('LINEマーケティング機能はPROプランが必要です');
     }
     return tenant;
   }

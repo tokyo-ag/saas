@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { IsString, IsNotEmpty, IsInt, Min, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeService } from '../stripe/stripe.service';
@@ -23,7 +23,15 @@ export class ComiuPayService {
     private readonly appFee: AppFeeService,
   ) {}
 
+  private async assertPro(tenantId: string): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (tenant?.plan === 'free' || !tenant?.plan) {
+      throw new ForbiddenException('COMIU PAYはPROプランでご利用いただけます');
+    }
+  }
+
   async listLinks(tenantId: string) {
+    await this.assertPro(tenantId);
     return this.prisma.paymentLink.findMany({
       where: { tenantId },
       orderBy: { createdAt: 'desc' },
@@ -31,6 +39,7 @@ export class ComiuPayService {
   }
 
   async createLink(tenantId: string, dto: CreatePaymentLinkDto) {
+    await this.assertPro(tenantId);
     if (!dto.label?.trim()) {
       throw new BadRequestException('ラベルを入力してください');
     }

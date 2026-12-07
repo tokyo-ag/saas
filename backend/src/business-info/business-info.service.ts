@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface UpsertBusinessInfoDto {
@@ -22,11 +22,20 @@ export interface UpsertBusinessInfoDto {
 export class BusinessInfoService {
   constructor(private prisma: PrismaService) {}
 
+  private async assertPro(tenantId: string): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    if (tenant?.plan === 'free' || !tenant?.plan) {
+      throw new ForbiddenException('事業者登録はPROプランでご利用いただけます');
+    }
+  }
+
   async findByTenant(tenantId: string) {
+    await this.assertPro(tenantId);
     return this.prisma.businessInfo.findUnique({ where: { tenantId } });
   }
 
   async upsert(tenantId: string, dto: UpsertBusinessInfoDto) {
+    await this.assertPro(tenantId);
     return this.prisma.businessInfo.upsert({
       where: { tenantId },
       create: { tenantId, ...dto },

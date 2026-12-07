@@ -39,7 +39,7 @@ export default function Sidebar() {
     { href: '/admin/comiu-pay', label: 'COMIU PAY', icon: '¥', pro: true },
     { href: '/admin/subscriptions', label: 'サブスク会員', icon: '月', pro: true },
     ...(isFoneOnly ? [{ href: '/admin/line-marketing', label: 'LINEマーケティング', icon: 'L', pro: true }] : []),
-    { href: '/admin/business-registration', label: '事業者登録', icon: '会' },
+    { href: '/admin/business-registration', label: '事業者登録', icon: '会', pro: true },
     { href: '/admin/settings', label: '設定', icon: 'S' },
   ];
 
