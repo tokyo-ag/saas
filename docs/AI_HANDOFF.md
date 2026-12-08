@@ -6,9 +6,9 @@ or finishing.
 
 ## Current objective
 
-**タスク⑤⑥⑦ LINE マーケティング ローカル実装完了・push未承認（2026-12-09）**
+**タスク⑤⑥⑦ LINE マーケティング ローカル実装・検証完了・push未承認（2026-12-09）**
 
-### タスク⑤⑥⑦ 実装状況（commit `c88685cd` / push未承認）
+### タスク⑤⑥⑦ 実装状況（push未承認）
 
 #### 完了した変更
 
@@ -16,6 +16,7 @@ or finishing.
 |---------|---------|------|
 | `backend/src/line-scenario/line-scenario.service.ts` | `9f538436` `7bf23b80` | バリデーション・name保存・optionalスキップ・flexContents |
 | `backend/src/webhook/webhook.service.ts` | `c88685cd` | replyToken競合修正（scenarioAttempted フラグ） |
+| `backend/src/webhook/webhook.service.spec.ts` | `afeb0461` | 重複受信テストのモック修正（既存バグ修正） |
 | `backend/seed_fone_scenario.cjs` | `9f538436` | F-ONE 友だち追加シナリオ 13ノード 冪等seed |
 | `backend/prisma/schema.prisma` | `c88685cd` | Tenant/Event/MemberSubscription/LineNotificationLog 追加 |
 | `backend/prisma/migrations/20261209100000_add_line_notifications/migration.sql` | `c88685cd` | マイグレーション（ローカルDB適用済み） |
@@ -24,22 +25,49 @@ or finishing.
 | `backend/src/tenant/tenant.service.ts` | `c88685cd` | UpdateTenantDto にsubscriptionNotify*/reviewCollect* フィールド追加 |
 | `backend/src/events/dto/update-event.dto.ts` | `c88685cd` | reviewCollect* フィールド追加 |
 | `backend/src/events/events.service.ts` | `c88685cd` | イベント更新でreviewCollect* フィールドを保存 |
+| `frontend/src/lib/api.ts` | `c88685cd` | Event/Tenant型にreviewCollect*/subscriptionNotify* フィールド追加 |
 | `frontend/src/app/admin/settings/line/page.tsx` | `c88685cd` | サブスク通知・口コミ回収設定UI |
 | `frontend/src/app/admin/events/[eventId]/page.tsx` | `c88685cd` | イベント個別 口コミ回収設定UI |
 
-#### ローカルDB状態
+#### ローカル検証結果（2026-12-09）
 
-- Docker port 5433 (saas_test_db) に全マイグレーション適用済み
-- F-ONE シナリオ（13ノード）seed 適用済み（follow シナリオ id: 7e2a9512）
-- TSC（src/ のみ）: エラーなし ✓
+| 検証項目 | 結果 |
+|---------|------|
+| TSC（backend src/ のみ） | ✅ エラーなし |
+| TSC（frontend） | ✅ エラーなし |
+| nest build | ✅ exit 0 |
+| unit test（webhook.service.spec） | ✅ 7/7 pass |
+| ローカルDBマイグレーション適用 | ✅ Docker port 5433 |
+| シナリオ13ステップ遷移検証 | ✅ 全ステップ通過 |
+| シナリオ disabled 初期状態 | ✅ セッション開始なし |
+| 名前・性別・学年プロフィール保存 | ✅ Member テーブルへの書き込み確認 |
+| 任意項目スキップ → 次ノードへ遷移 | ✅ |
+| 途中中断・再開（completedAt=null で保持） | ✅ |
+| 設定優先順位（イベント設定 > テナントデフォルト）| ✅ 3パターン確認 |
+| LineNotificationLog unique制約（重複防止） | ✅ P2002 検知 |
+| 失敗後リトライ（楽観ロック） | ✅ count=1 / 2回目=0 |
+| retryCount >= 3 → 永久停止 | ✅ |
+| 設定データ重複管理なし（単一DB列） | ✅ コード静的確認 |
+
+#### F-ONE シナリオ（テストDB）
+
+- Docker port 5433 に全マイグレーション・seedを適用済み
+- follow シナリオ id: 7e2a9512、13ノード、enabled=false（本番適用前）
+- customProfileQuestions: 9問登録済み（name/gender/birthday/university/grade/etc.）
+
+#### 未検証項目（本番環境での確認が必要）
+
+- LINE Webhook 実際の通信（本番LINEアカウントで友だち追加）
+- Stripe checkout.session.completed → サブスク加入完了通知の実送信
+- Scheduler processReviewCollect() の実際のイベント後タイミング
 
 #### 本番適用前に別途承認が必要な作業
 
-1. 本番 DB マイグレーション（`20261209100000_add_line_notifications`）
-2. 本番 DB への F-ONE seed（`DATABASE_URL=本番URL node backend/seed_fone_scenario.cjs`）
-3. Webhook 設定変更（LINE Developers: Webhook URL 設定）
-4. 本番 LINE 配信テスト（test LINE アカウントで友だち追加）
-5. push・本番デプロイ
+1. push・本番デプロイ
+2. 本番 DB マイグレーション（`20261209100000_add_line_notifications`）
+3. 本番 DB への F-ONE seed（`DATABASE_URL=本番URL node backend/seed_fone_scenario.cjs`）
+4. 本番LINE動作確認（友だち追加 → シナリオ開始確認）
+5. F-ONEシナリオ enabled=true への変更（本番確認後）
 
 ---
 
