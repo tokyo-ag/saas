@@ -318,16 +318,9 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             </span>
           </div>
 
-          {logoUrl ? (
-            <div style={{ marginBottom: 28 }}>
-              <Image src={logoUrl} alt={tenantName} width={120} height={40}
-                style={{ objectFit: 'contain', height: 40, width: 'auto' }} priority />
-            </div>
-          ) : (
-            <p style={{ fontSize: 28, fontWeight: 900, letterSpacing: '0.08em', color: TEXT, margin: '0 0 28px' }}>
-              F→ONE
-            </p>
-          )}
+          <p style={{ fontSize: 28, fontWeight: 900, letterSpacing: '0.08em', color: TEXT, margin: '0 0 28px' }}>
+            F→ONE
+          </p>
 
           {catchCopy ? (
             <h1 style={{ ...mincho, fontSize: 28, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.3, margin: '0 0 20px', color: TEXT }}>
