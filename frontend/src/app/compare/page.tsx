@@ -43,7 +43,8 @@ const COMIU_STRENGTHS = [
 export default async function ComparePage() {
   let competitors: Competitor[] = [];
   try {
-    competitors = await api.publicCompetitors.list();
+    const list = await api.publicCompetitors.list();
+    if (Array.isArray(list)) competitors = list;
   } catch {
     // empty list on error
   }
