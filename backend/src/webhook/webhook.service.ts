@@ -66,16 +66,18 @@ export class WebhookService {
           });
           this.logger.log(`Follower registered: ${lineUserId}`);
 
-          // FONE限定: 友だち追加カード送信（新規・再フォロー・ブロック解除すべて対象）
-          if (tenant.code === '45801967') {
-            await this.sendFollowGreetingCard(tenant, lineUserId, replyToken);
-          }
-          // LINEシナリオ: followトリガーを処理（sendFollowGreetingCardの後）
+          // LINEシナリオ: followトリガーを先に処理（replyTokenを優先使用）
+          let scenarioHandledFollow = false;
           if (tenant.lineChannelAccessToken && this.lineScenario) {
-            await this.lineScenario.handleFollowEvent(
+            scenarioHandledFollow = await this.lineScenario.handleFollowEvent(
               tenantId, tenant.code ?? '', lineUserId,
               replyToken ?? '', tenant.lineChannelAccessToken,
             );
+          }
+          // FONE限定: シナリオが処理しなかった場合のみ友だち追加カード送信
+          // （シナリオがreplyTokenを使い切るため競合回避）
+          if (tenant.code === '45801967' && !scenarioHandledFollow) {
+            await this.sendFollowGreetingCard(tenant, lineUserId, replyToken);
           }
         } else if (event.type === 'message' && event.message?.type === 'text' && event.source.type === 'user') {
           const lineUserId = event.source.userId as string;

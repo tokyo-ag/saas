@@ -23,6 +23,8 @@ export interface ScenarioNode {
   consentType?: 'lineMarketing'; // 同意タイプ
   // --- 共通 ---
   profileField?: string;    // 保存先: 'grade'|'gender'|'customAnswers.xxx' 等（profile_question以外で使用）
+  optional?: boolean;       // true: ユーザーが「スキップ」で回答をスキップ可能
+  flexContents?: any;       // set するとテキストの代わりに Flex Message を送信
   nextNodeId?: string | null; // quickRepliesなしの場合のデフォルト遷移
 }
 

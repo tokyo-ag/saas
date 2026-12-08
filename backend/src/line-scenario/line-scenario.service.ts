@@ -120,8 +120,8 @@ export class LineScenarioService {
     lineUserId: string,
     replyToken: string,
     accessToken: string,
-  ): Promise<void> {
-    if (!LINE_MARKETING_ALLOWED_TENANT_CODES.has(tenantCode)) return;
+  ): Promise<boolean> {
+    if (!LINE_MARKETING_ALLOWED_TENANT_CODES.has(tenantCode)) return false;
 
     const scenario = await this.prisma.lineScenario.findFirst({
       where: { tenantId, enabled: true, triggerType: 'follow' },
@@ -130,7 +130,9 @@ export class LineScenarioService {
 
     if (scenario) {
       await this.startScenario(tenantId, lineUserId, scenario, replyToken, accessToken);
+      return true;
     }
+    return false;
   }
 
   async handlePostbackEvent(
@@ -240,7 +242,7 @@ export class LineScenarioService {
       const profileQuestionsAll = profileQuestions;
       const memberNow = await this.prisma.member.findUnique({
         where: { tenantId_lineUserId: { tenantId, lineUserId } },
-        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true },
+        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true, name: true },
       });
       const existingAnswersNow = (memberNow?.customAnswers as Record<string, string | string[]> | null) ?? {};
       const nextNode = currentNode.nextNodeId
@@ -292,7 +294,7 @@ export class LineScenarioService {
       }),
       this.prisma.member.findUnique({
         where: { tenantId_lineUserId: { tenantId, lineUserId } },
-        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true },
+        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true, name: true },
       }),
     ]);
 
@@ -325,7 +327,7 @@ export class LineScenarioService {
     fromNodeId: string,
     profileQuestions: CustomProfileQuestion[],
     existingAnswers: Record<string, string | string[]>,
-    member: { grade?: string | null; gender?: string | null; lineMarketingConsent?: boolean } | null,
+    member: { grade?: string | null; gender?: string | null; lineMarketingConsent?: boolean; name?: string | null } | null,
   ): ScenarioNode | null {
     let currentNodeId: string | null | undefined = fromNodeId;
     while (currentNodeId) {
@@ -360,8 +362,9 @@ export class LineScenarioService {
   private isAlreadyAnswered(
     questionId: string,
     existingAnswers: Record<string, string | string[]>,
-    member: { grade?: string | null; gender?: string | null } | null,
+    member: { grade?: string | null; gender?: string | null; name?: string | null } | null,
   ): boolean {
+    if (questionId === 'name') return !!member?.name;
     if (questionId === 'grade') return !!member?.grade;
     if (questionId === 'gender') return !!member?.gender;
     const val = existingAnswers[questionId];
@@ -422,7 +425,7 @@ export class LineScenarioService {
       }),
       this.prisma.member.findUnique({
         where: { tenantId_lineUserId: { tenantId, lineUserId } },
-        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true },
+        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true, name: true },
       }),
     ]);
     const profileQuestions = (tenantData?.customProfileQuestions as CustomProfileQuestion[] | null) ?? [];
@@ -551,6 +554,9 @@ export class LineScenarioService {
     answer: string,
   ): Promise<void> {
     try {
+      // optional ノードのスキップ処理（保存不要）
+      if (node.optional && (answer === 'スキップ' || answer === 'skip')) return;
+
       if (node.type === 'consent' && node.consentType === 'lineMarketing') {
         const consented = answer === 'はい' || answer === 'agree' || answer === '同意する';
         await this.prisma.member.updateMany({
@@ -582,6 +588,14 @@ export class LineScenarioService {
     accessToken: string,
     profileQuestions: CustomProfileQuestion[],
   ): Promise<void> {
+    // flexContents が設定されている場合は Flex Message として送信
+    if (node.flexContents) {
+      await this.lineMessaging.replyMessage(accessToken, replyToken, [
+        { type: 'flex', altText: node.text || 'メッセージ', contents: node.flexContents },
+      ]);
+      return;
+    }
+
     // profile_questionノード: Tenant.customProfileQuestionsからQuick Reply自動生成
     if (node.type === 'profile_question' && node.questionId) {
       const question = profileQuestions.find((q) => q.id === node.questionId);
@@ -594,9 +608,24 @@ export class LineScenarioService {
       }
 
       if (question.type === 'text') {
-        await this.lineMessaging.replyMessage(accessToken, replyToken, [
-          { type: 'text', text: question.label + (question.placeholder ? `\n（例: ${question.placeholder}）` : '') },
-        ]);
+        const baseText = question.label + (question.placeholder ? `\n（例: ${question.placeholder}）` : '');
+        if (node.optional) {
+          await this.lineMessaging.replyMessage(accessToken, replyToken, [
+            {
+              type: 'text',
+              text: baseText + '\n（任意項目：スキップも可能です）',
+              quickReply: {
+                items: [
+                  { type: 'action', action: { type: 'message', label: 'スキップ', text: 'スキップ' } },
+                ],
+              },
+            },
+          ]);
+        } else {
+          await this.lineMessaging.replyMessage(accessToken, replyToken, [
+            { type: 'text', text: baseText },
+          ]);
+        }
         return;
       }
 
@@ -683,6 +712,18 @@ export class LineScenarioService {
     profileField: string,
     value: string,
   ): Promise<void> {
+    if (profileField === 'name') {
+      const member = await this.prisma.member.findUnique({
+        where: { tenantId_lineUserId: { tenantId, lineUserId } },
+      });
+      if (member && !member.name) {
+        await this.prisma.member.update({
+          where: { tenantId_lineUserId: { tenantId, lineUserId } },
+          data: { name: value },
+        });
+      }
+      return;
+    }
     if (profileField === 'grade') {
       await this.prisma.member.updateMany({
         where: { tenantId, lineUserId },
