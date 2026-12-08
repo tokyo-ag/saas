@@ -56,11 +56,11 @@ const mincho: CSSProperties = {
 const FALLBACK_FAQ: { q: string; a: string }[] = [
   {
     q: 'F-ONEは社会人サークルですか？',
-    a: 'F-ONEは社会人と学生が一緒に楽しむ東京のインカレコミュニティです。社会人サークルとしても参加でき、新寿・池袋・渋谷を中心に月複数回イベントを開催しています。',
+    a: 'F-ONEは社会人と学生が一緒に楽しむ東京のインカレコミュニティです。社会人サークルとしても参加でき、新宿・池袋・渋谷を中心に月絈4回以上イベントを開催しています。',
   },
   {
     q: '社会人と学生が一緒に参加できますか？',
-    a: 'はい、F-ONE最大の特徴です。社会人・学生・性別問わず18歳以上なら誤えなく参加できます。「学生と社会人が自然に混ざる」雰囲気がコンセプトです。',
+    a: 'はい、F-ONE最大の特徴です。社会人・学生・性別問わす18歳以上なら誰でも参加できます。参加者の細4割が学生で、「学生と社会人が自然に混ざる」雰囲気がコンセプトです。',
   },
   {
     q: '一人で参加しても大丈夫ですか？',
@@ -71,14 +71,34 @@ const FALLBACK_FAQ: { q: string; a: string }[] = [
     a: 'イベントによって1,000～5,000円程度です。月額会費や入会金は不要で、参加したいイベントだけ気軽に申し込めます。',
   },
   {
+    q: '開催エリアはどこですか？',
+    a: '新宿・池袋・渋谷など東京都内で開催しています。最も多いのは新宿エリアです。詳細は各イベントページで確認できます。',
+  },
+  {
+    q: '年齢層はどのくらいですか？',
+    a: '18～24歳が参加者の絀70％を占め、大学生が絀50％です。社会人も条件なく参加でき、学生と社会人が自然に暗れる雰囲気です。',
+  },
+  {
+    q: '男女比はどのくらいですか？',
+    a: '山山男性絀70％・女性絀30％程度です。性別問わす18歳以上なら誰でも参加できます。',
+  },
+  {
     q: '東京の社会人サークルを探しています。どんなイベントがありますか？',
-    a: '交流パーティー・スポーツ大会・ボードゲーム大会・お散歩イベントなど多種多様です。定期的に開催しているので、LINEを友だち追加すると最新情報が届きます。',
+    a: '交流パーティー・スポーツ大会・ボードゲーム・ポーカー大会など多種多様です。月絈4回以上定期開催しているので、LINEを友だち追加すると最新情報が屔きます。',
+  },
+  {
+    q: 'ポーカーのルールを知らなくても大丈夫ですか？',
+    a: '大丈夫です！初心者歓迎のイベントで、スタッフがルールを丁寧に説明します。ゲームを楽しみながら自然に交流できます。',
   },
   {
     q: 'どのように参加するのですか？',
     a: '公式LINEを友だち追加→イベント情報が届く→LINEから申し込みの3ステップです。会員登録不要で気軽に参加できます。',
   },
 ];
+
+// Fallback body text: shown when page.body is not set in CMS
+const FALLBACK_ABOUT =
+  'F-ONEは、東京で活動する社会人サークルです。「社会人と学生が自然に混ざり合う」インカレコミュニティとして2020年から活動を開始し、東京·新宿を中心に月絈4回以上イベントを開催しています。\n\nスポーツ大会・交流パーティー・ポーカー大会など多彩なイベントを通じて、18～30代を中心とした新しい出会いの場を提供しています。一人参加・初参加の方も多く、スタッフがしっかりサポートします。参加費は1,000～5,000円。入会金・月額会費は不要です。';
 
 function PhotoBand({
   src,
@@ -310,83 +330,103 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
 
       <div style={{ maxWidth: 480, margin: '0 auto' }}>
 
-        {/* (1) MAIN HERO */}
-        <section id="top" style={{ padding: '88px 24px 80px' }}>
-          <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ width: 2, height: 16, background: GOLD, borderRadius: 1, flexShrink: 0 }} />
-            <span style={{ fontSize: 10, letterSpacing: '0.2em', color: GOLD, fontWeight: 700, textTransform: 'uppercase' as const }}>
-              EVENT COMMUNITY — SINCE 2020
-            </span>
-          </div>
-
-          <p style={{ fontSize: 28, fontWeight: 900, letterSpacing: '0.08em', color: TEXT, margin: '0 0 28px' }}>
-            F→ONE
-          </p>
-
-          {catchCopy ? (
-            <h1 style={{ ...mincho, fontSize: 28, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.3, margin: '0 0 20px', color: TEXT }}>
-              {catchCopy}
-            </h1>
+        {/* (1) FULL-BLEED HERO — photo fills screen, text + CTA overlaid */}
+        <section
+          id="top"
+          style={{
+            position: 'relative',
+            minHeight: '85svh',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
+          {photos[0] ? (
+            <Image
+              src={photos[0]}
+              alt={tenantName}
+              fill
+              priority
+              sizes="(max-width: 480px) 100vw, 480px"
+              style={{ objectFit: 'cover', objectPosition: 'center top' }}
+            />
           ) : (
-            <h1 className="sr-only">{tenantName}</h1>
+            <div aria-hidden style={{ position: 'absolute', inset: 0, background: BG_DARK }} />
           )}
 
-        </section>
+          {/* gradient overlay: dark top + dark bottom, light mid */}
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute', inset: 0,
+              background: 'linear-gradient(to bottom, rgba(8,6,16,0.72) 0%, rgba(8,6,16,0.1) 45%, rgba(8,6,16,0.75) 100%)',
+            }}
+          />
 
-        {/* photo-0 + CTA overlay */}
-        {photos[0] ? (
-          <div style={{ position: 'relative', lineHeight: 0 }}>
-            <PhotoBand src={photos[0]} alt={tenantName} priority toBg="transparent" />
-            {/* gradient + buttons at the bottom of the main photo */}
-            <div style={{
-              position: 'absolute', bottom: 0, left: 0, right: 0,
-              padding: '60px 24px 28px',
-              background: `linear-gradient(to top, ${BG} 40%, transparent)`,
-            }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <Link href={reserveHref} style={{
+          {/* Top brand label */}
+          <div style={{ position: 'relative', padding: '20px 24px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ width: 2, height: 14, background: GOLD, borderRadius: 1, flexShrink: 0 }} />
+              <span style={{ fontSize: 10, letterSpacing: '0.2em', color: GOLD, fontWeight: 700, textTransform: 'uppercase' as const }}>
+                EVENT COMMUNITY — SINCE 2020
+              </span>
+            </div>
+            <p style={{ fontSize: 26, fontWeight: 900, letterSpacing: '0.08em', color: TEXT, margin: '10px 0 0', textShadow: '0 2px 12px rgba(0,0,0,0.5)' }}>
+              F→ONE
+            </p>
+          </div>
+
+          {/* Spacer */}
+          <div style={{ flex: 1 }} />
+
+          {/* Bottom: catch copy + CTAs */}
+          <div style={{ position: 'relative', padding: '0 24px 36px' }}>
+            {catchCopy ? (
+              <h1 style={{ ...mincho, fontSize: 24, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35, margin: '0 0 20px', color: TEXT, textShadow: '0 2px 8px rgba(0,0,0,0.7)' }}>
+                {catchCopy}
+              </h1>
+            ) : (
+              <h1 className="sr-only">{tenantName}</h1>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Link href={reserveHref} style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: GOLD, color: '#000', fontWeight: 700, fontSize: 14,
+                letterSpacing: '0.08em', padding: '16px 32px', borderRadius: 2, textDecoration: 'none',
+              }}>
+                イベントを見る
+              </Link>
+              {lineHref && (
+                <a href={lineHref} target="_blank" rel="noopener noreferrer" style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: GOLD, color: '#000', fontWeight: 700, fontSize: 14,
-                  letterSpacing: '0.08em', padding: '16px 32px', borderRadius: 2, textDecoration: 'none',
+                  background: 'rgba(13,11,23,0.55)', color: TEXT, fontWeight: 700, fontSize: 13,
+                  letterSpacing: '0.05em', padding: '14px 32px', borderRadius: 2,
+                  border: `1px solid rgba(255,255,255,0.25)`, textDecoration: 'none',
+                  backdropFilter: 'blur(6px)',
                 }}>
-                  イベントを見る
-                </Link>
-                {lineHref && (
-                  <a href={lineHref} target="_blank" rel="noopener noreferrer" style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    background: 'rgba(13,11,23,0.6)', color: TEXT, fontWeight: 700, fontSize: 13,
-                    letterSpacing: '0.05em', padding: '14px 32px', borderRadius: 2,
-                    border: `1px solid rgba(255,255,255,0.2)`, textDecoration: 'none',
-                    backdropFilter: 'blur(4px)',
-                  }}>
-                    LINE友だち追加
-                  </a>
-                )}
-              </div>
+                  LINE友だち追加
+                </a>
+              )}
             </div>
           </div>
-        ) : (
-          /* no photo: show buttons in hero */
-          <div style={{ padding: '0 24px 64px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <Link href={reserveHref} style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: GOLD, color: '#000', fontWeight: 700, fontSize: 14,
-              letterSpacing: '0.08em', padding: '16px 32px', borderRadius: 2, textDecoration: 'none',
-            }}>
-              イベントを見る
-            </Link>
-            {lineHref && (
-              <a href={lineHref} target="_blank" rel="noopener noreferrer" style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'transparent', color: TEXT, fontWeight: 700, fontSize: 13,
-                letterSpacing: '0.05em', padding: '14px 32px', borderRadius: 2,
-                border: `1px solid ${BORDER}`, textDecoration: 'none',
-              }}>
-                LINE友だち追加
-              </a>
-            )}
+        </section>
+
+        {/* STATS STRIP */}
+        <div style={{ background: BG_DARK, borderBottom: `1px solid ${BORDER}`, padding: '28px 24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            {([
+              { num: '月絈4回以上', label: '東京都内で開催' },
+              { num: '30～100名', label: '1回あたり参加者' },
+              { num: '18～24歳', label: '参加者の絀70％' },
+              { num: '1,000円～', label: '参加費（正式会員費不要）' },
+            ] as { num: string; label: string }[]).map(({ num, label }) => (
+              <div key={label} style={{ textAlign: 'center', padding: '4px 0' }}>
+                <p style={{ fontSize: 20, fontWeight: 900, color: GOLD, margin: '0 0 4px', letterSpacing: '0.03em', lineHeight: 1 }}>{num}</p>
+                <p style={{ fontSize: 11, color: TEXT_MUTED, margin: 0, lineHeight: 1.4 }}>{label}</p>
+              </div>
+            ))}
           </div>
-        )}
+        </div>
 
         {/* (2) UPCOMING EVENTS */}
         <section id="reserve" style={{ padding: '80px 24px' }}>
@@ -513,11 +553,24 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
           <h2 style={{ ...mincho, fontSize: 22, fontWeight: 700, margin: '0 0 24px', color: TEXT }}>
             F-ONEについて
           </h2>
-          {page.body?.trim() ? (
-            <p style={{ fontSize: 14, color: TEXT_SUB, lineHeight: 1.9, whiteSpace: 'pre-wrap', margin: 0 }}>
-              {page.body.trim()}
-            </p>
-          ) : null}
+          <p style={{ fontSize: 14, color: TEXT_SUB, lineHeight: 1.9, whiteSpace: 'pre-wrap', margin: '0 0 32px' }}>
+            {page.body?.trim() || FALLBACK_ABOUT}
+          </p>
+
+          {/* 参加の目安 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            {([
+              { label: '開催エリア', value: '新宿・池袋・渋谷' },
+              { label: '参加費', value: '1,000～5,000円' },
+              { label: '年齢層', value: '18歳以上(絀18～24歳が中心)' },
+              { label: '参加資格', value: '学生・社会人 性別不問' },
+            ] as { label: string; value: string }[]).map(({ label, value }) => (
+              <div key={label} style={{ background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: 4, padding: '14px 16px' }}>
+                <p style={{ fontSize: 10, color: TEXT_MUTED, margin: '0 0 4px', letterSpacing: '0.1em', textTransform: 'uppercase' as const }}>{label}</p>
+                <p style={{ fontSize: 13, color: TEXT, margin: 0, fontWeight: 600, lineHeight: 1.4 }}>{value}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* photo-3 */}
