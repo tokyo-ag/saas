@@ -6,28 +6,17 @@ or finishing.
 
 ## Current objective
 
-**F-ONE公開サイト MediaLayout・フルスクリーンメニュー・CMS写真5枚対応（2026-12-08）**
+**F-ONE公開サイト MediaLayout・フルスクリーンメニュー・CMS写真5枚対応 本番デプロイ完了（2026-12-08）**
 
-- **正常稼働基準SHA: `e14bcd36`（2026-12-08 F-ONE写真配置刷新）**
-  - ローカル未push commit: `1457d06b`（push/デプロイは別途承認制）
-  - ロールバック先: `94d9e905`（1世代前の正常稼働基準）
-  - ロールバック方法: `git revert e14bcd36`（force-push禁止）
+- **正常稼働基準SHA: `1457d06b`（2026-12-08 Section02 MediaLayout・フルスクリーンメニュー）**
+  - ロールバック先: `e14bcd36`（1世代前の正常稼働基準）
+  - ロールバック方法: `git revert 854e7dfa 1457d06b`（force-push禁止）
 
-### ローカルcommit（未push・デプロイ承認待ち）
+### デプロイ後確認（2026-12-08）
 
-| SHA | 内容 |
-|-----|------|
-| `1457d06b` | feat(fone): Section02 MediaLayout・フルスクリーンメニュー・CMS写真5枚対応 |
-
-**変更内容（1457d06b）:**
-- `FonePublicPage.tsx`: Section 02イベント一覧を `UnifiedReservationSchedule viewStyle="media"` に置き換え（左右交互・4:5比率）
-- `FonePublicPage.tsx`: ハンバーガーメニューをCSS-onlyフルスクリーンオーバーレイに刷新
-  - `position:fixed + inset:0` で全画面覆う黒背景（zIndex:100）
-  - 英語大見出し（28px）+ 日本語補足の番号付き5項目（01 Events / 02 Journal / 03 About us / 04 FAQ / 05 Company）
-  - `body:has(#fone-nav-cb:checked)` でスクロールロック（iOS Safari対応）
-  - 参加方法はこちらCTA（GOLD背景）
-- `backend/src/public-pages/public-pages.service.ts`: imageUrls/imageCaptions上限を `slice(0,5)` に変更
-- `frontend/src/app/admin/public-page/page.tsx`: F-ONE（tenantCode=45801967）のみ `photoMax=5`、他テナントは `photoMax=3`
+- F-ONE公開ページ https://comiu.link/clubs/45801967/ibento-komyuniti-f-one: HTTP 200 ✓
+- 予約ページ https://comiu.link/e/45801967: HTTP 200 ✓
+- Railway backend: SUCCESS（JSON応答確認） ✓
 
 ### デプロイ済みコミット（2026-12-08）
 
@@ -39,6 +28,8 @@ or finishing.
 | `34702e60` | fix(cms): F-ONE専用デザインCMS注意バナー有効フィールド一覧を更新 |
 | `94d9e905` | docs: メディア形式+F-ONE刷新 本番デプロイ完了 |
 | `e14bcd36` | feat(fone): F-ONE公開サイト写真配置刷新・スティッキーCTA削除 |
+| `1457d06b` | feat(fone): Section02 MediaLayout・フルスクリーンメニュー・CMS写真5枚対応 |
+| `854e7dfa` | docs: Section02 MediaLayout・フルスクリーンメニュー ローカル実装完了をAI_HANDOFFに記録 |
 
 ### 写真配置仕様（e14bcd36）
 
