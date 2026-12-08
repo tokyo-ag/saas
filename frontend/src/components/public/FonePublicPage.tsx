@@ -2,9 +2,10 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import type { PublicCmsPage, BlogPostSummary, LiffEvent, TenantReview } from '@/lib/api';
+import { API_URL, formatEventSchedule } from '@/lib/api';
 import { imgUrl } from '@/lib/imgUrl';
 import { IMAGE_BASE_URL, SITE_URL } from '@/lib/config';
-import { UnifiedReservationSchedule } from '@/components/public/UnifiedReservationSchedule';
+import { getDefaultEventImage } from '@/lib/defaultImages';
 import type { UnifiedScheduleEvent } from '@/components/public/UnifiedReservationSchedule';
 import { FoneNavMenu } from '@/components/public/FoneNavMenu';
 
@@ -99,6 +100,71 @@ const FALLBACK_FAQ: { q: string; a: string }[] = [
 // Fallback body text: shown when page.body is not set in CMS
 const FALLBACK_ABOUT =
   'F-ONEは、東京で活動する社会人サークルです。「社会人と学生が自然に混ざり合う」インカレコミュニティとして2020年から活動を開始し、東京·新宿を中心に月絈4回以上イベントを開催しています。\n\nスポーツ大会・交流パーティー・ポーカー大会など多彩なイベントを通じて、18～30代を中心とした新しい出会いの場を提供しています。一人参加・初参加の方も多く、スタッフがしっかりサポートします。参加費は1,000～5,000円。入会金・月額会費は不要です。';
+
+function FoneEventList({ events, tenantCode }: { events: UnifiedScheduleEvent[]; tenantCode: string }) {
+  if (events.length === 0) {
+    return (
+      <div style={{ textAlign: 'center', padding: '40px 0' }}>
+        <p style={{ fontSize: 13, color: TEXT_MUTED, margin: '0 0 4px' }}>現在募集中のイベントはありません</p>
+        <p style={{ fontSize: 11, color: TEXT_MUTED, margin: 0 }}>新しいイベントをお待ちください</p>
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {events.map((ev) => {
+        const image = imgUrl(ev.imageUrl, API_URL) || getDefaultEventImage(ev.category);
+        const remaining = ev.capacity != null ? ev.capacity - (ev.reservedCount ?? 0) : null;
+        const full = remaining != null && remaining <= 0;
+        const few = remaining != null && remaining > 0 && remaining <= 5;
+        const statusText = full ? '満席' : few ? `残り${remaining}席` : '募集中';
+
+        let priceStr = '';
+        if (ev.priceMale != null && ev.priceFemale != null) {
+          priceStr = `男性 ¥${ev.priceMale.toLocaleString()}　女性 ¥${ev.priceFemale.toLocaleString()}`;
+        } else if (ev.price != null) {
+          priceStr = ev.price === 0 ? '無料' : `¥${ev.price.toLocaleString()}`;
+        }
+
+        return (
+          <Link
+            key={ev.id}
+            href={`/e/${tenantCode}/${ev.id}`}
+            style={{ display: 'flex', gap: 0, background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: 4, overflow: 'hidden', textDecoration: 'none' }}
+          >
+            <div style={{ width: 100, flexShrink: 0, position: 'relative', aspectRatio: '4/5' }}>
+              <Image src={image} alt={ev.title} fill sizes="100px" style={{ objectFit: 'cover' }} unoptimized />
+              <div aria-hidden style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '50%', background: 'linear-gradient(to top,rgba(0,0,0,0.5),transparent)', pointerEvents: 'none' }} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <p style={{ fontSize: 14, fontWeight: 700, color: TEXT, lineHeight: 1.4, margin: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const }}>
+                {ev.title}
+              </p>
+              <p style={{ fontSize: 11, color: TEXT_MUTED, margin: 0 }}>
+                {formatEventSchedule(ev.heldAt, ev.endAt)}
+              </p>
+              {(ev.locationHint || ev.location) && (
+                <p style={{ fontSize: 11, color: TEXT_MUTED, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {ev.locationHint || ev.location}
+                </p>
+              )}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' as const, marginTop: 2 }}>
+                {priceStr && (
+                  <span style={{ fontSize: 11, color: GOLD, background: `${GOLD}20`, borderRadius: 2, padding: '2px 8px', fontWeight: 600 }}>
+                    {priceStr}
+                  </span>
+                )}
+                <span style={{ fontSize: 11, fontWeight: 700, borderRadius: 2, padding: '2px 8px', background: full ? BORDER : `${GOLD}20`, color: full ? TEXT_MUTED : GOLD }}>
+                  {statusText}
+                </span>
+              </div>
+            </div>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
 
 function PhotoBand({
   src,
@@ -371,7 +437,7 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
                 EVENT COMMUNITY — SINCE 2020
               </span>
             </div>
-            <p style={{ fontSize: 26, fontWeight: 900, letterSpacing: '0.08em', color: TEXT, margin: '10px 0 0', textShadow: '0 2px 12px rgba(0,0,0,0.5)' }}>
+            <p style={{ fontSize: 32, fontWeight: 900, letterSpacing: '0.08em', color: '#E8C97A', margin: '10px 0 0', textShadow: '0 2px 16px rgba(0,0,0,0.6)' }}>
               F→ONE
             </p>
           </div>
@@ -381,13 +447,9 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
 
           {/* Bottom: catch copy + CTAs */}
           <div style={{ position: 'relative', padding: '0 24px 36px' }}>
-            {catchCopy ? (
-              <h1 style={{ ...mincho, fontSize: 24, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35, margin: '0 0 20px', color: TEXT, textShadow: '0 2px 8px rgba(0,0,0,0.7)' }}>
-                {catchCopy}
-              </h1>
-            ) : (
-              <h1 className="sr-only">{tenantName}</h1>
-            )}
+            <h1 style={{ ...mincho, fontSize: 26, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35, margin: '0 0 20px', color: TEXT, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
+              {catchCopy || '東京唯一の\n社会人×学生\nインカレサークル'}
+            </h1>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <Link href={reserveHref} style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -456,12 +518,9 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             </ul>
           )}
 
-          <UnifiedReservationSchedule
+          <FoneEventList
             events={reserveEvents.slice(0, 3) as UnifiedScheduleEvent[]}
             tenantCode={canonicalCode}
-            viewStyle="media"
-            accentColor={GOLD}
-            cardBg={CARD_BG}
           />
 
           {reserveEvents.length > 0 && (
