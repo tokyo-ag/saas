@@ -67,16 +67,25 @@ export class WebhookService {
           this.logger.log(`Follower registered: ${lineUserId}`);
 
           // LINEシナリオ: followトリガーを先に処理（replyTokenを優先使用）
+          // replyTokenが消費された可能性がある場合はgreeting card送信を行わない
+          // 例外スロー時もreplyTokenが使用済みの可能性があるためfalse_safeフラグで管理
+          let scenarioAttempted = false; // シナリオ処理を試みたか（例外含む）
           let scenarioHandledFollow = false;
           if (tenant.lineChannelAccessToken && this.lineScenario) {
-            scenarioHandledFollow = await this.lineScenario.handleFollowEvent(
-              tenantId, tenant.code ?? '', lineUserId,
-              replyToken ?? '', tenant.lineChannelAccessToken,
-            );
+            try {
+              scenarioAttempted = true;
+              scenarioHandledFollow = await this.lineScenario.handleFollowEvent(
+                tenantId, tenant.code ?? '', lineUserId,
+                replyToken ?? '', tenant.lineChannelAccessToken,
+              );
+            } catch (scenarioErr) {
+              // シナリオ処理中の例外: replyTokenが消費済みの可能性があるため
+              // greeting card送信を行わず、エラーのみログに記録する
+              this.logger.error(`handleFollowEvent failed: ${scenarioErr}`);
+            }
           }
-          // FONE限定: シナリオが処理しなかった場合のみ友だち追加カード送信
-          // （シナリオがreplyTokenを使い切るため競合回避）
-          if (tenant.code === '45801967' && !scenarioHandledFollow) {
+          // FONE限定: シナリオが一切試みられていない場合のみ友だち追加カード送信
+          if (tenant.code === '45801967' && !scenarioAttempted && !scenarioHandledFollow) {
             await this.sendFollowGreetingCard(tenant, lineUserId, replyToken);
           }
         } else if (event.type === 'message' && event.message?.type === 'text' && event.source.type === 'user') {

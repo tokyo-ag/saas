@@ -38,6 +38,14 @@ function SettingsTabs() {
 
 export default function LineSettingsPage() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [subNotifyEnabled, setSubNotifyEnabled] = useState(false);
+  const [subNotifyTemplate, setSubNotifyTemplate] = useState('');
+  const [subNotifyButtonText, setSubNotifyButtonText] = useState('');
+  const [subNotifyButtonUrl, setSubNotifyButtonUrl] = useState('');
+  const [savingSubNotify, setSavingSubNotify] = useState(false);
+  const [reviewCollectDefault, setReviewCollectDefault] = useState(false);
+  const [reviewCollectTiming, setReviewCollectTiming] = useState('next_19');
+  const [savingReviewCollect, setSavingReviewCollect] = useState(false);
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
   const [step, setStep] = useState<Step>(1);
@@ -70,6 +78,12 @@ export default function LineSettingsPage() {
         liffId: tenantData.liffId ?? '',
       });
       setOrganizerLineUserId(tenantData.organizerLineUserId ?? '');
+      setSubNotifyEnabled(tenantData.subscriptionNotifyEnabled ?? false);
+      setSubNotifyTemplate(tenantData.subscriptionNotifyTemplate ?? '');
+      setSubNotifyButtonText(tenantData.subscriptionNotifyButtonText ?? '');
+      setSubNotifyButtonUrl(tenantData.subscriptionNotifyButtonUrl ?? '');
+      setReviewCollectDefault(tenantData.reviewCollectEnabled ?? false);
+      setReviewCollectTiming(tenantData.reviewCollectTiming ?? 'next_19');
       if (tenantData.lineConfigured) {
         setStep(4);
       } else if (tenantData.lineBasicConfigured || tenantData.lineChannelId) {
@@ -349,6 +363,128 @@ export default function LineSettingsPage() {
               className="w-full rounded-lg bg-[#06C755] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#05a847] disabled:opacity-50 sm:w-auto"
             >
               {saving ? '保存中...' : '保存'}
+            </button>
+          </section>
+          <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
+            <h2 className="mb-1 text-sm font-semibold text-gray-900">サブスクリプション加入完了通知</h2>
+            <p className="mb-3 text-xs leading-relaxed text-gray-500">
+              月額サブスクリプション（Stripe Billing）への加入が完了した時に、参加者のLINEへ自動でメッセージを送信します。
+            </p>
+            <div className="mb-3 flex items-center gap-3">
+              <label className="relative inline-flex cursor-pointer items-center">
+                <input
+                  type="checkbox"
+                  className="peer sr-only"
+                  checked={subNotifyEnabled}
+                  onChange={(e) => setSubNotifyEnabled(e.target.checked)}
+                />
+                <div className="peer h-6 w-11 rounded-full bg-gray-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-[#06C755] peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none" />
+              </label>
+              <span className="text-sm text-gray-700">{subNotifyEnabled ? '有効' : '無効'}</span>
+            </div>
+            {subNotifyEnabled && (
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-600">メッセージ本文</label>
+                  <textarea
+                    rows={3}
+                    value={subNotifyTemplate}
+                    onChange={(e) => setSubNotifyTemplate(e.target.value)}
+                    placeholder="サブスクリプションへのご加入ありがとうございます！&#10;引き続きどうぞよろしくお願いします。"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
+                  />
+                  <p className="mt-1 text-xs text-gray-400">空欄の場合はデフォルトのテキストが使用されます。</p>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-600">ボタンテキスト（任意）</label>
+                  <input
+                    value={subNotifyButtonText}
+                    onChange={(e) => setSubNotifyButtonText(e.target.value)}
+                    placeholder="イベント一覧を見る"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-600">ボタンURL（任意）</label>
+                  <input
+                    value={subNotifyButtonUrl}
+                    onChange={(e) => setSubNotifyButtonUrl(e.target.value)}
+                    placeholder="https://comiu.link/e/XXXXXX"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
+                  />
+                </div>
+              </div>
+            )}
+            <button
+              disabled={savingSubNotify}
+              onClick={async () => {
+                setSavingSubNotify(true);
+                try {
+                  const updated = await save({
+                    subscriptionNotifyEnabled: subNotifyEnabled,
+                    subscriptionNotifyTemplate: subNotifyTemplate || undefined,
+                    subscriptionNotifyButtonText: subNotifyButtonText || undefined,
+                    subscriptionNotifyButtonUrl: subNotifyButtonUrl || undefined,
+                  });
+                  if (updated) {
+                    setSubNotifyEnabled(tenant?.subscriptionNotifyEnabled ?? subNotifyEnabled);
+                  }
+                } finally {
+                  setSavingSubNotify(false);
+                }
+              }}
+              className="mt-3 w-full rounded-lg bg-[#06C755] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#05a847] disabled:opacity-50 sm:w-auto"
+            >
+              {savingSubNotify ? '保存中...' : '保存'}
+            </button>
+          </section>
+
+          <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
+            <h2 className="mb-1 text-sm font-semibold text-gray-900">口コミ自動回収（デフォルト設定）</h2>
+            <p className="mb-3 text-xs leading-relaxed text-gray-500">
+              イベント終了後に参加者へ口コミ投稿を促すLINEを自動送信します。イベント個別に上書きできます。
+            </p>
+            <div className="mb-3 flex items-center gap-3">
+              <label className="relative inline-flex cursor-pointer items-center">
+                <input
+                  type="checkbox"
+                  className="peer sr-only"
+                  checked={reviewCollectDefault}
+                  onChange={(e) => setReviewCollectDefault(e.target.checked)}
+                />
+                <div className="peer h-6 w-11 rounded-full bg-gray-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-[#06C755] peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none" />
+              </label>
+              <span className="text-sm text-gray-700">{reviewCollectDefault ? '有効（新規イベントのデフォルト: ON）' : '無効（新規イベントのデフォルト: OFF）'}</span>
+            </div>
+            {reviewCollectDefault && (
+              <div className="mb-3">
+                <label className="mb-1 block text-xs font-medium text-gray-600">送信タイミング（デフォルト）</label>
+                <select
+                  value={reviewCollectTiming}
+                  onChange={(e) => setReviewCollectTiming(e.target.value)}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
+                >
+                  <option value="next_19">翌日19:00</option>
+                  <option value="delay_min">カスタム（イベント個別で設定）</option>
+                </select>
+              </div>
+            )}
+            <button
+              disabled={savingReviewCollect}
+              onClick={async () => {
+                setSavingReviewCollect(true);
+                try {
+                  await save({
+                    reviewCollectEnabled: reviewCollectDefault,
+                    reviewCollectTiming: reviewCollectTiming,
+                  });
+                } finally {
+                  setSavingReviewCollect(false);
+                }
+              }}
+              className="w-full rounded-lg bg-[#06C755] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#05a847] disabled:opacity-50 sm:w-auto"
+            >
+              {savingReviewCollect ? '保存中...' : '保存'}
             </button>
           </section>
         </div>

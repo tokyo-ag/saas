@@ -861,6 +861,9 @@ export interface Event {
   rosterGenderSort?: boolean;
   rosterShareToken?: string | null;
   reserveActionStyle?: string | null;
+  reviewCollectEnabled?: boolean | null;
+  reviewCollectTiming?: string | null;
+  reviewCollectDelayMin?: number | null;
   collab?: {
     groupId: string;
     viewToken: string;
@@ -908,6 +911,9 @@ export interface EventInput {
   rosterShareEnabled?: boolean;
   rosterGenderSort?: boolean;
   reserveActionStyle?: string | null;
+  reviewCollectEnabled?: boolean | null;
+  reviewCollectTiming?: string | null;
+  reviewCollectDelayMin?: number | null;
 }
 
 export interface Member {
@@ -1294,6 +1300,15 @@ export interface Tenant {
   iconUrl?: string | null;
   staffViewEnabled?: boolean;
   staffViewToken?: string | null;
+  subscriptionNotifyEnabled?: boolean;
+  subscriptionNotifyTemplate?: string | null;
+  subscriptionNotifyFlexContents?: unknown | null;
+  subscriptionNotifyButtonText?: string | null;
+  subscriptionNotifyButtonUrl?: string | null;
+  reviewCollectEnabled?: boolean;
+  reviewCollectTiming?: string;
+  reviewCollectTemplate?: string | null;
+  reviewCollectButtonText?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -1342,6 +1357,15 @@ export interface TenantInput {
   themeColor?: string;
   iconUrl?: string;
   code?: string;
+  subscriptionNotifyEnabled?: boolean;
+  subscriptionNotifyTemplate?: string;
+  subscriptionNotifyFlexContents?: unknown;
+  subscriptionNotifyButtonText?: string;
+  subscriptionNotifyButtonUrl?: string;
+  reviewCollectEnabled?: boolean;
+  reviewCollectTiming?: string;
+  reviewCollectTemplate?: string;
+  reviewCollectButtonText?: string;
 }
 
 export interface LiffTenant {

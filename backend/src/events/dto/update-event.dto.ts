@@ -249,4 +249,22 @@ export class UpdateEventDto {
   @IsArray()
   @IsString({ each: true })
   tags?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === null ? null : (value === undefined ? undefined : Boolean(value)))
+  reviewCollectEnabled?: boolean | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  reviewCollectTiming?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Transform(({ value }) =>
+    value === undefined ? undefined : (value === null || value === '' ? null : Number(value)),
+  )
+  reviewCollectDelayMin?: number | null;
 }

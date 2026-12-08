@@ -58,6 +58,10 @@ export default function EventDetailPage() {
   const [collabTenantsError, setCollabTenantsError] = useState(false);
   const [collabTargetIds, setCollabTargetIds] = useState<string[]>([]);
   const [currentTenantId, setCurrentTenantId] = useState('');
+  const [reviewCollectEnabled, setReviewCollectEnabled] = useState<boolean | null>(null);
+  const [reviewCollectTiming, setReviewCollectTiming] = useState('next_19');
+  const [reviewCollectDelayMin, setReviewCollectDelayMin] = useState<number | null>(null);
+  const [savingReviewCollect, setSavingReviewCollect] = useState(false);
 
   const load = useCallback(async () => {
     const [eventData, reservationList] = await Promise.all([
@@ -66,6 +70,9 @@ export default function EventDetailPage() {
     ]);
     setEvent(eventData);
     setReservations(reservationList as EventReservation[]);
+    setReviewCollectEnabled(eventData.reviewCollectEnabled ?? null);
+    setReviewCollectTiming(eventData.reviewCollectTiming ?? 'next_19');
+    setReviewCollectDelayMin(eventData.reviewCollectDelayMin ?? null);
   }, [eventId]);
 
   useEffect(() => {
@@ -459,6 +466,88 @@ export default function EventDetailPage() {
           )}
         </section>
       )}
+
+      <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-5">
+        <h2 className="text-sm font-semibold text-gray-800">口コミ自動回収</h2>
+        <p className="mt-1 text-xs leading-relaxed text-gray-400">
+          イベント終了後に参加者へ口コミ投稿を促すLINEメッセージを自動送信します。テナントのデフォルト設定を上書きできます。
+        </p>
+        <div className="mt-3 space-y-3">
+          <div className="flex items-center gap-3">
+            <label className="relative inline-flex cursor-pointer items-center">
+              <input
+                type="checkbox"
+                className="peer sr-only"
+                checked={reviewCollectEnabled === true}
+                onChange={(e) => setReviewCollectEnabled(e.target.checked ? true : false)}
+              />
+              <div className="peer h-6 w-11 rounded-full bg-gray-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-[#06C755] peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none" />
+            </label>
+            <span className="text-sm text-gray-700">
+              {reviewCollectEnabled === null ? 'テナントデフォルトに従う' : reviewCollectEnabled ? '有効（このイベントで上書き）' : '無効（このイベントで上書き）'}
+            </span>
+          </div>
+          {reviewCollectEnabled !== null && (
+            <button
+              type="button"
+              onClick={() => { setReviewCollectEnabled(null); setReviewCollectTiming('next_19'); setReviewCollectDelayMin(null); }}
+              className="text-xs text-gray-400 hover:underline"
+            >
+              テナントデフォルトに戻す
+            </button>
+          )}
+          {reviewCollectEnabled === true && (
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-gray-600">送信タイミング</label>
+              <select
+                value={reviewCollectTiming}
+                onChange={(e) => setReviewCollectTiming(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
+              >
+                <option value="next_19">翌日19:00</option>
+                <option value="delay_min">イベント終了後 N 分後</option>
+              </select>
+              {reviewCollectTiming === 'delay_min' && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={5}
+                    max={10080}
+                    value={reviewCollectDelayMin ?? 60}
+                    onChange={(e) => setReviewCollectDelayMin(Number(e.target.value))}
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]"
+                  />
+                  <span className="text-sm text-gray-600">分後</span>
+                </div>
+              )}
+            </div>
+          )}
+          <button
+            onClick={async () => {
+              if (!event) return;
+              setSavingReviewCollect(true);
+              try {
+                const updated = await api.events.update(event.id, {
+                  ...event,
+                  reviewCollectEnabled: reviewCollectEnabled ?? undefined,
+                  reviewCollectTiming: reviewCollectTiming || undefined,
+                  reviewCollectDelayMin: reviewCollectTiming === 'delay_min' ? (reviewCollectDelayMin ?? 60) : null,
+                } as any);
+                setEvent(updated);
+              } catch (err) {
+                console.error(err);
+                alert('保存に失敗しました');
+              } finally {
+                setSavingReviewCollect(false);
+              }
+            }}
+            disabled={savingReviewCollect}
+            className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+          >
+            {savingReviewCollect ? '保存中...' : '保存'}
+          </button>
+        </div>
+      </section>
 
       <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-5">
         <h2 className="text-sm font-semibold text-gray-800">データエクスポート</h2>

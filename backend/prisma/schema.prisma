@@ -84,6 +84,18 @@ model Tenant {
   paypayEnabled       Boolean   @default(true) @map("paypay_enabled")
   paypayWanted        Boolean   @default(true) @map("paypay_wanted")
 
+  // サブスクリプション加入完了通知
+  subscriptionNotifyEnabled      Boolean  @default(false) @map("subscription_notify_enabled")
+  subscriptionNotifyTemplate     String?  @map("subscription_notify_template") @db.Text
+  subscriptionNotifyFlexContents Json?    @map("subscription_notify_flex_contents")
+  subscriptionNotifyButtonText   String?  @map("subscription_notify_button_text") @db.VarChar(100)
+  subscriptionNotifyButtonUrl    String?  @map("subscription_notify_button_url") @db.VarChar(500)
+  // 口コミ自動回収（テナントデフォルト設定）
+  reviewCollectEnabled           Boolean  @default(false) @map("review_collect_enabled")
+  reviewCollectTiming            String   @default("next_19") @map("review_collect_timing") @db.VarChar(20)
+  reviewCollectTemplate          String?  @map("review_collect_template") @db.Text
+  reviewCollectButtonText        String?  @map("review_collect_button_text") @db.VarChar(100)
+
   events              Event[]
   members             Member[]
   organizerAccounts   OrganizerAccount[]
@@ -100,6 +112,7 @@ model Tenant {
   lineChatSessions    LineChatSession[]
   lineBlasts          LineBlast[]
   businessInfo        BusinessInfo?
+  lineNotificationLogs LineNotificationLog[]
 
   @@map("tenants")
 }
@@ -332,6 +345,10 @@ model Event {
   remindAt                   DateTime?   @map("remind_at")
   remindedAt                 DateTime?   @map("reminded_at")
   reminderMessageTemplate    String?     @map("reminder_message_template") @db.Text
+  // 口コミ自動回収（イベント単位でテナントデフォルトを上書き可能、nullはテナント設定を継承）
+  reviewCollectEnabled       Boolean?    @map("review_collect_event_enabled")
+  reviewCollectTiming        String?     @map("review_collect_event_timing") @db.VarChar(20)
+  reviewCollectDelayMin      Int?        @map("review_collect_delay_min")
   levelEnabled               Boolean     @default(false) @map("level_enabled")
   reserveActionStyle         String?     @map("reserve_action_style") @db.VarChar(20)
   rosterShareEnabled         Boolean     @default(false) @map("roster_share_enabled")
@@ -636,6 +653,9 @@ model MemberSubscription {
   applicationFeePercent Decimal?  @map("application_fee_percent") @db.Decimal(5, 4)
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
+  joinNotifiedAt        DateTime? @map("join_notified_at")
+  joinNotifyRetryCount  Int       @default(0) @map("join_notify_retry_count")
+  joinNotifyFailedAt    DateTime? @map("join_notify_failed_at")
 
   tenant Tenant           @relation(fields: [tenantId], references: [id])
   member Member           @relation(fields: [memberId], references: [id])
@@ -645,6 +665,29 @@ model MemberSubscription {
   @@index([tenantId, status])
   @@index([stripeSubscriptionId])
   @@map("member_subscriptions")
+}
+
+// 口コミ回収など参加者単位の通知履歴
+model LineNotificationLog {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  lineUserId  String    @map("line_user_id") @db.VarChar(100)
+  type        String    @db.VarChar(50)
+  referenceId String?   @map("reference_id") @db.VarChar(100)
+  eventId     String?   @map("event_id")
+  status      String    @default("pending") @db.VarChar(20)
+  errorReason String?   @map("error_reason") @db.Text
+  retryCount  Int       @default(0) @map("retry_count")
+  scheduledAt DateTime  @map("scheduled_at")
+  sentAt      DateTime? @map("sent_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, type, referenceId], name: "unique_line_notification")
+  @@index([status, scheduledAt])
+  @@map("line_notification_logs")
 }
 
 model Refund {

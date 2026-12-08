@@ -137,6 +137,13 @@ export class UpdateTenantDto {
   @IsOptional() @IsString() iconUrl?: string;
   @IsOptional() @IsString() code?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) referrerOptions?: string[];
+  @IsOptional() @IsBoolean() subscriptionNotifyEnabled?: boolean;
+  @IsOptional() @IsString() subscriptionNotifyTemplate?: string;
+  @IsOptional() @IsString() subscriptionNotifyButtonText?: string;
+  @IsOptional() @IsString() subscriptionNotifyButtonUrl?: string;
+  @IsOptional() @IsBoolean() reviewCollectEnabled?: boolean;
+  @IsOptional() @IsString() reviewCollectTiming?: string;
+  @IsOptional() @IsString() reviewCollectTemplate?: string;
 }
 
 export type CustomProfileQuestionType =
@@ -482,6 +489,27 @@ export class TenantService {
         ...(dto.code !== undefined && { code: dto.code || null }),
         ...(dto.referrerOptions !== undefined && {
           referrerOptions: [...new Set(dto.referrerOptions.map((s) => s.trim()).filter(Boolean))].slice(0, 50),
+        }),
+        ...(dto.subscriptionNotifyEnabled !== undefined && {
+          subscriptionNotifyEnabled: dto.subscriptionNotifyEnabled,
+        }),
+        ...(dto.subscriptionNotifyTemplate !== undefined && {
+          subscriptionNotifyTemplate: dto.subscriptionNotifyTemplate || null,
+        }),
+        ...(dto.subscriptionNotifyButtonText !== undefined && {
+          subscriptionNotifyButtonText: dto.subscriptionNotifyButtonText || null,
+        }),
+        ...(dto.subscriptionNotifyButtonUrl !== undefined && {
+          subscriptionNotifyButtonUrl: dto.subscriptionNotifyButtonUrl || null,
+        }),
+        ...(dto.reviewCollectEnabled !== undefined && {
+          reviewCollectEnabled: dto.reviewCollectEnabled,
+        }),
+        ...(dto.reviewCollectTiming !== undefined && {
+          reviewCollectTiming: dto.reviewCollectTiming,
+        }),
+        ...(dto.reviewCollectTemplate !== undefined && {
+          reviewCollectTemplate: dto.reviewCollectTemplate || null,
         }),
       },
     });

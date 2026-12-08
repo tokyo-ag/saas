@@ -449,13 +449,18 @@ export class StripeWebhookController {
           // 連携先アカウントのサブスク明細を取得してperiod_endを確認
           const tenant = await this.prisma.tenant.findFirst({
             where: { id: tenantId, stripeAccountId: accountId },
-            select: { id: true },
+            select: {
+              id: true,
+              lineChannelAccessToken: true,
+              subscriptionNotifyEnabled: true,
+              subscriptionNotifyTemplate: true,
+            },
           });
           if (tenant) {
             // ② 既存のStripeサブスクリプションが異なるIDなら旧サブスクをキャンセル（二重課金防止）
             const existingSub = await this.prisma.memberSubscription.findUnique({
               where: { memberId_planId: { memberId, planId } },
-              select: { stripeSubscriptionId: true },
+              select: { stripeSubscriptionId: true, joinNotifiedAt: true },
             });
             if (
               existingSub?.stripeSubscriptionId &&
@@ -494,6 +499,48 @@ export class StripeWebhookController {
             this.logger.log(
               `[Connect] Member subscription activated: tenant=${tenantId} member=${memberId} plan=${planId}`,
             );
+
+            // サブスクリプション加入完了LINE通知（初回のみ・失敗しても決済に影響させない）
+            const isFirstActivation = !existingSub || existingSub.joinNotifiedAt === null;
+            if (
+              isFirstActivation &&
+              tenant.subscriptionNotifyEnabled &&
+              tenant.lineChannelAccessToken
+            ) {
+              try {
+                const member = await this.prisma.member.findUnique({
+                  where: { id: memberId },
+                  select: { lineUserId: true },
+                });
+                if (member?.lineUserId) {
+                  const text =
+                    tenant.subscriptionNotifyTemplate?.trim() ||
+                    'サブスクリプションへのご加入ありがとうございます！';
+                  await this.lineMessaging.sendPushMessage(
+                    tenant.lineChannelAccessToken,
+                    member.lineUserId,
+                    text,
+                  );
+                  await this.prisma.memberSubscription.update({
+                    where: { memberId_planId: { memberId, planId } },
+                    data: { joinNotifiedAt: new Date() },
+                  });
+                  this.logger.log(`[SubNotify] 加入完了通知送信 member=${memberId}`);
+                }
+              } catch (notifyErr) {
+                // 通知失敗は決済処理に影響させない
+                this.logger.error(`[SubNotify] 通知失敗 member=${memberId}: ${notifyErr}`);
+                try {
+                  await this.prisma.memberSubscription.update({
+                    where: { memberId_planId: { memberId, planId } },
+                    data: {
+                      joinNotifyRetryCount: { increment: 1 },
+                      joinNotifyFailedAt: new Date(),
+                    },
+                  });
+                } catch {}
+              }
+            }
           }
         }
       }

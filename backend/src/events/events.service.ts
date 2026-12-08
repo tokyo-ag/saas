@@ -572,6 +572,15 @@ export class EventsService {
         ...(dto.reserveActionStyle !== undefined && {
           reserveActionStyle: dto.reserveActionStyle || null,
         }),
+        ...(dto.reviewCollectEnabled !== undefined && {
+          reviewCollectEnabled: dto.reviewCollectEnabled,
+        }),
+        ...(dto.reviewCollectTiming !== undefined && {
+          reviewCollectTiming: dto.reviewCollectTiming || null,
+        }),
+        ...(dto.reviewCollectDelayMin !== undefined && {
+          reviewCollectDelayMin: dto.reviewCollectDelayMin ?? null,
+        }),
       },
     });
 
