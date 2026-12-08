@@ -6,6 +6,59 @@ or finishing.
 
 ## Current objective
 
+**タスク⑤ F-ONE LINE マーケティング初期シナリオ実装 ローカル完了（2026-12-09）**
+
+### タスク⑤ 実装状況
+
+#### 完了した変更（commit `9f538436`・push未承認）
+
+| ファイル | 内容 |
+|---------|------|
+| `backend/src/line-scenario/line-scenario.dto.ts` | ScenarioNode に `optional`・`flexContents` フィールド追加 |
+| `backend/src/line-scenario/line-scenario.service.ts` | 下記バグ修正・機能追加（詳細下記） |
+| `backend/src/webhook/webhook.service.ts` | replyToken 競合修正（シナリオ先行処理） |
+| `backend/seed_fone_scenario.cjs` | F-ONE 友だち追加シナリオ 冪等 seed スクリプト |
+
+#### line-scenario.service.ts 変更詳細
+
+- `handleFollowEvent` 戻り値 `void` → `boolean`（replyToken 競合防止）
+- `isAlreadyAnswered` に `name` チェック追加
+- `saveToProfile` に `name` ケース追加（**バグ修正**: Member.name が保存されていなかった）
+- 任意項目のスキップ処理（`saveNodeAnswer`: スキップ値は保存スキップ / `sendNode`: Quick Reply に「スキップ」ボタン追加）
+- `flexContents` サポート（Flex Message 送信）
+- `startScenario`・`processSessionAnswer`・`processCheckboxPostback` で `name: true` を select に追加
+
+#### シナリオ構成（14ノード）
+
+① welcome → ② q_name → ③ q_gender → ④ q_birthday(任意) → ⑤ q_university(任意) → ⑥ q_grade → ⑦ q_experience → ⑧ q_future → ⑨ q_interests(checkbox/任意) → ⑩ q_referrer(任意) → ⑪ consent → ⑫ completion(Flex) → ⑬ end
+
+初期状態: `enabled = false`（下書き）
+
+#### seed スクリプトの使い方
+
+```bash
+# ローカル DB のみ（本番適用は別途ユーザー承認）
+DATABASE_URL=... node backend/seed_fone_scenario.cjs
+```
+
+- 冪等（follow シナリオが既存なら作成スキップ）
+- customProfileQuestions は既存 ID を上書きせず追記のみ
+
+#### TSC 検証結果
+
+- `npx tsc --noEmit`（backend/src）: **エラーなし** ✓
+- テストファイル（test/functional.e2e-spec.ts）の既存エラーは今回変更と無関係
+
+#### 本番適用前に別途承認が必要な作業
+
+1. ローカル DB での seed 実行・動作確認
+2. 本番 DB への seed 適用（`DATABASE_URL=本番URL node backend/seed_fone_scenario.cjs`）
+3. Webhook 設定変更（LINE Developers: Webhook URL 設定）
+4. 本番 LINE 配信テスト（test LINE アカウントで友だち追加）
+5. push・本番デプロイ
+
+---
+
 **タスク④ F-ONE公開サイト デザイン再設計 完了・本番デプロイ済み（2026-12-09）**
 
 ### タスク④ F-ONE公開サイト デザイン再設計（2026-12-09）完了
