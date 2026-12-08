@@ -10,6 +10,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { EmailService } from '../src/email/email.service';
 import { LineMessagingService } from '../src/line-messaging/line-messaging.service';
 import { StripeService } from '../src/stripe/stripe.service';
+import { EventSocialProofService } from '../src/event-social-proof/event-social-proof.service';
 
 type MockPrisma = ReturnType<typeof createPrismaMock>;
 
@@ -214,21 +215,29 @@ function createPrismaMock() {
         tenantId: state.tenant.id,
         title: 'Future Event',
         description: 'Event description',
+        descriptionMale: null,
+        descriptionFemale: null,
         heldAt: futureDate,
         endAt: null,
         location: 'Tokyo',
         locationUrl: 'https://example.com/map',
+        locationHint: null,
         price: 3000,
         priceMale: null,
         priceFemale: null,
+        capacityMale: null,
+        capacityFemale: null,
         paymentRequired: false,
         capacity: 20,
         status: 'open',
         imageUrl: 'https://example.com/event.png',
         iconUrl: null,
         category: '交流会',
+        categories: [],
         tags: ['初参加歓迎'],
         viewCount: 9,
+        bellGenderRatioAuto: false,
+        reserveActionStyle: null,
         notifyOnReserve: false,
         notifyOnReserveApp: false,
         tenant: {
@@ -237,8 +246,11 @@ function createPrismaMock() {
           lineDisplayName: state.tenant.lineDisplayName,
           linePictureUrl: state.tenant.linePictureUrl,
           iconUrl: state.tenant.iconUrl,
+          liffId: state.tenant.liffId,
+          eventSocialProofSettings: null,
+          publicPages: [],
         },
-        reservations: [{ id: 'reservation-existing' }],
+        reservations: [{ id: 'reservation-existing', member: { gender: '男性' } }],
         reviews: [],
       })),
       updateMany: jest.fn(async () => ({ count: 1 })),
@@ -385,6 +397,11 @@ describe('Core feature flows (e2e)', () => {
       })
       .overrideProvider(StripeService)
       .useValue(stripeServiceMock)
+      .overrideProvider(EventSocialProofService)
+      .useValue({
+        expandForCollab: jest.fn(async () => []),
+        buildForEvents: jest.fn(() => new Map()),
+      })
       .compile();
 
     app = moduleFixture.createNestApplication({ rawBody: true });
@@ -743,6 +760,90 @@ describe('Core feature flows (e2e)', () => {
         paymentStatus: 'paid',
         stripePaymentIntentId: 'pi_test_123',
       },
+    });
+  });
+
+  // ─── 下書きイベント公開制御の回帰テスト ─────────────────────────────────────
+
+  it('公開API: 下書きイベントは 404 を返す', async () => {
+    // findFirst が null を返す = status: { not: 'draft' } フィルタで除外されたケース
+    prisma.event.findFirst.mockResolvedValue(null);
+
+    await request(app.getHttpServer())
+      .get('/api/public/events/draft-event-id')
+      .expect(404);
+
+    // status フィルタが where に含まれていること
+    expect(prisma.event.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'draft-event-id',
+          status: { not: 'draft' },
+        }),
+      }),
+    );
+  });
+
+  it('公開API: 公開中イベントは 200 を返し isEnded=false', async () => {
+    // デフォルト mock の event.findFirst は status: 'open' を返す
+    const response = await request(app.getHttpServer())
+      .get('/api/public/events/event-1')
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      id: 'event-1',
+      isEnded: false,
+    });
+  });
+
+  it('公開API: 受付終了(closed)イベントは 200 を返し isEnded=true で閲覧できる', async () => {
+    // closed イベントで findFirst を上書き
+    prisma.event.findFirst.mockResolvedValue({
+      id: 'closed-event-id',
+      tenantId: 'tenant-1',
+      title: 'Closed Event',
+      description: null,
+      descriptionMale: null,
+      descriptionFemale: null,
+      heldAt: new Date('2025-01-01T10:00:00Z'),
+      endAt: null,
+      location: null,
+      locationUrl: null,
+      locationHint: null,
+      price: null,
+      priceMale: null,
+      priceFemale: null,
+      capacity: null,
+      capacityMale: null,
+      capacityFemale: null,
+      imageUrl: null,
+      iconUrl: null,
+      category: null,
+      categories: [],
+      tags: [],
+      status: 'closed',
+      bellGenderRatioAuto: false,
+      reserveActionStyle: null,
+      reservations: [],
+      tenant: {
+        code: '12345678',
+        name: 'COMIU Club',
+        lineDisplayName: null,
+        linePictureUrl: null,
+        iconUrl: null,
+        liffId: null,
+        eventSocialProofSettings: null,
+        publicPages: [],
+      },
+    });
+
+    const response = await request(app.getHttpServer())
+      .get('/api/public/events/closed-event-id')
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      id: 'closed-event-id',
+      isEnded: true,
     });
   });
 });

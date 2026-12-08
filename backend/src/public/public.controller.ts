@@ -1065,6 +1065,7 @@ export class PublicController {
     const event = await this.prisma.event.findFirst({
       where: {
         id: eventId,
+        status: { not: 'draft' },
         tenant: { deletedAt: null, bannedAt: null },
       },
       include: {

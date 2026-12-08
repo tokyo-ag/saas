@@ -6,6 +6,66 @@ or finishing.
 
 ## Current objective
 
+**SEO・AEO監査 + 料金表示 + 下書き公開制御 修正（2026-12-08）**
+
+### 差分A: 料金表示バグ修正（全テスト通過・push承認待ち）
+
+- **不具合**: 男女別料金設定時、共通料金「参加費0円」が `sr-only` ul 内で重複表示
+- **影響**: 4テナント・73件（BELL 41、F-ONE 13、放課後ばすけ 16、ゆるばど 3）
+- **修正ファイル**:
+  - `frontend/src/app/e/[tenantCode]/page.tsx` L326
+  - `frontend/src/app/clubs/[tenantCode]/[slug]/page.tsx` L1023
+- **テスト（修正済みプロダクションビルドで実行・全 PASS）**:
+  - `frontend/e2e/10-price-display.spec.ts`: 3/3 PASS（port 3010 プロダクションビルドで実測）
+    - 予約スケジュール `/e/11221185`: 全9件「男女別料金のみ」・`参加費0円` 混入なし ✓
+    - 団体紹介 `/clubs/11221185/bell`: 同様 ✓
+    - 料金ロジック純関数: 全5ケース ✓
+  - `backend/src/public/public.controller.spec.ts`: 8/8 ✓
+- **TSC**: frontend・backend 両方エラーなし ✓
+
+### 差分B: 下書きイベントの公開制御修正（全テスト通過・push承認待ち）
+
+- **不具合**: `GET /api/public/events/:eventId`（公開API）が draft イベントも 200 で返していた
+- **影響**: 直接URLを知るユーザーが draft イベントの本文・料金を閲覧可能だった
+- **修正ファイル**:
+  - `backend/src/public/public.controller.ts` L1067: `status: { not: 'draft' }` フィルタ追加
+- **管理画面への影響**: なし（`GET /admin/events/:eventId` は別コントローラ・`AdminOrMobileManageGuard` 保護）
+- **テスト追加・全 PASS**:
+  - `backend/src/public/public.controller.spec.ts` 2テスト追加（unit）: 8/8 ✓
+  - `backend/test/functional.e2e-spec.ts` 3テスト追加（integration）: 13/13 ✓
+    - draft → 404（`status: { not: 'draft' }` がクエリに含まれることを検証） ✓
+    - open → 200, `isEnded: false` ✓
+    - closed → 200, `isEnded: true`（閲覧可・予約不可） ✓
+  - `frontend/e2e/10-price-display.spec.ts`: 下書き 404 テスト追加済み（`TEST_DRAFT_EVENT_ID` 設定時のみ実行）
+- **TSC**: 両方エラーなし ✓
+
+### SEO・AEO監査 完了状況（2026-12-08）
+
+監査成果物: `docs/seo_audit_report_2026-12-08.md`
+
+#### HTTP 監査件数（正直な報告）
+
+- **コードベース分析**: 89件のURL分類（`audit/seo_url_audit.csv`）
+  - index: 79件、noindex（意図的）: 2件（/find・/compare）、noindex（always・404）: 8件（tokushouhou全件）
+  - サイトマップ収録: 77件
+- **HTTP 実測**: **0件**（前回エージェントが DNS unreachable により断念し、コードベース分析のみ実施）
+- **API 502・タイムアウト再現**: **未実施**
+
+#### 本番DB書き込み 承認待ち
+
+- F-ONEテストイベント `900ae2b9-d1a7-4c24-96c6-cafcd0be2086` → `status = 'draft'`
+- CONNECTテストイベント `41378bc8-1e97-4d34-8158-199023d17d9c` → `status = 'draft'`
+- BELLブログ内部資料 `inkare-sakuru-bell-aeo-...` → blog `status = 'draft'`
+
+#### 未対応（別途判断要）
+
+- 特商法ページ（`/tokushouhou/[code]`）全件 404: business_info データ入力が必要
+- HTTP 実測（133件 + 追加URL）: ローカルからは DNS 未到達のため本番環境での確認が必要
+- API 障害再現テスト: 未実施
+- `/find` → 団体紹介リンク: backend API 変更が必要（pageSlug 追加）
+
+---
+
 **F-ONE公開サイト MediaLayout・フルスクリーンメニュー・CMS写真5枚対応 本番デプロイ完了（2026-12-08）**
 
 - **正常稼働基準SHA: `1457d06b`（2026-12-08 Section02 MediaLayout・フルスクリーンメニュー）**
