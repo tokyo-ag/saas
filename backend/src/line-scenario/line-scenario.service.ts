@@ -384,6 +384,27 @@ export class LineScenarioService {
     const currentNode = nodes.find((n) => n.id === session.currentNodeId);
     if (!currentNode) return;
 
+    // プロフィール情報を早期取得（バリデーション・次ノード検索に共用）
+    const [tenantData, member] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { customProfileQuestions: true },
+      }),
+      this.prisma.member.findUnique({
+        where: { tenantId_lineUserId: { tenantId, lineUserId } },
+        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true, name: true },
+      }),
+    ]);
+    const profileQuestions = (tenantData?.customProfileQuestions as CustomProfileQuestion[] | null) ?? [];
+    const existingAnswers = (member?.customAnswers as Record<string, string | string[]> | null) ?? {};
+
+    // バリデーション: 不正入力は保存せず再案内して終了
+    const reAskMessages = this.buildReAskMessagesIfInvalid(currentNode, answer, profileQuestions);
+    if (reAskMessages) {
+      await this.lineMessaging.replyMessage(accessToken, replyToken, reAskMessages);
+      return;
+    }
+
     const updatedAnswers = { ...(session.answers as Record<string, string>), [currentNode.id]: answer };
 
     // プロフィール保存
@@ -416,20 +437,6 @@ export class LineScenarioService {
         }
       }
     }
-
-    // 次の有効ノードを探す（スキップ対応）
-    const [tenantData, member] = await Promise.all([
-      this.prisma.tenant.findUnique({
-        where: { id: tenantId },
-        select: { customProfileQuestions: true },
-      }),
-      this.prisma.member.findUnique({
-        where: { tenantId_lineUserId: { tenantId, lineUserId } },
-        select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true, name: true },
-      }),
-    ]);
-    const profileQuestions = (tenantData?.customProfileQuestions as CustomProfileQuestion[] | null) ?? [];
-    const existingAnswers = (member?.customAnswers as Record<string, string | string[]> | null) ?? {};
 
     const nextNode = nextNodeId
       ? this.findNextActiveNode(nodes, nextNodeId, profileQuestions, existingAnswers, member)
@@ -535,6 +542,65 @@ export class LineScenarioService {
   }
 
   // checkboxのPostbackデータ解析・状態管理
+  // 不正入力時: 再案内メッセージを返す。有効入力なら null を返す
+  private buildReAskMessagesIfInvalid(
+    node: ScenarioNode,
+    answer: string,
+    profileQuestions: CustomProfileQuestion[],
+  ): any[] | null {
+    // optional スキップは常に有効
+    if (node.optional && (answer === 'スキップ' || answer === 'skip')) return null;
+
+    if (node.type === 'consent') {
+      if (answer === '同意する' || answer === '同意しない') return null;
+      return [{
+        type: 'text',
+        text: '「同意する」または「同意しない」をお選びください。',
+        quickReply: {
+          items: [
+            { type: 'action', action: { type: 'message', label: '同意する', text: '同意する' } },
+            { type: 'action', action: { type: 'message', label: '同意しない', text: '同意しない' } },
+          ],
+        },
+      }];
+    }
+
+    if (node.type === 'profile_question' && node.questionId) {
+      const question = profileQuestions.find((q) => q.id === node.questionId);
+      if (!question) return null;
+
+      if (question.type === 'radio' || question.type === 'select') {
+        const opts = question.options ?? [];
+        if (!opts.includes(answer)) {
+          return [{
+            type: 'text',
+            text: `${question.label}\n（選択肢からお選びください）`,
+            quickReply: {
+              items: opts.slice(0, 13).map((opt) => ({
+                type: 'action',
+                action: { type: 'message', label: opt.slice(0, 20), text: opt },
+              })),
+            },
+          }];
+        }
+      }
+
+      if (question.type === 'text' && answer.trim() === '') {
+        const baseText = question.label + (question.placeholder ? `\n（例: ${question.placeholder}）` : '');
+        const skipItem = node.optional
+          ? [{ type: 'action', action: { type: 'message', label: 'スキップ', text: 'スキップ' } }]
+          : [];
+        return [{
+          type: 'text',
+          text: baseText + '\n（入力してください）',
+          ...(skipItem.length ? { quickReply: { items: skipItem } } : {}),
+        }];
+      }
+    }
+
+    return null; // 有効な入力
+  }
+
   private parseCheckboxPostback(data: string): { action: string; nodeId: string; value?: string } | null {
     if (data.startsWith('checkbox_toggle:')) {
       const parts = data.split(':');
