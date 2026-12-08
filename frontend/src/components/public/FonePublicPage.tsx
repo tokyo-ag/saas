@@ -447,7 +447,7 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
 
           {/* Bottom: catch copy + CTAs */}
           <div style={{ position: 'relative', padding: '0 24px 36px' }}>
-            <h1 style={{ ...mincho, fontSize: 26, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35, margin: '0 0 20px', color: TEXT, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
+            <h1 style={{ ...mincho, fontSize: 26, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35, margin: '0 0 20px', color: TEXT, textShadow: '0 2px 10px rgba(0,0,0,0.8)', whiteSpace: 'pre-line' }}>
               {catchCopy || '東京唯一の\n社会人×学生\nインカレサークル'}
             </h1>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
