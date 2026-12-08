@@ -6,11 +6,11 @@ or finishing.
 
 ## Current objective
 
-**メディア形式 + F-ONE公開サイト刷新 本番デプロイ完了（2026-12-08）**
+**F-ONE公開サイト写真配置刷新・本番デプロイ完了（2026-12-08）**
 
-- **正常稼働基準SHA: `34702e60`（2026-12-08 CMS注意バナー更新）**
-  - ロールバック先: `c487be80`（1世代前の正常稼働基準）
-  - ロールバック方法: `git revert 34702e60 09739730 eb10b42e 288f21de`（force-push禁止）
+- **正常稼働基準SHA: `e14bcd36`（2026-12-08 F-ONE写真配置刷新）**
+  - ロールバック先: `94d9e905`（1世代前の正常稼働基準）
+  - ロールバック方法: `git revert e14bcd36`（force-push禁止）
 
 ### デプロイ済みコミット（2026-12-08）
 
@@ -20,6 +20,38 @@ or finishing.
 | `eb10b42e` | feat(fone): F-ONE公開サイト刷新・CMS連携・ハンバーガーメニュー追加 |
 | `09739730` | docs: AI_HANDOFF更新 |
 | `34702e60` | fix(cms): F-ONE専用デザインCMS注意バナー有効フィールド一覧を更新 |
+| `94d9e905` | docs: メディア形式+F-ONE刷新 本番デプロイ完了 |
+| `e14bcd36` | feat(fone): F-ONE公開サイト写真配置刷新・スティッキーCTA削除 |
+
+### 写真配置仕様（e14bcd36）
+
+- imageUrls[0]: Section 01（メインビジュアル）直前
+- imageUrls[1]: Section 02（UPCOMING EVENTS）直前
+- imageUrls[2]: Section 03（ACTIVITY & JOURNAL）直前
+- imageUrls[3]: Section 04（ABOUT & VOICE）直前 ← CMSから追加登録で表示
+- imageUrls[4]: Section 05（FAQ）直前 ← CMSから追加登録で表示
+- Section 06・CTAには写真なし
+- 未登録写真は非表示（空白・代替画像なし）
+- 写真上限: CMS admin/public-page で 5枚に引き上げ済み
+
+### dev環境専用修正（本番への影響なし）
+
+- `next.config.ts`: `unoptimized: process.env.NODE_ENV === 'development'`
+  - Windows NAT64 DNS解決による SSRFブロック回避（dev専用）
+  - 本番（NODE_ENV=production）では無効、画像最適化・SSRF保護は有効
+
+### デプロイ後確認結果（実測・2026-12-08）
+
+- F-ONE公開ページ https://comiu.link/clubs/45801967/ibento-komyuniti-f-one: HTTP 200 ✓
+- 画像URL（pc2eyeqk22ch6su6.public.blob.vercel-storage.com）: 取得確認 ✓
+- 予約ページ https://comiu.link/e/45801967: HTTP 200 ✓
+- 管理画面ログイン https://comiu.link/admin/login: 308（HTTPS/パスリダイレクト）✓
+
+### 保留中タスク（個別承認制・このcommitには含まない）
+
+- revalidate-public-page/route.ts: テナント認可追加・タイムアウト5秒
+- auth.service.ts: getMe()にtenantCode追加
+- admin/public-page/page.tsx: .catch(() => null)→try/catchログ記録
 
 **コミット① `288f21de` — 全テナント共通 MediaView:**
 - `UnifiedReservationSchedule.tsx`: `MediaView` 追加（4:5比率・object-contain・左右交互）
