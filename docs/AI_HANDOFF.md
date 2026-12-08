@@ -32,16 +32,47 @@ or finishing.
   - ページ本体: throw が error.tsx に委ねられ → HTTP 500（fake 404 ではない）
 - **commit**: `a3dd821c`（push 未実施、承認待ち）
 - **TSC**: エラーなし ✓
-- **シミュレーション結果**:
-  - 502 → `generateMetadata: {}` robots なし（noindex しない）✓
-  - 502 → page: HTTP 500（404 ではない）✓
-  - タイムアウト・ECONNREFUSED → 同上 ✓
-  - 本物の 404 → `generateMetadata: { robots: noindex }` / page: `notFound()` → 404（従来通り）✓
-  - 正常 → 200（変化なし）✓
-- **ISR キャッシュがある場合**: revalidate: 60 の stale-while-revalidate により障害中も配信継続（影響なし）
-- **キャッシュなしの場合**: 修正前→ 404+noindex / 修正後 → 500（Googleはインデックス維持）
-- **ブログ詳細 `/clubs/[tenantCode]/blog/[slug]`**: 同じ失敗経路あり（別差分で対応が必要）
-- **`error.tsx` 未設置**: Next.js デフォルトの 500 エラーページが表示される。UX 改善のために追加可能だが今回スコープ外
+- **unit 8/8・functional 13/13 全パス** ✓
+
+#### 実ビルド実測結果（2026-12-08）
+
+ビルド構成: Next.js 16.2.6 / `next build` → `next start` / 本番APIまたはmock使用
+
+| シナリオ | ルート | HTTP | meta robots | 測定方法 |
+|---|---|---|---|---|
+| バックエンド正常（200） | 予約一覧 `/e/11221185` | **200** | `index, follow` | **実測** |
+| バックエンド正常（200） | 団体紹介 `/clubs/11221185/bell` | **200** | `index, follow` | **実測** |
+| 真の404（存在しないテナント） | 予約一覧 `/e/NONEXISTENT99999` | **404** | `noindex` | **実測** |
+| 真の404（存在しないテナント） | 団体紹介 `/clubs/NONEXISTENT/x` | **404** | `noindex` | **実測** |
+| バックエンド502 | 予約一覧 `/e/11221185` | **500** | `noindex`\* | **実測** |
+| バックエンド502 | 団体紹介 `/clubs/11221185/bell` | **500** | `noindex`\* | **実測** |
+| 接続拒否（ECONNREFUSED） | 予約一覧 `/e/11221185` | **500** | `noindex`\* | **実測** |
+| 接続拒否（ECONNREFUSED） | 団体紹介 `/clubs/11221185/bell` | **500** | `noindex`\* | **実測** |
+| タイムアウト（2秒で切断） | 予約一覧 `/e/11221185` | **500** | `noindex`\* | **実測** |
+| タイムアウト（2秒で切断） | 団体紹介 `/clubs/11221185/bell` | **500** | `noindex`\* | **実測** |
+| 旧slug転送 | `/clubs/11221185/index` | **308** | ― | **実測** |
+
+> **\*** 500の`noindex`はNext.js組み込みの動作（エラーページHTMLに自動付与）。我々のコードは`generateMetadata`で`{}`を返し、noindexを付与していない。
+> **5xxとGooglebot**: Googleは5xxを「一時的なエラー」として扱い、登録済みURLをすぐには削除しない。ただし5xxが長期化するとインデックスから外れる場合がある。今回の修正の効果は「一時障害を存在しないページとして404で返さない」こと。
+
+**ISRキャッシュ動作（コード分析）:**
+- キャッシュ有効中: stale-while-revalidate により障害中も旧キャッシュで配信継続（ユーザー影響なし）
+- キャッシュ期限切れ中の再検証失敗: 旧キャッシュをもう1サイクル提供（Next.js ISR仕様）→ 未実測
+- キャッシュ未存在かつ障害中: HTTP 500（修正前は HTTP 404）→ 実測確認済み
+
+**ブログ詳細 `/clubs/[tenantCode]/blog/[slug]`**: 同じ失敗経路あり（別差分で対応が必要）
+**`error.tsx` 未設置**: Next.js デフォルトの 500 エラーページが表示される。UX 改善のために追加可能だが今回スコープ外
+
+### /compare prerender バグ修正（push承認待ち）
+
+- **不具合**: Turbopackのminification後、`extractEventAdvanceFees()`の引数が非配列になる場合に`TypeError: a is not iterable`でビルドが失敗
+- **原因**: `api.publicCompetitors.list()`が非配列を返す状況（原因の完全特定は未解決）でguardなし
+- **修正**: `Array.isArray`チェックを追加（比較ページのデータは空になるが動作継続）
+- **commit**: `2c8eed94`（push 未実施、承認待ち）
+- **差分Cとの依存関係**: 差分Cのみでは`next build`が失敗する（compareプリレンダーエラー）。2コミットを同一デプロイに含めることが必須
+- **verify**: 本番APIで`/compare` HTTP 200 ✓、競合データ表示 ✓
+- **空配列時**: HTTP 200、`noindex`（`generateMetadata`で`hasPublished=false`→意図的）、"比較データを準備中" 表示 ✓
+- **サイトマップ**: noindex時は除外（正常動作）✓
 
 ### HTTP 全件実測結果（2026-12-08 実測・90件）
 
@@ -61,8 +92,9 @@ or finishing.
 - BELLブログ内部資料 `ae5c5d5f...`（先頭8桁）→ `status = 'draft'`（承認済み・本番未反映）。完全 UUID は `SELECT id FROM events WHERE id LIKE 'ae5c5d5f%'` で取得要
 - 特商法ページ（`/tokushouhou/[code]`）全件 404: business_info データ入力が必要
 - ブログ詳細の 502→404 修正（差分D 相当、スコープ未確定）
-- 差分C push 承認
+- 差分C `a3dd821c` + compare修正 `2c8eed94` push 承認（2コミット同一デプロイ必須）
 - 差分C デプロイ後の下書きイベント実URL 404 確認（UUID 判明後）
+- /compare `2c8eed94` のコミット別途ユーザー判断
 
 ### 差分A: 料金表示バグ修正（全テスト通過・push承認待ち）
 
