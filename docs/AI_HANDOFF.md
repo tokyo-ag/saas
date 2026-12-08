@@ -44,18 +44,78 @@ DATABASE_URL=... node backend/seed_fone_scenario.cjs
 - 冪等（follow シナリオが既存なら作成スキップ）
 - customProfileQuestions は既存 ID を上書きせず追記のみ
 
-#### TSC 検証結果
+#### バリデーション修正（commit `7bf23b80`）
 
-- `npx tsc --noEmit`（backend/src）: **エラーなし** ✓
-- テストファイル（test/functional.e2e-spec.ts）の既存エラーは今回変更と無関係
+- `buildReAskMessagesIfInvalid` メソッド追加
+- radio/select 型: 定義外選択肢 → 選択肢付き Quick Reply で再案内
+- text 型: 空文字 → 再入力を促すメッセージ
+- consent 型: 「同意する」「同意しない」以外 → Quick Reply で再案内
+- 不正入力時はセッション更新・DB 保存をスキップ（同一ノード維持）
+
+#### TSC・production build 検証結果
+
+- `npx tsc --noEmit`（src/ のみ）: **エラーなし** ✓
+- `nest build`: **exit 0** ✓
+- test/functional.e2e-spec.ts の既存エラーは今回変更と無関係
+
+#### ローカル DB seed 未実行（要対応）
+
+- PostgreSQL 起動中だが `saas` ユーザーパスワードが .env と不一致
+- `psql -U postgres` で `ALTER USER saas PASSWORD '...';` またはパスワード確認が必要
 
 #### 本番適用前に別途承認が必要な作業
 
-1. ローカル DB での seed 実行・動作確認
+1. ローカル DB パスワード修正後に `node backend/seed_fone_scenario.cjs` 実行
 2. 本番 DB への seed 適用（`DATABASE_URL=本番URL node backend/seed_fone_scenario.cjs`）
 3. Webhook 設定変更（LINE Developers: Webhook URL 設定）
 4. 本番 LINE 配信テスト（test LINE アカウントで友だち追加）
 5. push・本番デプロイ
+
+---
+
+### タスク6・7 調査結果（2026-12-09）
+
+#### タスク6: サブスクリプション加入後 LINE 自動通知
+
+**現状: 未実装**（`checkout.session.completed` ハンドラに LINE 送信コードなし）
+
+再利用可能:
+- `lineMessaging.sendPushMessage()` / `sendPaymentComplete()`
+- `ProcessedWebhookEvent` パターン（Stripe Webhook への適用は現状なし）
+
+必要な DB 追加（Tenant テーブル）:
+```
+subscriptionNotifyEnabled   Boolean  @default(true)
+subscriptionNotifyTemplate  String?  @db.Text
+subscriptionNotifyFlexContents Json?
+```
+
+実装方針: `checkout.session.completed`（mode=subscription, payment_status=paid）末尾に pushMessage 追加。重複防止は `MemberSubscription.notifiedAt` カラムで冪等化。
+
+#### タスク7: イベント参加後口コミ自動回収
+
+**現状: 未実装**（スケジューラーパターンは `processReminders` として存在）
+
+**重要な制約**: `TenantReview` テーブルに `eventId` フィールドが存在しない。同一イベントでの重複防止は Event の `reviewCollectSentAt` で対応。
+
+再利用可能:
+- `SchedulerService.processReminders()` パターン（`@Cron(EVERY_MINUTE)`、`remindedAt=null` フィルタ）
+- `lineMessaging.sendPushMessage()`
+- `Reservation.status in ['reserved','attended']` フィルタ
+
+必要な DB 追加（Event テーブル）:
+```
+reviewCollectEnabled     Boolean   @default(false)
+reviewCollectTiming      String?   @default("3h")  // "1h"|"3h"|"next_noon"|"next_19"|"custom"
+reviewCollectDelayMin    Int?
+reviewCollectTemplate    String?   @db.Text
+reviewCollectButtonText  String?   @db.VarChar(100)
+reviewCollectSentAt      DateTime?
+```
+
+実装方針: `SchedulerService` に `processReviewCollect()` を追加。初期値 `reviewCollectEnabled=false` で既存テナントへの誤配信なし。
+
+**これらの実装はユーザー承認後の別タスクとして扱う。**
 
 ---
 
