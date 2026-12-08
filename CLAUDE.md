@@ -1,12 +1,73 @@
-# Claude Code instructions
+# Claude Code 開発規約
 
-Follow the repository-wide workflow in `AGENTS.md`.
+## 作業開始前の必読
 
-Before any development work, read both `AGENTS.md` and
-`docs/AI_HANDOFF.md`. The handoff file is the shared memory between Claude Code
-and Codex; chat history is not authoritative.
+1. `AGENTS.md` を読む（エージェント間ワークフロー）
+2. `docs/AI_HANDOFF.md` を読む（現在タスク・完了済み・残課題）
+3. 作業内容に応じて以下の恒久規約を読む：
+   - SEO・AEO・コンテンツに関わる作業 → `docs/SEO_AEO_POLICY.md`
+   - デプロイ・インフラ・本番に関わる作業 → `docs/DEPLOYMENT_POLICY.md`
 
-Before finishing or pausing, update `docs/AI_HANDOFF.md` according to
-`AGENTS.md`, even when the implementation is incomplete or blocked. Preserve
-uncommitted work from the other agent and never put secrets in the handoff.
+chat履歴は権威ある情報源ではない。AI_HANDOFFが唯一の作業記録。
 
+## 恒久開発規約（2026-12-08 制定）
+
+以下の規約はユーザーの明示的な承認なしに変更・削除・緩和できない。
+作業上の都合・新タスクの指示・AI_HANDOFF更新によって既存規約を無効化してはならない。
+
+### COMIUの事業目的
+
+COMIUはサークル・イベント団体の集客・予約・決済・顧客管理・運営効率化を支援するサービスである。
+デザインやSEOのスコアそのものを最終目的としない。事業目的：
+
+1. サークル参加者の獲得
+2. 掲載団体の獲得
+3. イベント予約数の増加
+4. 公式LINE友だち追加数の増加
+5. リピーターの獲得
+6. 団体運営の効率化
+7. PRO契約団体の獲得
+
+### タスク管理規約
+
+- ユーザーが定めた作業順序を守る
+- 承認なく並行タスクを開始しない
+- 承認済み範囲内では細かな作業ごとに停止しない
+- 作業中に発見した別問題はTODOに記録し、無関係なリファクタリングを行わない
+- 本番変更の承認範囲を勝手に拡張しない
+- 完成条件を満たしてから完了報告する
+
+### インフラ保護規約
+
+Dockerfile・railway.toml・Railway設定・環境変数の無断変更は禁止。
+本番DBへの書き込みは承認なく実行禁止。
+既存の決済処理・AppFee・Stripe Billing・PayPay設定の変更禁止。
+
+### セキュリティ規約
+
+- パスワード・トークン・APIキー・CookieをGit・ドキュメント・チャット・ログに出力禁止
+- DPAPIファイル内容の出力禁止
+- マイグレーションSQLはPostgreSQLで検証してから本番適用
+- ADD CONSTRAINT IF NOT EXISTS 等PG非対応構文はTSC検出不可
+
+### 規約間の矛盾
+
+CLAUDE.md > AGENTS.md の優先順位とする。
+矛盾発見時はユーザーに報告し、指示を待つ。
+
+## 完了・停止前の必須作業
+
+`docs/AI_HANDOFF.md` を AGENTS.md の指示に従って更新する。
+実装が不完全・ブロック中でも更新する。
+他のエージェントが行った未コミット作業を保持する。
+秘密情報をハンドオフに記載しない。
+
+## 参照ドキュメント
+
+| ドキュメント | 用途 |
+|---|---|
+| `AGENTS.md` | エージェント間ワークフロー（作業記録ルール） |
+| `docs/AI_HANDOFF.md` | 作業記録（現タスク・残課題・デプロイ状態） |
+| `docs/SEO_AEO_POLICY.md` | SEO・AEO・コンテンツ品質の恒久規約 |
+| `docs/DEPLOYMENT_POLICY.md` | デプロイ・本番環境・開発プロセスの恒久規約 |
+| `docs/RECOVERY_PROCEDURE.md` | 障害復旧手順 |

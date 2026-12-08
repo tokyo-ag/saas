@@ -6,7 +6,36 @@ or finishing.
 
 ## Current objective
 
-**タスク③・④ 未着手（2026-12-08 タスク② 完了）**
+**恒久開発規約 制定完了（2026-12-08）/ タスク③ Mac移行 進行中 / タスク④ 未着手**
+
+### 恒久規約制定（2026-12-08）
+
+以下のファイルを新規作成・更新した（コミット未作成・push未承認）：
+
+| ファイル | 状態 | 内容 |
+|---------|------|------|
+| `CLAUDE.md` | 更新 | 旧3行→規約参照・基本理念・タスク管理を追記 |
+| `docs/SEO_AEO_POLICY.md` | 新規 | SEO・AEO・コンテンツ品質 恒久規約 v1.0 |
+| `docs/DEPLOYMENT_POLICY.md` | 新規 | デプロイ・本番環境・開発プロセス 恒久規約 v1.0 |
+
+規約変更にはユーザー承認が必要。AI_HANDOFF更新で規約を変更しない。
+
+### タスク③ Mac移行 進行中（2026-12-08）
+
+bash版ランナースクリプトを作成済み（`C:\newprogram\`・コミット外・gitリポジトリ外）：
+
+| ファイル | 状態 | 内容 |
+|---------|------|------|
+| `community_media_rotation_run.sh` | 作成済み | PS1版の完全bash変換 |
+| `circlebook_scheduled_run.sh` | 作成済み | PS1版の完全bash変換 |
+| `labola_login_account.sh` | 作成済み | macOS Keychain対応 |
+| `credentials_setup_mac.sh` | 作成済み | 初回Keychain設定スクリプト |
+| `install_cron_mac.sh` | 作成済み | crontabインストーラ |
+
+未対応（Macで実施が必要）：
+- .cjs内のChromeバイナリパス変更（Windows→Mac）
+- `credentials_setup_mac.sh` を実行してパスワードをKeychainへ移行
+- Node.jsとclaudeコマンドのMac側インストール確認
 
 ---
 
