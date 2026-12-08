@@ -8,6 +8,62 @@ or finishing.
 
 **SEO・AEO監査 + 料金表示 + 下書き公開制御 修正（2026-12-08）**
 
+### 本番デプロイ完了（2026-12-08 16:30 JST）
+
+| commit | 内容 | Railway |
+|--------|------|---------|
+| `b90673c8` | 差分B: 下書きイベントを公開APIから除外（draft→404） | SUCCESS ✓ |
+| `9ef4a75d` | 差分A: 男女別料金設定時の共通料金二重表示修正 | SUCCESS ✓ |
+
+**本番確認結果（2026-12-08 実測）:**
+- 公開中イベント `ea856557`（BELL）→ HTTP 200, `isEnded: false` ✓
+- 存在しない UUID → HTTP 404 ✓
+- BELL予約一覧 `/e/11221185` sr-only 9件: BUG 0件（全件 gender-only のみ、`参加費N円` 混入なし）✓
+- BELL団体紹介 `/clubs/11221185/bell` sr-only 9件: BUG 0件 ✓
+- 下書きイベント直接URL→404: 本番DBに draft が存在しない（3件の draft 化は承認待ち）ため実測未実施。コードは unit 8/8・integration 13/13 で検証済み。
+
+### 差分C: API障害時の誤404・noindex修正（全テスト通過・push承認待ち）
+
+- **不具合**: バックエンドが一時的に 502/タイムアウト/接続拒否になった場合、公開ページが HTTP 404・`noindex` になっていた
+- **影響ページ**: `/e/[tenantCode]`（予約一覧）・`/clubs/[tenantCode]/[slug]`（団体紹介）
+- **修正内容**:
+  - `fetchTenant`（予約一覧）・`fetchPage`（団体紹介）: `res.status===404` のみ `null` 返却、502 等は `throw`
+  - `generateMetadata` 両ページ: throw をキャッチして `{}` 返却 → robots 指定なし（noindex させない）
+  - ページ本体: throw が error.tsx に委ねられ → HTTP 500（fake 404 ではない）
+- **commit**: `a3dd821c`（push 未実施、承認待ち）
+- **TSC**: エラーなし ✓
+- **シミュレーション結果**:
+  - 502 → `generateMetadata: {}` robots なし（noindex しない）✓
+  - 502 → page: HTTP 500（404 ではない）✓
+  - タイムアウト・ECONNREFUSED → 同上 ✓
+  - 本物の 404 → `generateMetadata: { robots: noindex }` / page: `notFound()` → 404（従来通り）✓
+  - 正常 → 200（変化なし）✓
+- **ISR キャッシュがある場合**: revalidate: 60 の stale-while-revalidate により障害中も配信継続（影響なし）
+- **キャッシュなしの場合**: 修正前→ 404+noindex / 修正後 → 500（Googleはインデックス維持）
+- **ブログ詳細 `/clubs/[tenantCode]/blog/[slug]`**: 同じ失敗経路あり（別差分で対応が必要）
+- **`error.tsx` 未設置**: Next.js デフォルトの 500 エラーページが表示される。UX 改善のために追加可能だが今回スコープ外
+
+### HTTP 全件実測結果（2026-12-08 実測・90件）
+
+| ステータス | 件数 | 内訳 |
+|-----------|------|------|
+| 200 OK | 77 | 静的ページ22・ガイド4・団体系25・ブログ一覧4・BELL個別ブログ24・テストイベント2 |
+| 404（想定内）| 8 | `/tokushouhou/*` 全8テナント（business_info 未入力） |
+| 404（CSV誤記）| 2 | `/guide/inkare-sakuru`・`/guide/badominton`（サイトマップ・本番リンクには存在しない） |
+| 404（プレースホルダー）| 3 | CSV に `[6件]` 等 → 実URLを個別確認: SHUTTLES 6件・放課後ばすけ 12件・ゆるばど 20件 → 全件 200 ✓ |
+| **合計** | **90** | 77+13=90 ✓ |
+
+**F-ONE テストイベント `900ae2b9` / CONNECT テストイベント `41378bc8`**: 現在 HTTP 200（まだ open）。draft 化は承認待ち・未反映。
+
+**残課題（別途承認制）:**
+- F-ONEテストイベント `900ae2b9` → `status = 'draft'`（承認済み・本番未反映）
+- CONNECTテストイベント `41378bc8` → `status = 'draft'`（承認済み・本番未反映）
+- BELLブログ内部資料 `ae5c5d5f...`（先頭8桁）→ `status = 'draft'`（承認済み・本番未反映）。完全 UUID は `SELECT id FROM events WHERE id LIKE 'ae5c5d5f%'` で取得要
+- 特商法ページ（`/tokushouhou/[code]`）全件 404: business_info データ入力が必要
+- ブログ詳細の 502→404 修正（差分D 相当、スコープ未確定）
+- 差分C push 承認
+- 差分C デプロイ後の下書きイベント実URL 404 確認（UUID 判明後）
+
 ### 差分A: 料金表示バグ修正（全テスト通過・push承認待ち）
 
 - **不具合**: 男女別料金設定時、共通料金「参加費0円」が `sr-only` ul 内で重複表示
