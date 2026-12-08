@@ -1397,7 +1397,7 @@ export default function AdminPublicPage() {
     try {
       const url = await uploadFile(file);
       setForm((prev) => {
-        const next = [...(prev.imageUrls ?? []), url].filter(Boolean).slice(0, 3);
+        const next = [...(prev.imageUrls ?? []), url].filter(Boolean).slice(0, 5);
         const captions = [...(prev.imageCaptions ?? []), ''].slice(0, next.length);
         return { ...prev, imageUrls: next, imageCaptions: captions, coverImageUrl: next[0] ?? '' };
       });

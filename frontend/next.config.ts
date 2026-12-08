@@ -21,6 +21,9 @@ function getApiUrl() {
 
 const nextConfig: NextConfig = {
   images: {
+    // dev環境でWindowsのNAT64 DNS解決をNext.jsがプライベートIPと誤判定するため、
+    // devのみ最適化をスキップして直接URLを使用する（本番に影響しない）
+    unoptimized: process.env.NODE_ENV === 'development',
     remotePatterns: [
       { protocol: 'https', hostname: 'comiu.up.railway.app' },
       { protocol: 'https', hostname: '*.line-scdn.net' },
