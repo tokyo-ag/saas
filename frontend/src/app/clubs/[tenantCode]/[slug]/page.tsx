@@ -45,15 +45,12 @@ type TenantPageList = {
 };
 
 async function fetchPage(tenantCode: string, slug: string): Promise<PublicCmsPage | null> {
-  try {
-    const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}/pages/${slug}`, {
-      next: { revalidate },
-    });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}/pages/${slug}`, {
+    next: { revalidate },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Backend error: ${res.status}`);
+  return res.json();
 }
 
 async function fetchPrimaryPageSlug(tenantCode: string): Promise<string | null> {
@@ -304,7 +301,13 @@ export async function generateMetadata({
   params: Promise<{ tenantCode: string; slug: string }>;
 }): Promise<Metadata> {
   const { tenantCode, slug } = await params;
-  const page = await fetchPage(tenantCode, slug);
+  let page: PublicCmsPage | null;
+  try {
+    page = await fetchPage(tenantCode, slug);
+  } catch {
+    // 一時的なバックエンド障害（502/タイムアウト等）→ robots 指定なし（noindex させない）
+    return {};
+  }
   if (!page) {
     const primarySlug = await fetchPrimaryPageSlug(tenantCode);
     return primarySlug ? { robots: { index: false, follow: true } } : { robots: { index: false, follow: false } };

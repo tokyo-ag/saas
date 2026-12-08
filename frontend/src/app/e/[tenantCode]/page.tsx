@@ -96,15 +96,12 @@ function parseReservationColors(page: TenantPageStyle | null) {
 }
 
 async function fetchTenant(tenantCode: string): Promise<TenantEventsData | null> {
-  try {
-    const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}`, {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}`, {
+    next: { revalidate: 60 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Backend error: ${res.status}`);
+  return res.json();
 }
 
 async function fetchPageStyle(tenantCode: string, slug: string): Promise<TenantPageStyle | null> {
@@ -125,7 +122,13 @@ export async function generateMetadata({
   params: Promise<{ tenantCode: string }>;
 }): Promise<Metadata> {
   const { tenantCode } = await params;
-  const tenant = await fetchTenant(tenantCode);
+  let tenant: TenantEventsData | null;
+  try {
+    tenant = await fetchTenant(tenantCode);
+  } catch {
+    // 一時的なバックエンド障害（502/タイムアウト等）→ robots 指定なし（noindex させない）
+    return {};
+  }
   if (!tenant) {
     return { title: '団体が見つかりません', robots: { index: false, follow: false } };
   }
