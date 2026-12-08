@@ -48,15 +48,12 @@ type EventDetail = {
 };
 
 async function fetchEvent(eventId: string): Promise<EventDetail | null> {
-  try {
-    const res = await fetch(`${API_URL}/api/public/events/${eventId}`, {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${API_URL}/api/public/events/${eventId}`, {
+    next: { revalidate: 60 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Backend error: ${res.status}`);
+  return res.json();
 }
 
 const FONT_FAMILIES: Record<string, string> = {
@@ -340,7 +337,13 @@ export async function generateMetadata({
   params: Promise<{ tenantCode: string; eventId: string }>;
 }): Promise<Metadata> {
   const { tenantCode, eventId } = await params;
-  const event = await fetchEvent(eventId);
+  let event: EventDetail | null;
+  try {
+    event = await fetchEvent(eventId);
+  } catch {
+    // 一時的なバックエンド障害（502/タイムアウト等）→ robots 指定なし（noindex させない）
+    return {};
+  }
   if (!event || !event.tenantCode || event.tenantCode !== tenantCode) {
     return {
       title: 'イベントが見つかりません',
@@ -388,7 +391,12 @@ export default async function PublicEventPage({
   params: Promise<{ tenantCode: string; eventId: string }>;
 }) {
   const { tenantCode, eventId } = await params;
-  const event = await fetchEvent(eventId);
+  let event: EventDetail | null;
+  try {
+    event = await fetchEvent(eventId);
+  } catch {
+    throw new Error('Backend temporarily unavailable');
+  }
 
   if (!event || !event.tenantCode || event.tenantCode !== tenantCode) notFound();
 

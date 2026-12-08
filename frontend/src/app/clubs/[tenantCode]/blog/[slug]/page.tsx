@@ -12,15 +12,12 @@ import { EventCardMini, RelatedArticleCard, buildOfficialRelated, type OfficialA
 export const revalidate = 60;
 
 async function fetchPost(tenantCode: string, slug: string): Promise<BlogPost | null> {
-  try {
-    const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}/blog/${slug}`, {
-      next: { revalidate },
-    });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}/blog/${slug}`, {
+    next: { revalidate },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Backend error: ${res.status}`);
+  return res.json();
 }
 
 const RELATED_LIMIT = 6;
@@ -105,7 +102,13 @@ export async function generateMetadata({
   params: Promise<{ tenantCode: string; slug: string }>;
 }): Promise<Metadata> {
   const { tenantCode, slug } = await params;
-  const post = await fetchPost(tenantCode, slug);
+  let post: BlogPost | null;
+  try {
+    post = await fetchPost(tenantCode, slug);
+  } catch {
+    // 一時的なバックエンド障害（502/タイムアウト等）→ robots 指定なし（noindex させない）
+    return {};
+  }
   if (!post) return { robots: { index: false, follow: false } };
   const tenantName = post.tenant?.name ?? post.tenant?.lineDisplayName ?? tenantCode;
   const description = post.excerpt ?? cleanDescription(post.body);
@@ -810,7 +813,12 @@ export default async function BlogPostPage({
   params: Promise<{ tenantCode: string; slug: string }>;
 }) {
   const { tenantCode, slug } = await params;
-  const post = await fetchPost(tenantCode, slug);
+  let post: BlogPost | null;
+  try {
+    post = await fetchPost(tenantCode, slug);
+  } catch {
+    throw new Error('Backend temporarily unavailable');
+  }
   if (!post) notFound();
 
   const tenantName = post.tenant?.name ?? post.tenant?.lineDisplayName ?? tenantCode;
