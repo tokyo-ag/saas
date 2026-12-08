@@ -136,7 +136,12 @@ function EventCard({
 
 function RankingCard({ tenant, rank }: { tenant: PublicTenant; rank: number }) {
   const displayName = tenant.name ?? tenant.lineDisplayName;
-  const href = tenant.code ? `/clubs/${tenant.code}` : `/liff/${tenant.id}`;
+  const firstSlug = tenant.pages?.[0]?.slug;
+  const href = firstSlug
+    ? `/clubs/${tenant.code}/${firstSlug}`
+    : tenant.code
+      ? `/e/${tenant.code}`
+      : `/liff/${tenant.id}`;
 
   return (
     <Link

@@ -1216,6 +1216,12 @@ export class PublicController {
           },
           select: { tags: true },
         },
+        publicPages: {
+          where: { status: 'published' },
+          take: 1,
+          select: { slug: true },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
 
@@ -1235,6 +1241,7 @@ export class PublicController {
         eventCount: t._count.events,
         accessCount: t._count.liffAccesses,
         updatedAt: t.updatedAt,
+        pages: t.publicPages.map((p) => ({ slug: p.slug })),
       }))
       .sort((a, b) => b.accessCount - a.accessCount);
 

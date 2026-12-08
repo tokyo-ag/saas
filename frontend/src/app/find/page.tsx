@@ -14,6 +14,7 @@ type PublicTenant = {
   memberCount: number;
   eventCount: number;
   accessCount: number;
+  pages?: Array<{ slug: string }>;
 };
 
 async function fetchTenants(): Promise<PublicTenant[]> {
@@ -103,7 +104,7 @@ export default async function FindPage() {
             {listed.map((t) => (
               <Link
                 key={t.id}
-                href={`/clubs/${t.code}`}
+                href={t.pages?.[0]?.slug ? `/clubs/${t.code}/${t.pages[0].slug}` : `/e/${t.code}`}
                 className="group flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
               >
                 {/* Avatar + name */}

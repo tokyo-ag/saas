@@ -49,7 +49,9 @@ async function fetchPublic<T>(path: string, fallback: T): Promise<T> {
 }
 
 function tenantHref(tenant: PublicTenant) {
-  return `/e/${tenant.code ?? tenant.id}`;
+  const code = tenant.code ?? tenant.id;
+  const firstSlug = tenant.pages?.[0]?.slug;
+  return firstSlug ? `/clubs/${code}/${firstSlug}` : `/e/${code}`;
 }
 
 function tenantName(tenant: PublicTenant) {
