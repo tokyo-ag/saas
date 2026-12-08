@@ -1339,7 +1339,7 @@ export class PublicController {
         },
         publicPages: {
           where: { status: 'published' },
-          orderBy: { updatedAt: 'desc' },
+          orderBy: { createdAt: 'asc' },
           select: {
             id: true,
             title: true,

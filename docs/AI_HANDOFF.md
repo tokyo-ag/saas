@@ -22,6 +22,73 @@ or finishing.
 - BELL団体紹介 `/clubs/11221185/bell` sr-only 9件: BUG 0件 ✓
 - 下書きイベント直接URL→404: 本番DBに draft が存在しない（3件の draft 化は承認待ち）ため実測未実施。コードは unit 8/8・integration 13/13 で検証済み。
 
+### 差分D・E・E2・F: push承認待ち（2026-12-08 ローカル確認済み）
+
+| commit | 内容 | push状態 |
+|--------|------|----------|
+| `cc5ded6f` | 差分D: ブログ詳細・イベント詳細の502→誤404修正 | **未push** |
+| `7c6927e7` | 差分E: 公開済み団体紹介URLへのリンク統一（バック+フロント） | **未push** |
+| `811c0931` | 差分F: イベント詳細JSON-LDのorganizer.url修正 | **未push** |
+| *(未コミット)* | 差分E2: 単一テナントAPIのpages sort統一（updatedAt:desc→createdAt:asc） | **未コミット** |
+
+**差分D 実測結果（next dev + mock502）:**
+
+| シナリオ | ルート | HTTP | 測定方法 |
+|---|---|---|---|
+| バックエンド正常 | ブログ詳細 `/clubs/11221185/blog/bell` | **200** | next dev ログ確認 |
+| 真の404 | ブログ詳細 `/clubs/11221185/blog/nonexistent-zzz` | **404** | next dev |
+| バックエンド正常 | イベント詳細 `/e/11221185/ea856557-b308-4cc9-b326-4ed135cbe938` | **200** | next dev ログ確認 |
+| 真の404 | イベント詳細 `/e/11221185/00000000-0000-0000-0000-000000000000` | **404** | next dev |
+| 502モック(port 4502) | ブログ詳細 `/clubs/11221185/blog/bell` | **500** | next dev + mock502 |
+| 502モック(port 4502) | イベント詳細 `/e/11221185/ea856557` | **500** | next dev + mock502 |
+
+> `next build → next start`確認: **2026-12-08 完了**
+
+| シナリオ | ルート | HTTP | 測定方法 |
+|---|---|---|---|
+| バックエンド正常 | ブログ詳細 `/clubs/11221185/blog/bell` | **200** | next start (port 3030) |
+| 真の404 | ブログ詳細 `/clubs/11221185/blog/nonexistent-zzz` | **404** | next start (port 3030) |
+| バックエンド正常 | イベント詳細 `/e/11221185/ea856557-...` | **200** | next start (port 3030) |
+| 真の404 | イベント詳細 `/e/11221185/00000000-...` | **404** | next start (port 3030) |
+| 502モック | ブログ詳細 | **500** | next start + mock502 (port 3031) |
+| 502モック | イベント詳細 | **500** | next start + mock502 (port 3031) |
+
+**差分E 変更内容:**
+- バックエンド `public.controller.ts`: `/api/public/tenants` リスト に `pages: [{ slug }]`（createdAt:asc、published）追加
+- フロントエンド `/find/page.tsx`: `pages?.[0]?.slug` によるリンク生成（`/clubs/{code}/{slug}` or `/e/{code}`）
+- フロントエンド `page.tsx`（トップ）: `tenantHref()` に同ロジック追加
+- フロントエンド `HomeClient.tsx`（`RankingCard`）: 独自ロジックを `pages?.[0]?.slug` ベースに修正
+
+**差分E 確認状態:**
+- コードレビュー済み ✓
+- 本番APIにまだ`pages`フィールドなし（バックエンドが未デプロイのため）
+- **BELLでの動作確認（`/clubs/11221185/bell`）はpush・デプロイ後に本番で確認**
+
+**差分E2 変更内容（未コミット）:**
+- バックエンド `public.controller.ts` `getTenantByCode`: `publicPages.orderBy` を `updatedAt:desc` → `createdAt:asc` に変更
+- 目的: 一覧API（差分E）と単一API（差分F経由）が同じ公開ページを `pages[0]` として返すよう統一
+- 効果: 通常の本文編集（updatedAt更新）で正規紹介先が変わらなくなる
+- TSC: frontend エラー0 ✓、backend 既存テストファイルの null 型エラーのみ（本番コードに無関係）
+
+**差分F 変更内容:**
+- `buildJsonLd`の`organizer.url`を `tenantSlug ? '/clubs/{code}/{slug}' : '/e/{code}'` に修正
+- `tenantSlug`は`fetchTenantStyling`（単一テナントAPI・差分E2適用後はcreatedAt:asc順）から取得
+
+**差分F 確認状態:**
+- コードレビュー済み ✓
+- 差分Eのデータ（`pages`フィールド）と差分E2（sort統一）に依存、push後に本番で確認
+
+**CMS 3件対応（承認済み・未実施）:**
+- F-ONEテストイベント `900ae2b9` → `status = 'draft'`
+- CONNECTテストイベント `41378bc8` → `status = 'draft'`
+- BELLブログ内部資料 `inkare-sakuru-bell-aeo-taisaku-yo-sanka-sha-jittai-to-un-ei` → `status = 'draft'`
+
+**Mac引き継ぎ（2026-12-08）:**
+- `C:\saas\COMIU_HANDOFF.md` 作成済み（git状態・.env変数名・Mac側手順）
+- `C:\saas\MAC_MIGRATION_REPORT.md` 作成中（サークルブック・LARABO自動化調査）
+
+---
+
 ### 差分C + /compare修正: 本番デプロイ完了（2026-12-08 17:58 JST）
 
 | commit | 内容 | Railway デプロイID | 結果 |
