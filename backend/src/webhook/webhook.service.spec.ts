@@ -105,7 +105,12 @@ describe('WebhookService follow event', () => {
   });
 
   it('同一webhookEventIdの重複受信をスキップする', async () => {
+    // 1回目は成功、2回目はunique制約違反をシミュレート（=重複検知）
+    const createMock = jest.fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }));
     const prisma = makePrisma({ memberExists: false });
+    prisma.processedWebhookEvent.create = createMock;
     const lineMessaging = { sendFollowGreetingFlexCarousel: jest.fn().mockResolvedValue(undefined) };
     const service = new WebhookService(prisma as never, lineMessaging as never, null);
 
