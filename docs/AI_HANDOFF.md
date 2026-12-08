@@ -6,6 +6,91 @@ or finishing.
 
 ## Current objective
 
+**SEO・AEO徹底調査・改善計画策定（2026-12-08〜）**
+
+### Google Search Console OAuth2 接続情報
+
+- **プロジェクト**: comiu-seo（GCP）
+- **認証方式**: OAuth 2.0 デスクトップアプリ
+- **認証JSONパス**: `C:\comiu-secrets\google-oauth.json`（Gitに含めない）
+- **トークンパス**: `C:\comiu-secrets\gsc_token.json`（Gitに含めない）
+- **実行スクリプト**: `C:\newprogram\gsc_auth.cjs`（ポート3001でコールバック待受）
+- **対象プロパティ**: `sc-domain:comiu.link`（siteOwner権限確認済み）
+- **スコープ**: `https://www.googleapis.com/auth/webmasters.readonly`
+- **テストユーザー**: GCP「対象」→「テストユーザー」に追加済み
+- **再実行**: `node C:\newprogram\gsc_auth.cjs`（トークンあれば自動更新、なければブラウザOAuth）
+
+### P0 draft化 完了（2026-12-08）
+
+| 対象 | テナント | 変更 | バックアップ |
+|------|--------|------|------------|
+| `900ae2b9`（【テスト】事前決済の動作確認） | F-ONE | open→draft | `backend/p0_draft_backup_2026-12-08.json` |
+| `41378bc8`（test） | CONNECT | open→draft | 同上 |
+| `inkare-sakuru-bell-aeo-...`（AEO対策用内部資料） | BELL | published→draft | 同上 |
+
+### CircleCardMini リンク修正 完了（commit `79bc10fa`）
+
+- ガイド記事`{{circles}}`ブロックのhrefが`/clubs/{code}`→`/clubs/{code}/{slug}`に修正
+- TSC通過済み・本番デプロイは別途承認制
+
+### SEO・AEO徹底調査 完了（2026-12-08）
+
+- **調査報告書**: `audit/seo_aeo_report_2026-12-08.md`（更新済み）
+- **競合分析**: `audit/competitor_analysis.md`
+- **テクニカルSEO監査**: `audit/technical_seo_audit.md`（NEW: コード直読・全ページ監査）
+- **BELL FAQドラフト**: `audit/bell_faq_draft.md`（CMS追加待ち）
+- **ガイド記事落下 原因確定**: Google November 2026 Core Update（完了2026-11-24）による E-E-A-T 再評価
+  - 落下開始11/27週 = Core Update完了3日後、HTTP/index状態は正常
+- **P0完了**: テストイベント2件・BELL内部資料ブログ → draft化
+- **P0残**: ガイド記事著者情報追加（コード修正要、承認未取得）
+- **push承認待ち**: commits `b2c81127`・`79bc10fa`（前セッションのAI_HANDOFF更新・CircleCardMini修正）
+- **CMS作業（承認済み・未実施）**: ガイド記事内BELLリンク更新・BELLページFAQ追加
+
+### SEO/AEO全対応状況（2026-12-08 タスク② 継続）
+
+**commit `5ef86ca7`（push承認待ち）**
+
+| ファイル | 修正内容 | 優先度 |
+|---------|---------|--------|
+| `sitemap.ts` | `/find` ページをsitemapに追加 | P1 |
+| `compare/page.tsx` | canonical・OGP urlを相対→絶対URL | P2 |
+| `compare/[slug]/page.tsx` | canonicalを相対→絶対URL | P2 |
+| `guide/[slug]/page.tsx` | excerpt null時のmeta description fallback | P2 |
+| `guide/[slug]/page.tsx` | 公開日・更新日・COMIU編集部表示追加（E-E-A-T） | P0残 |
+| `guide/[slug]/page.tsx` | JSON-LD author/publisherにurl追加 | P2 |
+
+**CMS対応完了（本セッション DB直接）**
+- BELLページFAQ: 既存13項目に3項目追加（男女比・参加費の具体金額・ノンアルOK）→ 計16項目
+- ガイド記事のBELLリンク: `{{owncircle:11221185}}` 形式（動的slug取得）で正常 → 更新不要
+
+**TSC**: 型エラーなし ✓ / **next build**: エラーなし ✓
+
+**P0〜P3 最終対応状況:**
+
+| 優先度 | # | 問題 | 状態 |
+|--------|---|------|------|
+| P0 | 1 | F-ONEテストイベント draft化 | ✅ 完了（本セッション）|
+| P0 | 2 | CONNECTテストイベント draft化 | ✅ 完了（本セッション）|
+| P0 | 3 | BELL内部資料ブログ draft化 | ✅ 完了（本セッション）|
+| P0 | 4 | ガイド記事著者情報なし（E-E-A-T） | ✅ 更新日・COMIU編集部表示追加（commit `5ef86ca7`）|
+| P1 | 5 | /find sitemapに未収録 | ✅ 完了（commit `5ef86ca7`）|
+| P1 | 6 | CircleCardMiniのslugなし | ✅ 完了（commit `79bc10fa`）|
+| P1 | 7 | ガイド記事内BELLリンク更新 | ✅ 不要（`{{owncircle}}`形式で動的取得済み）|
+| P1 | 8 | BELL FAQブロック未設置 | ✅ 完了（DB更新 16項目）|
+| P2 | 9 | 特商法ページ全件404 | 対応不要（business_info入力待ち）|
+| P2 | 10 | compare canonical相対URL | ✅ 完了（commit `5ef86ca7`）|
+| P2 | 11 | ガイド記事 description null | ✅ 完了（commit `5ef86ca7`）|
+| P2 | 12 | ガイドタグ/エリアhub noindex | 意図的動作（コンテンツ空ページを除外）→ 対応不要 |
+| P3 | 13 | SportsOrganization型の汎用性 | 対応保留（影響小）|
+| P3 | 14 | HSTS未設定 | 対応保留（Railway側依存）|
+
+**push承認待ちcommit一覧:**
+- `b2c81127` docs: AI_HANDOFF（前セッション）
+- `79bc10fa` CircleCardMini slugリンク修正
+- `5ef86ca7` SEO/E-E-A-T改善（今セッション）
+
+---
+
 **SEO・AEO監査 + 料金表示 + 下書き公開制御 修正（2026-12-08）**
 
 ### 本番デプロイ完了（2026-12-08 16:30 JST）
