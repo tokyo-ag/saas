@@ -32,10 +32,21 @@ bash版ランナースクリプトを作成済み（`C:\newprogram\`・コミッ
 | `credentials_setup_mac.sh` | 作成済み | 初回Keychain設定スクリプト |
 | `install_cron_mac.sh` | 作成済み | crontabインストーラ |
 
-未対応（Macで実施が必要）：
-- .cjs内のChromeバイナリパス変更（Windows→Mac）
-- `credentials_setup_mac.sh` を実行してパスワードをKeychainへ移行
-- Node.jsとclaudeコマンドのMac側インストール確認
+追加作成済み：
+- `verify_mac_migration.sh` — 移行後の動作確認チェックリスト（PASS/WARN/FAIL表示）
+
+Chromeバイナリ・プロファイルパス変更済み（`process.platform === 'darwin'` 分岐）：
+`.circlebook_login_probe.cjs` / `.labola_login.cjs` / `.netmenber_login_probe.cjs` /
+`.jimoty_login_probe.cjs` / `.x_login_probe.cjs` / `meetup_register.cjs` / `pf489_autobook.cjs`
+
+**未対応（Mac側で実施が必要）：**
+- Macへのファイル転送（`C:\newprogram\` → `~/newprogram/`）
+- `npm install`（wsパッケージ）
+- `bash credentials_setup_mac.sh`（パスワードをKeychainへ再登録、DPAPI不可のため再入力必要）
+- `bash verify_mac_migration.sh` で全チェックPASS確認
+- `bash install_cron_mac.sh` でcrontab登録
+
+**完成条件:** `verify_mac_migration.sh` の全チェックがPASS（WARNは許容）
 
 ---
 
