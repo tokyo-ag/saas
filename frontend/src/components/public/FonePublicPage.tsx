@@ -330,7 +330,43 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
             <h1 className="sr-only">{tenantName}</h1>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 36 }}>
+        </section>
+
+        {/* photo-0 + CTA overlay */}
+        {photos[0] ? (
+          <div style={{ position: 'relative', lineHeight: 0 }}>
+            <PhotoBand src={photos[0]} alt={tenantName} priority toBg="transparent" />
+            {/* gradient + buttons at the bottom of the main photo */}
+            <div style={{
+              position: 'absolute', bottom: 0, left: 0, right: 0,
+              padding: '60px 24px 28px',
+              background: `linear-gradient(to top, ${BG} 40%, transparent)`,
+            }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Link href={reserveHref} style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: GOLD, color: '#000', fontWeight: 700, fontSize: 14,
+                  letterSpacing: '0.08em', padding: '16px 32px', borderRadius: 2, textDecoration: 'none',
+                }}>
+                  イベントを見る
+                </Link>
+                {lineHref && (
+                  <a href={lineHref} target="_blank" rel="noopener noreferrer" style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: 'rgba(13,11,23,0.6)', color: TEXT, fontWeight: 700, fontSize: 13,
+                    letterSpacing: '0.05em', padding: '14px 32px', borderRadius: 2,
+                    border: `1px solid rgba(255,255,255,0.2)`, textDecoration: 'none',
+                    backdropFilter: 'blur(4px)',
+                  }}>
+                    LINE友だち追加
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* no photo: show buttons in hero */
+          <div style={{ padding: '0 24px 64px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Link href={reserveHref} style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: GOLD, color: '#000', fontWeight: 700, fontSize: 14,
@@ -349,10 +385,7 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
               </a>
             )}
           </div>
-        </section>
-
-        {/* photo-0 */}
-        {photos[0] && <PhotoBand src={photos[0]} alt={tenantName} priority />}
+        )}
 
         {/* (2) UPCOMING EVENTS */}
         <section id="reserve" style={{ padding: '80px 24px' }}>
