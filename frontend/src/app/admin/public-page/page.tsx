@@ -642,7 +642,7 @@ export default function AdminPublicPage() {
   // GAKUORI keeps the detailed CMS: Q&A editing and per-section font sizing.
   // Every other tenant continues to use the current simplified CMS unchanged.
   const showLegacyCustomizer = tenantCode === '18285255' || tenantCode === '45801967';
-  const photoMax = tenantCode === '45801967' ? 5 : 3;
+  const photoMax = tenantCode === '45801967' ? 6 : 3;
 
   const displayName = tenant?.name ?? tenant?.lineDisplayName ?? '公開サイト';
   const siteTitle = form.title?.trim() || displayName;
