@@ -91,6 +91,7 @@ type PublicArticleTenant = {
   name: string;
   lineDisplayName?: string | null;
   linePictureUrl?: string | null;
+  pages?: { slug: string }[];
 };
 
 async function fetchArticle(slug: string): Promise<OfficialArticle | null> {
@@ -262,7 +263,10 @@ function EventsBlock({
 
 function CircleCardMini({ tenant, index }: { tenant: PublicArticleTenant; index: number }) {
   const displayName = tenant.name ?? tenant.lineDisplayName;
-  const href = tenant.code ? `/clubs/${tenant.code}` : `/liff/${tenant.id}`;
+  const slug = tenant.pages?.[0]?.slug;
+  const href = tenant.code
+    ? slug ? `/clubs/${tenant.code}/${slug}` : `/clubs/${tenant.code}`
+    : `/liff/${tenant.id}`;
   return (
     <Link href={href} className="relative flex w-36 shrink-0 flex-col items-center gap-2 rounded-xl bg-white p-3" style={{ boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}>
       <span className="absolute left-3 top-2 text-xs font-bold text-[#06C755]">No.{index + 1}</span>
