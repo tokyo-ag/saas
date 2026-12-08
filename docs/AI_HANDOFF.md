@@ -6,7 +6,36 @@ or finishing.
 
 ## Current objective
 
-**恒久開発規約 制定完了（2026-12-08）/ タスク③ Mac移行 進行中 / タスク④ 未着手**
+**タスク④ F-ONE公開サイト デザイン再設計 完了・本番デプロイ済み（2026-12-09）**
+
+### タスク④ F-ONE公開サイト デザイン再設計（2026-12-09）完了
+
+#### 完了した変更
+
+| ファイル | コミット | 内容 |
+|---------|---------|------|
+| `frontend/src/app/admin/public-page/page.tsx` line 645 | `997751ea` | F-ONE写真上限 5→6枚 |
+| `frontend/src/components/public/FonePublicPage.tsx` | このコミット | デザイン全面再設計（詳細下記） |
+
+#### FonePublicPage.tsx 再設計内容
+
+- **背景**: 白(#fff) → 深紫黒(#0D0B17)（メイン写真の紫・黒調を基調）
+- **アクセント**: アンティークゴールド #C9A84C
+- **写真**: オーバーレイなし・全幅・縦横比維持・上下12%グラデーション接続
+- **イベント**: UnifiedReservationSchedule viewStyle="media"（左右交互MediaLayout維持）
+- **FAQ**: CMS faqブロック優先・未設定時FALLBACK_FAQ（SEO/AEO保護）
+- **JSON-LD**: Organization/BreadcrumbList/ItemList(Events)/FAQPage
+- **TSC**: エラーなし / ローカル390px確認済み
+
+#### 管理画面での推奨設定
+
+- `page.subtitle`（キャッチコピー）を設定するとヒーローh1に表示される
+- `footerText.reserveLineUrl` を設定するとLINE友だち追加ボタンが表示される
+- FAQブロックをCMSに登録するとFALLBACKから切り替わる
+
+---
+
+**恒久開発規約 制定完了（2026-12-08）/ タスク③ Mac移行 完了 / タスク④ デザイン再設計 完了**
 
 ### 恒久規約制定（2026-12-08）
 
