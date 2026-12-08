@@ -4,6 +4,8 @@ import type { CSSProperties } from 'react';
 import type { PublicCmsPage, BlogPostSummary, LiffEvent, TenantReview } from '@/lib/api';
 import { imgUrl } from '@/lib/imgUrl';
 import { IMAGE_BASE_URL, SITE_URL } from '@/lib/config';
+import { UnifiedReservationSchedule } from '@/components/public/UnifiedReservationSchedule';
+import type { UnifiedScheduleEvent } from '@/components/public/UnifiedReservationSchedule';
 
 type Props = {
   page: PublicCmsPage;
@@ -181,12 +183,15 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
         @keyframes fone-fade-in { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
         .fone-fade { animation: fone-fade-in 0.6s ease both; }
         @media (prefers-reduced-motion: reduce) { .fone-fade { animation: none; } }
-.fone-faq-details summary { list-style: none; cursor: pointer; }
+        .fone-faq-details summary { list-style: none; cursor: pointer; }
         .fone-faq-details summary::-webkit-details-marker { display: none; }
-        #fone-nav-cb:checked ~ #fone-nav-menu { display: flex !important; }
-        #fone-nav-cb:checked ~ #fone-nav-header #fone-ham-close { display: block !important; }
-        #fone-nav-cb:checked ~ #fone-nav-header #fone-ham-open { display: none !important; }
-        #fone-ham-close { display: none; }
+        #fone-nav-cb:checked ~ #fone-nav-overlay { display: flex !important; }
+        body:has(#fone-nav-cb:checked) { overflow: hidden; }
+        .fone-menu-item { display: flex; align-items: flex-start; padding: 24px 0; border-bottom: 1px solid #2C2C2C; text-decoration: none; gap: 20px; }
+        .fone-menu-item:hover .fone-menu-en { color: #E8C97A; }
+        .fone-menu-num { font-size: 10px; letter-spacing: 0.15em; color: #555; font-weight: 600; padding-top: 6px; min-width: 24px; }
+        .fone-menu-en { font-size: 28px; font-weight: 900; letter-spacing: 0.03em; color: #fff; line-height: 1; display: block; margin-bottom: 4px; transition: color 0.15s; }
+        .fone-menu-ja { font-size: 11px; color: #888; display: block; }
       `}</style>
 
       {/* ===== NAV ===== */}
@@ -195,12 +200,11 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
         aria-label="メインナビゲーション"
         style={{ position: 'sticky', top: 0, zIndex: 50, background: BLACK, borderBottom: `1px solid ${BORDER_COLOR}` }}
       >
-        <div style={{ maxWidth: 480, margin: '0 auto' }}>
+        <div style={{ maxWidth: 480, margin: '0 auto', position: 'relative' }}>
           <input type="checkbox" id="fone-nav-cb" style={{ display: 'none' }} aria-hidden="true" />
 
-          {/* ヘッダー行 */}
+          {/* ヘッダー行（常時表示） */}
           <div
-            id="fone-nav-header"
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', height: 52 }}
           >
             <Link href={`/clubs/${canonicalCode}/ibento-komyuniti-f-one`} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
@@ -223,47 +227,88 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
               style={{ cursor: 'pointer', padding: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               aria-label="メニューを開く"
             >
-              <span id="fone-ham-open" aria-hidden="true">
-                <svg width="22" height="18" viewBox="0 0 22 18" fill="none" aria-hidden="true">
-                  <line y1="1" x2="22" y2="1" stroke="white" strokeWidth="2" strokeLinecap="round" />
-                  <line y1="9" x2="22" y2="9" stroke="white" strokeWidth="2" strokeLinecap="round" />
-                  <line y1="17" x2="22" y2="17" stroke="white" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </span>
-              <span id="fone-ham-close" aria-hidden="true">
+              <svg width="22" height="18" viewBox="0 0 22 18" fill="none" aria-hidden="true">
+                <line y1="1" x2="22" y2="1" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                <line y1="9" x2="22" y2="9" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                <line y1="17" x2="22" y2="17" stroke="white" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </label>
+          </div>
+
+          {/* フルスクリーンオーバーレイ */}
+          <div
+            id="fone-nav-overlay"
+            style={{
+              display: 'none',
+              position: 'fixed',
+              inset: 0,
+              zIndex: 100,
+              background: BLACK,
+              flexDirection: 'column',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch' as any,
+            }}
+          >
+            {/* オーバーレイ内ヘッダー */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', height: 52, borderBottom: `1px solid ${BORDER_COLOR}`, flexShrink: 0 }}>
+              <Link href={`/clubs/${canonicalCode}/ibento-komyuniti-f-one`} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+                {logoUrl ? (
+                  <Image
+                    src={logoUrl}
+                    alt={tenantName}
+                    width={96}
+                    height={32}
+                    style={{ objectFit: 'contain', height: 32, width: 'auto', maxWidth: 120 }}
+                  />
+                ) : (
+                  <span style={{ fontSize: 18, fontWeight: 900, letterSpacing: '0.08em', color: GOLD_LIGHT }}>F→ONE</span>
+                )}
+              </Link>
+              <label
+                htmlFor="fone-nav-cb"
+                style={{ cursor: 'pointer', padding: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                aria-label="メニューを閉じる"
+              >
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                   <line x1="2" y1="2" x2="18" y2="18" stroke="white" strokeWidth="2" strokeLinecap="round" />
                   <line x1="18" y1="2" x2="2" y2="18" stroke="white" strokeWidth="2" strokeLinecap="round" />
                 </svg>
-              </span>
-            </label>
-          </div>
+              </label>
+            </div>
 
-          {/* ドロップダウン */}
-          <div
-            id="fone-nav-menu"
-            style={{
-              display: 'none',
-              flexDirection: 'column',
-              borderTop: `1px solid ${BORDER_COLOR}`,
-              background: CARD_BG,
-            }}
-          >
-            <Link href="#reserve" style={{ padding: '14px 24px', fontSize: 14, color: '#fff', textDecoration: 'none', borderBottom: `1px solid ${BORDER_COLOR}` }}>{reserveLabel}</Link>
-            <Link href="#activity" style={{ padding: '14px 24px', fontSize: 14, color: '#fff', textDecoration: 'none', borderBottom: `1px solid ${BORDER_COLOR}` }}>活動実績・ブログ</Link>
-            <Link href="#about" style={{ padding: '14px 24px', fontSize: 14, color: '#fff', textDecoration: 'none', borderBottom: `1px solid ${BORDER_COLOR}` }}>{aboutLabel}</Link>
-            <Link href="#faq" style={{ padding: '14px 24px', fontSize: 14, color: '#fff', textDecoration: 'none', borderBottom: `1px solid ${BORDER_COLOR}` }}>よくある質問</Link>
-            <Link href="#company" style={{ padding: '14px 24px', fontSize: 14, color: '#fff', textDecoration: 'none', borderBottom: `1px solid ${BORDER_COLOR}` }}>運営会社</Link>
-            {lineHref ? (
-              <a
-                href={lineHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ padding: '14px 24px', fontSize: 14, color: GOLD, textDecoration: 'none', fontWeight: 700 }}
-              >
-                参加方法はこちら
-              </a>
-            ) : null}
+            {/* メニュー本体 */}
+            <div style={{ padding: '8px 24px 48px', flex: 1 }}>
+              {[
+                { num: '01', en: 'Events', ja: reserveLabel, href: '#reserve' },
+                { num: '02', en: 'Journal', ja: '活動実績・ブログ', href: '#activity' },
+                { num: '03', en: 'About us', ja: aboutLabel, href: '#about' },
+                { num: '04', en: 'FAQ', ja: 'よくある質問', href: '#faq' },
+                { num: '05', en: 'Company', ja: '運営会社', href: '#company' },
+              ].map(({ num, en, ja, href }) => (
+                <label key={num} htmlFor="fone-nav-cb" style={{ display: 'block', cursor: 'pointer' }}>
+                  <Link href={href} className="fone-menu-item">
+                    <span className="fone-menu-num">{num}</span>
+                    <span>
+                      <span className="fone-menu-en">{en}</span>
+                      <span className="fone-menu-ja">{ja}</span>
+                    </span>
+                  </Link>
+                </label>
+              ))}
+
+              {lineHref ? (
+                <div style={{ marginTop: 32, paddingTop: 32, borderTop: `1px solid ${BORDER_COLOR}` }}>
+                  <a
+                    href={lineHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: GOLD, color: BLACK, fontWeight: 700, fontSize: 14, letterSpacing: '0.05em', padding: '16px 32px', borderRadius: 2, textDecoration: 'none' }}
+                  >
+                    参加方法はこちら
+                  </a>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </nav>
@@ -360,47 +405,13 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
                   </li>
                 ))}
               </ul>
-              <div>
-                {reserveEvents.slice(0, 3).map((ev) => {
-                  const evImage = ev.imageUrl ? imgUrl(ev.imageUrl, IMAGE_BASE_URL) : null;
-                  const price = formatPrice(ev);
-                  const isFull = ev.capacity != null && ev.reservedCount >= ev.capacity;
-                  const locationAndPrice = [ev.locationHint || ev.location, price].filter(Boolean).join(' · ');
-                  return (
-                    <Link
-                      key={ev.id}
-                      href={`/e/${canonicalCode}/${ev.id}`}
-                      style={{ display: 'block', borderBottom: '1px solid #EBEBEB', textDecoration: 'none' }}
-                    >
-                      {evImage ? (
-                        <Image
-                          src={evImage}
-                          alt={ev.title}
-                          width={480}
-                          height={600}
-                          sizes="(max-width: 480px) 100vw, 480px"
-                          style={{ width: '100%', height: 'auto', display: 'block', background: '#FAFAFA', objectFit: 'contain' }}
-                        />
-                      ) : (
-                        <div style={{ background: '#F5F5F5', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '40px 24px' }}>
-                          <span style={{ fontSize: 13, color: '#bbb', letterSpacing: '0.1em' }}>EVENT</span>
-                        </div>
-                      )}
-                      <div style={{ padding: '20px 0 24px' }}>
-                        <p style={{ fontSize: 11, color: GOLD, margin: '0 0 8px', fontWeight: 600, letterSpacing: '0.05em' }}>
-                          {formatDate(ev.heldAt)}{isFull ? ' — 満員' : ''}
-                        </p>
-                        <p style={{ ...minchoFont, fontSize: 17, fontWeight: 700, color: BLACK, margin: '0 0 8px', lineHeight: 1.4 }}>
-                          {ev.title}
-                        </p>
-                        {locationAndPrice && (
-                          <p style={{ fontSize: 12, color: '#777', margin: 0 }}>{locationAndPrice}</p>
-                        )}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
+              <UnifiedReservationSchedule
+                events={reserveEvents.slice(0, 3) as UnifiedScheduleEvent[]}
+                tenantCode={canonicalCode}
+                viewStyle="media"
+                accentColor={GOLD}
+                cardBg={WHITE}
+              />
               <div style={{ marginTop: 28 }}>
                 <Link
                   href={reserveHref}

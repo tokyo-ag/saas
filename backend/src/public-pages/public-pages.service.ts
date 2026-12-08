@@ -373,10 +373,10 @@ export class PublicPagesService {
       imageUrls: (dto.imageUrls ?? [])
         .map((url) => url.trim())
         .filter(Boolean)
-        .slice(0, 3),
+        .slice(0, 5),
       imageCaptions: (dto.imageCaptions ?? [])
         .map((caption) => caption.trim())
-        .slice(0, 3),
+        .slice(0, 5),
       dividerText: dto.dividerText?.trim() || null,
       textColor: dto.textColor?.trim() || null,
       accentColor: dto.accentColor?.trim() || null,

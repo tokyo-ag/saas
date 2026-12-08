@@ -642,6 +642,7 @@ export default function AdminPublicPage() {
   // GAKUORI keeps the detailed CMS: Q&A editing and per-section font sizing.
   // Every other tenant continues to use the current simplified CMS unchanged.
   const showLegacyCustomizer = tenantCode === '18285255' || tenantCode === '45801967';
+  const photoMax = tenantCode === '45801967' ? 5 : 3;
 
   const displayName = tenant?.name ?? tenant?.lineDisplayName ?? '公開サイト';
   const siteTitle = form.title?.trim() || displayName;
@@ -665,7 +666,7 @@ export default function AdminPublicPage() {
   const subtitleGap = form.subtitleMarginTop ?? 8;
   const btnRadius = form.buttonRadius ?? 8;
   const previewBody = form.body.trim() || tenant?.description || '';
-  const imageUrls = (form.imageUrls?.length ? form.imageUrls : form.coverImageUrl ? [form.coverImageUrl] : []).filter(Boolean).slice(0, 3);
+  const imageUrls = (form.imageUrls?.length ? form.imageUrls : form.coverImageUrl ? [form.coverImageUrl] : []).filter(Boolean).slice(0, photoMax);
   const imageCaptions = imageUrls.map((_, i) => (form.imageCaptions?.[i] ?? '').slice(0, 80));
   const rawHeroImageMode = form.heroImageMode || 'fixed';
   const heroImageMode = rawHeroImageMode === 'auto'
@@ -1397,7 +1398,7 @@ export default function AdminPublicPage() {
     try {
       const url = await uploadFile(file);
       setForm((prev) => {
-        const next = [...(prev.imageUrls ?? []), url].filter(Boolean).slice(0, 5);
+        const next = [...(prev.imageUrls ?? []), url].filter(Boolean).slice(0, photoMax);
         const captions = [...(prev.imageCaptions ?? []), ''].slice(0, next.length);
         return { ...prev, imageUrls: next, imageCaptions: captions, coverImageUrl: next[0] ?? '' };
       });
@@ -2143,7 +2144,7 @@ export default function AdminPublicPage() {
             className="flex w-full items-center justify-between px-4 py-3 hover:bg-gray-50 transition">
             <p className="text-xs font-bold text-gray-700">ヘッダー</p>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-gray-400">{imageUrls.length}/3</span>
+              <span className="text-[11px] text-gray-400">{imageUrls.length}/{photoMax}</span>
               <svg className={`h-4 w-4 text-gray-400 transition-transform ${openSections.header ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
             </div>
           </button>
@@ -2351,7 +2352,7 @@ export default function AdminPublicPage() {
                   </div>
                 </div>
               ))}
-              {imageUrls.length < 3 && (
+              {imageUrls.length < photoMax && (
                 <label className={`flex min-h-[8.7rem] cursor-pointer items-center justify-center rounded-lg border border-dashed border-gray-300 text-xs font-bold text-gray-400 hover:border-[#06C755] hover:text-[#06C755] ${uploading ? 'opacity-50' : ''}`}>
                   <input type="file" accept="image/*" disabled={uploading}
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleImageFile(f); e.currentTarget.value = ''; }}
