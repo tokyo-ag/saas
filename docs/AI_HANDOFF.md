@@ -6,6 +6,87 @@ or finishing.
 
 ## Current objective
 
+**タスク③・④ 未着手（2026-12-08 タスク② 完了）**
+
+---
+
+## タスク② 完了報告（2026-12-08）
+
+### 本番デプロイ済みcommit（push: 2026-12-08）
+
+| commit | 内容 |
+|--------|------|
+| `b2c81127` | docs: AI_HANDOFF前セッション更新 |
+| `79bc10fa` | CircleCardMini slugリンク修正（/clubs/{code}/{slug}） |
+| `5ef86ca7` | sitemap・compare canonical・ガイド記事SEO/E-E-A-T改善 |
+| `afbe9bd8` | docs: AI_HANDOFF全対応状況記録 |
+
+### 本番確認結果（2026-12-08 実測）
+
+| URL | HTTP | 確認 |
+|-----|------|------|
+| `/guide/tokyo-intercollege-circle-recommend` | 200 | ✓ 公開日2026-07-21・更新日2026-07-31・COMIU編集部表示 |
+| `/guide/tokyo-badminton-circle-guide` | 200 | ✓ 公開日2026-07-15・更新日2026-07-18・COMIU編集部表示 |
+| `/sitemap.xml` | 200 | ✓ /find収録（131エントリ） |
+| `/compare` | 200 | ✓ noindex（競合未公開のため意図的）・canonicalコードは正しい |
+| `/clubs/11221185/bell` | 200 | ✓ FAQ 16項目（男女比・参加費¥金額・ノンアル追加確認） |
+| `/` | 200 | ✓ CircleCardMini → `/clubs/11221185/bell` / `/e/11221185` なし |
+| `/find` | 200 | ✓ noindexなし・canonical絶対URL |
+
+### Lighthouse スコア（ガイド記事: tokyo-intercollege-circle-recommend）
+
+| カテゴリ | スコア |
+|---------|--------|
+| **SEO** | **100** |
+| Performance | 95 |
+| Accessibility | 96 |
+| Best Practices | 96 |
+| Core Web Vitals: FCP 2.4s / LCP 2.4s / TBT 50ms / CLS 0 | ✓ |
+
+### Search Console URL検査結果（2026-12-08 実測）
+
+| URL | verdict | coverageState | lastCrawl |
+|-----|---------|--------------|-----------|
+| /guide/tokyo-intercollege-circle-recommend | **PASS** | 送信して登録されました | 2026-12-05 |
+| /guide/tokyo-badminton-circle-guide | **PASS** | 送信して登録されました | 2026-12-05 |
+| /clubs/11221185/bell | **PASS** | 送信して登録されました | 2026-11-30 |
+| / | **PASS** | 送信して登録されました | 2026-11-28 |
+| /find | **PASS** | 送信して登録されました | 2026-11-24 |
+
+### インデックス登録リクエスト推奨URL（Search Console UI から手動）
+
+1. `https://comiu.link/guide/tokyo-intercollege-circle-recommend`（更新日・著者改善・最優先）
+2. `https://comiu.link/guide/tokyo-badminton-circle-guide`（同上）
+3. `https://comiu.link/clubs/11221185/bell`（FAQ追加・最終クロールが古い）
+4. `https://comiu.link/`（CircleCardMini リンク修正）
+5. `https://comiu.link/find`（sitemap追加・最終クロールが古い）
+
+### 改善前基準値（Search Consoleデータ 2026-12-08時点）
+
+ガイド記事落下データ: `audit/guide_drop_dates.md` に保存済み
+- インカレ記事: 11/23 10クリック(5.5位) → 12/06 0クリック(9.8位)
+- バドミントン記事: 11/24 1クリック(4.9位) → 12/06 0クリック(19位)
+- 落下原因: Google November 2026 Core Update（11/24完了）による E-E-A-T 再評価
+
+### 効果測定方法
+
+- **基準日**: 2026-12-08（本番デプロイ日）
+- **計測タイミング**: 2026-12-22（2週間後）・2027-01-08（1ヶ月後）
+- **計測指標**: Search Console 週次クリック数・平均順位（上記2記事）
+- **スクリプト**: `C:\newprogram\gsc_auth.cjs`（OAuth2接続済み）
+- **目標**: インカレ記事 5位台回復（11/23週水準）・バドミントン記事 10位以内
+
+### 残課題（タスク②スコープ外・次セッションで検討）
+
+| 優先度 | 内容 |
+|--------|------|
+| P3 | HSTS設定（Railway側に依存、コード変更は可） |
+| P3 | SportsOrganization型の汎用性（非スポーツ系団体） |
+| 中期 | 個人著者情報の追加（CMS管理者プロフィールフィールド）|
+| 中期 | BELLページ→ガイド記事への双方向内部リンク |
+
+---
+
 **SEO・AEO徹底調査・改善計画策定（2026-12-08〜）**
 
 ### Google Search Console OAuth2 接続情報
