@@ -378,7 +378,7 @@ export async function generateMetadata({
 
   const article = await fetchArticle(slug);
   if (!article) return {};
-  const description = article.excerpt ?? undefined;
+  const description = article.excerpt || plainMarkdown(article.body).slice(0, 150) || undefined;
   const image = ogImageFor(article);
   return {
     title: article.title,
@@ -996,7 +996,7 @@ export default async function GuideArticlePage({
   const articleUrl = `${SITE_URL}/guide/${slug}`;
   const articleImage = ogImageFor(article);
   const faqItems = extractFaqItems(article.body);
-  const articleDescription = article.excerpt;
+  const articleDescription = article.excerpt || plainMarkdown(article.body).slice(0, 150) || undefined;
 
   const isHubCategory = !!(article.category && ACTIVITY_TAG_EVENT_CATEGORY[article.category]);
   const [blogPostsForCategory, areaEventCounts] = isHubCategory
@@ -1040,8 +1040,8 @@ export default async function GuideArticlePage({
         mainEntityOfPage: { '@id': `${articleUrl}#webpage` },
         articleSection: article.category ?? undefined,
         keywords: article.targetKeyword ?? undefined,
-        author: { '@type': 'Organization', name: 'COMIU' },
-        publisher: { '@type': 'Organization', name: 'COMIU', logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon.png` } },
+        author: { '@type': 'Organization', name: 'COMIU', url: SITE_URL },
+        publisher: { '@type': 'Organization', name: 'COMIU', url: SITE_URL, logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon.png` } },
         url: articleUrl,
       },
       {
@@ -1095,6 +1095,17 @@ export default async function GuideArticlePage({
               {article.targetKeyword && <span className="text-xs text-gray-400">{article.targetKeyword}</span>}
             </div>
             <h1 className="mt-4 text-2xl font-bold leading-tight text-gray-950 sm:text-3xl">{article.title}</h1>
+            {(article.publishedAt || article.updatedAt) && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-400">
+                <span className="font-medium text-gray-500">COMIU編集部</span>
+                {article.publishedAt && (
+                  <span>公開: {new Date(article.publishedAt).toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                )}
+                {article.updatedAt && (
+                  <span>最終更新: {new Date(article.updatedAt).toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                )}
+              </div>
+            )}
             <div className="my-8 h-px bg-gray-100" />
             <BodyRenderer body={article.body} eventsByTag={eventsByTag} circles={circles} category={article.category} ownCirclesByCode={ownCirclesByCode} />
           </div>

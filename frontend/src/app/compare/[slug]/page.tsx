@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { api, Competitor, CompetitorFeatureCategory, FeatureStatus } from '@/lib/api';
 import FeeSimulator from '@/components/FeeSimulator';
+import { SITE_URL } from '@/lib/config';
 
 export const revalidate = 86400;
 
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description: desc,
       openGraph: { title, description: desc, type: 'article' },
-      alternates: { canonical: `/compare/${slug}` },
+      alternates: { canonical: `${SITE_URL}/compare/${slug}` },
     };
   } catch {
     return { title: '比較ページ | 放課後ばすけ' };

@@ -135,6 +135,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const discoveryLocked = process.env.NEXT_PUBLIC_DISCOVERY_LOCKED === 'true';
   const staticPages: MetadataRoute.Sitemap = [
     { url: SITE_URL, changeFrequency: 'daily', priority: 1, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${SITE_URL}/find`, changeFrequency: 'daily' as const, priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
     ...(!discoveryLocked
       ? [
           { url: `${SITE_URL}/events/meetup`, changeFrequency: 'daily' as const, priority: 0.85, lastModified: STATIC_LAST_MODIFIED },

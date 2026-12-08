@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { api, Competitor } from '@/lib/api';
 import FeeSimulator from '@/components/FeeSimulator';
 import { extractEventAdvanceFees } from '@/lib/competitor-fees';
+import { SITE_URL } from '@/lib/config';
 
 export const revalidate = 86400;
 
@@ -27,9 +28,9 @@ export async function generateMetadata(): Promise<Metadata> {
       title: '交流会管理サービス比較【放課後ばすけ vs 12社】料金・機能・手数料',
       description: '放課後ばすけと主要競合12社を機能・料金・決済手数料で徹底比較します。',
       type: 'website',
-      url: '/compare',
+      url: `${SITE_URL}/compare`,
     },
-    alternates: { canonical: '/compare' },
+    alternates: { canonical: `${SITE_URL}/compare` },
   };
 }
 
