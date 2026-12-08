@@ -326,14 +326,14 @@ export async function generateMetadata({
     : isComiu
       ? 'サークルのホームページを無料作成｜集客・LINE予約・会員管理ならCOMIU'
       : isFone
-        ? '新宿の学生・20代イベントコミュニティ f→one（フィフティーワン）'
+        ? 'F-ONE | 東京唯一の社会人×学生インカレサークル'
         : buildAutoSeoTitle(tenantName, seoProfile));
   const description = page.seoDescription || (isBell
     ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。'
     : isComiu
       ? 'COMIUはサークル・コミュニティのホームページを無料作成し、LINE予約・オンライン決済・自動リマインド・会員管理をまとめて管理できる運営SaaSです。スポーツ・趣味・社会人サークルのメンバー募集・集客・出欠管理に対応。初期費用¥0。'
       : isFone
-        ? 'f→oneは、新宿を中心に池袋・渋谷などで月約8回イベントを開催する、学生・20代のイベントコミュニティです。交流パーティー、スポーツ大会、ポーカー大会など、1人参加も大歓迎。参加費1,000円〜5,000円。'
+        ? 'F-ONEは東京で活動する社会人と学生が混ざるインカレコミュニティです。交流パーティー・スポーツ・ポーカーなど月複数回開催。一人参加・初参加大歓迎、18歳以上なら学生・社会人・性別問わず参加OK。参加費1,000〜5,000円。公式LINEで最新イベント情報を配信中。'
         : buildAutoSeoDescription(tenantName, seoProfile));
   const image = isComiu
     ? `${SITE_URL}/comiu-ogp.png`
