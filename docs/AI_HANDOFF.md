@@ -22,14 +22,28 @@ or finishing.
 - BELL団体紹介 `/clubs/11221185/bell` sr-only 9件: BUG 0件 ✓
 - 下書きイベント直接URL→404: 本番DBに draft が存在しない（3件の draft 化は承認待ち）ため実測未実施。コードは unit 8/8・integration 13/13 で検証済み。
 
-### 差分D・E・E2・F: push承認待ち（2026-12-08 ローカル確認済み）
+### 差分D・E・E2・F: 本番デプロイ完了（2026-12-08）
 
-| commit | 内容 | push状態 |
-|--------|------|----------|
-| `cc5ded6f` | 差分D: ブログ詳細・イベント詳細の502→誤404修正 | **未push** |
-| `7c6927e7` | 差分E: 公開済み団体紹介URLへのリンク統一（バック+フロント） | **未push** |
-| `811c0931` | 差分F: イベント詳細JSON-LDのorganizer.url修正 | **未push** |
-| *(未コミット)* | 差分E2: 単一テナントAPIのpages sort統一（updatedAt:desc→createdAt:asc） | **未コミット** |
+| commit | 内容 | Railway |
+|--------|------|---------|
+| `cc5ded6f` | 差分D: ブログ詳細・イベント詳細の502→誤404修正 | SUCCESS ✓ |
+| `7c6927e7` | 差分E: 公開済み団体紹介URLへのリンク統一（バック+フロント） | SUCCESS ✓ |
+| `811c0931` | 差分F: イベント詳細JSON-LDのorganizer.url修正 | SUCCESS ✓ |
+| `ed3c11d2` | 差分E2: 単一テナントAPIのpages sort統一（updatedAt:desc→createdAt:asc） | SUCCESS ✓ |
+
+**バックエンド deployment ID: `16f2e769`**
+
+**本番確認結果（2026-12-08 実測）:**
+- `/api/public/tenants` BELL pages: `[{"slug":"bell"}]` ✓
+- `/api/public/tenants/11221185` pages[0].slug: `"bell"` ✓
+- COMIUトップ BELL団体カード → `/clubs/11221185/bell` ✓（1件、`/e/11221185` as href: 0件）
+- `/find` BELL リンク → `/clubs/11221185/bell` ✓
+- イベント詳細 JSON-LD `organizer.url` → `https://comiu.link/clubs/11221185/bell` ✓
+- 公開紹介なし団体（code=53992806）→ `/e/53992806` フォールバック ✓
+- `/e/11221185`（BELL予約一覧）→ HTTP 200 ✓
+- `/e/11221185/ea856557-...`（BELLイベント詳細）→ HTTP 200 ✓
+
+**ISR 備考**: フロントビルド時に旧バックエンドのキャッシュが先行したため、デプロイ直後は `/e/11221185` が残存。revalidate=60 後の2回目リクエストで `/clubs/11221185/bell` に更新済み。
 
 **差分D 実測結果（next dev + mock502）:**
 
@@ -64,7 +78,7 @@ or finishing.
 - 本番APIにまだ`pages`フィールドなし（バックエンドが未デプロイのため）
 - **BELLでの動作確認（`/clubs/11221185/bell`）はpush・デプロイ後に本番で確認**
 
-**差分E2 変更内容（未コミット）:**
+**差分E2 変更内容（`ed3c11d2`）:**
 - バックエンド `public.controller.ts` `getTenantByCode`: `publicPages.orderBy` を `updatedAt:desc` → `createdAt:asc` に変更
 - 目的: 一覧API（差分E）と単一API（差分F経由）が同じ公開ページを `pages[0]` として返すよう統一
 - 効果: 通常の本文編集（updatedAt更新）で正規紹介先が変わらなくなる
@@ -75,8 +89,7 @@ or finishing.
 - `tenantSlug`は`fetchTenantStyling`（単一テナントAPI・差分E2適用後はcreatedAt:asc順）から取得
 
 **差分F 確認状態:**
-- コードレビュー済み ✓
-- 差分Eのデータ（`pages`フィールド）と差分E2（sort統一）に依存、push後に本番で確認
+- 本番実測済み ✓: JSON-LD `organizer.url` = `https://comiu.link/clubs/11221185/bell` 確認
 
 **CMS 3件対応（承認済み・未実施）:**
 - F-ONEテストイベント `900ae2b9` → `status = 'draft'`
