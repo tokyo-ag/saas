@@ -22,7 +22,22 @@ or finishing.
 - BELL団体紹介 `/clubs/11221185/bell` sr-only 9件: BUG 0件 ✓
 - 下書きイベント直接URL→404: 本番DBに draft が存在しない（3件の draft 化は承認待ち）ため実測未実施。コードは unit 8/8・integration 13/13 で検証済み。
 
-### 差分C: API障害時の誤404・noindex修正（全テスト通過・push承認待ち）
+### 差分C + /compare修正: 本番デプロイ完了（2026-12-08 17:58 JST）
+
+| commit | 内容 | Railway デプロイID | 結果 |
+|--------|------|-------------------|------|
+| `a3dd821c` | 差分C: API障害時の誤404・noindex修正 | `23ee5763`（フロント）/ `edb6f9d8`（バック） | SUCCESS ✓ |
+| `2c8eed94` | /compare: Array.isArrayガードでプリレンダーエラー修正 | 同上 | SUCCESS ✓ |
+| `9104fcbc` | docs: AI_HANDOFF更新 | 同上 | SUCCESS ✓ |
+| `31280798` | docs: AI_HANDOFF更新 | 同上 | SUCCESS ✓ |
+
+**本番確認結果（2026-12-08 実測）:**
+- `/e/11221185`（BELL予約一覧）→ HTTP 200 ✓
+- `/clubs/11221185/bell`（BELL団体紹介）→ HTTP 200 ✓
+- `/compare` → HTTP 200、`noindex,nofollow`、「比較データを準備中」（本番APIが競合0件のため想定通り）✓
+- 1件ケース（カード表示・index可）: **コードレビュー済み・HTTP未実測**（比較記事を公開した際に実確認）
+
+### 差分C: API障害時の誤404・noindex修正（本番反映済み）
 
 - **不具合**: バックエンドが一時的に 502/タイムアウト/接続拒否になった場合、公開ページが HTTP 404・`noindex` になっていた
 - **影響ページ**: `/e/[tenantCode]`（予約一覧）・`/clubs/[tenantCode]/[slug]`（団体紹介）
@@ -92,9 +107,9 @@ or finishing.
 - BELLブログ内部資料 `ae5c5d5f...`（先頭8桁）→ `status = 'draft'`（承認済み・本番未反映）。完全 UUID は `SELECT id FROM events WHERE id LIKE 'ae5c5d5f%'` で取得要
 - 特商法ページ（`/tokushouhou/[code]`）全件 404: business_info データ入力が必要
 - ブログ詳細の 502→404 修正（差分D 相当、スコープ未確定）
-- 差分C `a3dd821c` + compare修正 `2c8eed94` push 承認（2コミット同一デプロイ必須）
-- 差分C デプロイ後の下書きイベント実URL 404 確認（UUID 判明後）
-- /compare `2c8eed94` のコミット別途ユーザー判断
+- ~~差分C `a3dd821c` + compare修正 `2c8eed94` push 承認（2コミット同一デプロイ必須）~~ **完了 2026-12-08**
+- 差分C デプロイ後の下書きイベント実URL 404 確認（UUID 判明後、3件のdraft化本番未反映）
+- /compare 公開済み1件ケース: コードレビュー済み・HTTP未実測（比較記事公開時に確認）
 
 ### 差分A: 料金表示バグ修正（全テスト通過・push承認待ち）
 
