@@ -274,7 +274,11 @@ function buildJsonLd(event: EventDetail, tenantSlug: string | undefined) {
           '@type': 'Organization',
           name: event.tenantName,
           ...(event.tenantCode
-            ? { url: `${SITE_URL}/clubs/${event.tenantCode}` }
+            ? {
+                url: tenantSlug
+                  ? `${SITE_URL}/clubs/${event.tenantCode}/${tenantSlug}`
+                  : `${SITE_URL}/e/${event.tenantCode}`,
+              }
             : {}),
         },
         url: eventUrl,
