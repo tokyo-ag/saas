@@ -846,6 +846,8 @@ export const api = {
   businessInfo: {
     get: () => request<BusinessInfo | null>('/admin/business-info'),
     upsert: (data: UpsertBusinessInfoInput) => request<BusinessInfo>('/admin/business-info', { method: 'PUT', body: JSON.stringify(data) }),
+    updateVisibility: (data: { representativeNamePublic: boolean; addressPublic: boolean; phonePublic: boolean }) =>
+      request<BusinessInfo>('/admin/business-info/visibility', { method: 'PATCH', body: JSON.stringify(data) }),
     getPublic: (tenantCode: string) => request<PublicBusinessInfo>(`/public/business-info/${tenantCode}`),
   },
 };

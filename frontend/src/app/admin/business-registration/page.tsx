@@ -70,28 +70,40 @@ function VisibilityToggle({
 export default function BusinessRegistrationPage() {
   const [form, setForm] = useState<UpsertBusinessInfoInput>(emptyForm);
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [hasExistingRecord, setHasExistingRecord] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const [visibilitySaving, setVisibilitySaving] = useState(false);
+  const [visibilitySaved, setVisibilitySaved] = useState(false);
+  const [visibilityError, setVisibilityError] = useState('');
+  // 公開設定は独立したstateで管理（フォームのrequiredバリデーションから分離）
+  const [visibility, setVisibility] = useState({
+    representativeNamePublic: true,
+    addressPublic: true,
+    phonePublic: true,
+  });
 
   useEffect(() => {
     api.tenant.get().then(setTenant).catch(() => {});
     api.businessInfo.get().then((data) => {
       if (data) {
+        setHasExistingRecord(true);
         const { id: _id, tenantId: _tid, createdAt: _c, updatedAt: _u, ...rest } = data as typeof data & { id: string; tenantId: string; createdAt: string; updatedAt: string };
         void _id; void _tid; void _c; void _u;
         setForm(rest);
+        // 公開設定を既存データから読み込む
+        setVisibility({
+          representativeNamePublic: rest.representativeNamePublic !== false,
+          addressPublic: rest.addressPublic !== false,
+          phonePublic: rest.phonePublic !== false,
+        });
       }
     }).catch(() => {});
   }, []);
 
   function update(field: keyof UpsertBusinessInfoInput, value: string | null) {
     setForm((prev) => ({ ...prev, [field]: value || null }));
-    setSaved(false);
-  }
-
-  function updateBool(field: keyof UpsertBusinessInfoInput, value: boolean) {
-    setForm((prev) => ({ ...prev, [field]: value }));
     setSaved(false);
   }
 
@@ -102,13 +114,12 @@ export default function BusinessRegistrationPage() {
     if (!form.address1.trim()) { setError('住所は必須です'); return; }
     if (!form.phone.trim()) { setError('電話番号は必須です'); return; }
     if (!form.email.trim()) { setError('メールアドレスは必須です'); return; }
-    const hasUndisclosed = form.representativeNamePublic === false || form.addressPublic === false || form.phonePublic === false;
-    if (hasUndisclosed && !form.email.trim()) { setError('非公開項目がある場合、開示請求の窓口となるメールアドレスを登録してください'); return; }
     if (!form.serviceDescription.trim()) { setError('サービス内容は必須です'); return; }
     setSaving(true);
     setError('');
     try {
       await api.businessInfo.upsert(form);
+      setHasExistingRecord(true);
       // 特商法ページのISRキャッシュをオンデマンド再検証
       if (tenant?.code) {
         await fetch('/api/revalidate-tokushouhou', {
@@ -122,6 +133,28 @@ export default function BusinessRegistrationPage() {
       setError((e as Error)?.message ?? '保存に失敗しました');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleVisibilitySave() {
+    setVisibilityError('');
+    setVisibilitySaved(false);
+    setVisibilitySaving(true);
+    try {
+      await api.businessInfo.updateVisibility(visibility);
+      // 特商法ページのISRキャッシュを再検証
+      if (tenant?.code) {
+        await fetch('/api/revalidate-tokushouhou', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tenantCode: tenant.code }),
+        }).catch(() => {});
+      }
+      setVisibilitySaved(true);
+    } catch (e: unknown) {
+      setVisibilityError((e as Error)?.message ?? '保存に失敗しました');
+    } finally {
+      setVisibilitySaving(false);
     }
   }
 
@@ -203,11 +236,6 @@ export default function BusinessRegistrationPage() {
               placeholder="例: 山田 太郎"
               required
             />
-            <VisibilityToggle
-              label="代表者名を特商法ページに公開する"
-              checked={form.representativeNamePublic !== false}
-              onChange={(v) => updateBool('representativeNamePublic', v)}
-            />
           </div>
         </fieldset>
 
@@ -246,11 +274,6 @@ export default function BusinessRegistrationPage() {
               placeholder="例: 渋谷区道玄坂1-2-3"
               required
             />
-            <VisibilityToggle
-              label="所在地を特商法ページに公開する"
-              checked={form.addressPublic !== false}
-              onChange={(v) => updateBool('addressPublic', v)}
-            />
           </div>
 
           <div>
@@ -271,11 +294,6 @@ export default function BusinessRegistrationPage() {
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               placeholder="03-1234-5678"
               required
-            />
-            <VisibilityToggle
-              label="電話番号を特商法ページに公開する"
-              checked={form.phonePublic !== false}
-              onChange={(v) => updateBool('phonePublic', v)}
             />
           </div>
 
@@ -360,6 +378,58 @@ export default function BusinessRegistrationPage() {
           </button>
         </div>
       </form>
+
+      {/* 公開設定：フォームのrequiredバリデーションから完全に分離 */}
+      <div className="rounded-xl border border-gray-200 bg-white p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-900">特商法ページ 公開設定</h2>
+          <p className="mt-1 text-xs text-gray-500">
+            OFFにした項目は「請求があった場合、遅滞なく開示いたします。」と表示されます。
+          </p>
+        </div>
+
+        {!hasExistingRecord && (
+          <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            事業者情報を先に登録してください。登録後に公開設定を保存できます。
+          </p>
+        )}
+
+        <div className="space-y-3">
+          <VisibilityToggle
+            label="代表者名を公開する"
+            checked={visibility.representativeNamePublic}
+            onChange={(v) => setVisibility((prev) => ({ ...prev, representativeNamePublic: v }))}
+          />
+          <VisibilityToggle
+            label="所在地を公開する"
+            checked={visibility.addressPublic}
+            onChange={(v) => setVisibility((prev) => ({ ...prev, addressPublic: v }))}
+          />
+          <VisibilityToggle
+            label="電話番号を公開する"
+            checked={visibility.phonePublic}
+            onChange={(v) => setVisibility((prev) => ({ ...prev, phonePublic: v }))}
+          />
+        </div>
+
+        {visibilityError && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{visibilityError}</div>
+        )}
+        {visibilitySaved && (
+          <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-700">公開設定を保存しました</div>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={visibilitySaving || !hasExistingRecord}
+            onClick={handleVisibilitySave}
+            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-60"
+          >
+            {visibilitySaving ? '保存中...' : '公開設定を保存'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

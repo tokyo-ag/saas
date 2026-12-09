@@ -2,13 +2,14 @@ import {
   Controller,
   Get,
   Put,
+  Patch,
   Body,
   Param,
   UseGuards,
   Request,
 } from '@nestjs/common';
 import { BusinessInfoService } from './business-info.service';
-import type { UpsertBusinessInfoDto } from './business-info.service';
+import type { UpsertBusinessInfoDto, UpdateVisibilityDto } from './business-info.service';
 import { AdminGuard } from '../auth/admin.guard';
 
 @Controller()
@@ -25,6 +26,12 @@ export class BusinessInfoController {
   @UseGuards(AdminGuard)
   upsert(@Request() req: any, @Body() dto: UpsertBusinessInfoDto) {
     return this.service.upsert(req.user.tenantId, dto);
+  }
+
+  @Patch('admin/business-info/visibility')
+  @UseGuards(AdminGuard)
+  updateVisibility(@Request() req: any, @Body() dto: UpdateVisibilityDto) {
+    return this.service.updateVisibility(req.user.tenantId, dto);
   }
 
   @Get('public/business-info/:tenantCode')

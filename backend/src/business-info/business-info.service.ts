@@ -22,6 +22,12 @@ export interface UpsertBusinessInfoDto {
   phonePublic?: boolean;
 }
 
+export interface UpdateVisibilityDto {
+  representativeNamePublic: boolean;
+  addressPublic: boolean;
+  phonePublic: boolean;
+}
+
 @Injectable()
 export class BusinessInfoService {
   constructor(private prisma: PrismaService) {}
@@ -52,6 +58,33 @@ export class BusinessInfoService {
       where: { tenantId },
       create: { tenantId, ...dto },
       update: { ...dto },
+    });
+  }
+
+  async updateVisibility(tenantId: string, dto: UpdateVisibilityDto) {
+    await this.assertPro(tenantId);
+    const existing = await this.prisma.businessInfo.findUnique({ where: { tenantId } });
+    if (!existing) {
+      throw new BadRequestException(
+        '公開設定を保存するには、先に事業者情報を登録してください',
+      );
+    }
+    // 非公開設定時はメールアドレスが登録済みであることを確認（開示請求窓口として）
+    const hasUndisclosed = dto.representativeNamePublic === false
+      || dto.addressPublic === false
+      || dto.phonePublic === false;
+    if (hasUndisclosed && !existing.email?.trim()) {
+      throw new BadRequestException(
+        '非公開項目がある場合、開示請求の窓口となるメールアドレスを登録してください',
+      );
+    }
+    return this.prisma.businessInfo.update({
+      where: { tenantId },
+      data: {
+        representativeNamePublic: dto.representativeNamePublic,
+        addressPublic: dto.addressPublic,
+        phonePublic: dto.phonePublic,
+      },
     });
   }
 
