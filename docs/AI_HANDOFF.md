@@ -6,7 +6,20 @@ or finishing.
 
 ## Current objective
 
-**COMIU特商法キャッシュ対策 実装完了・デプロイ承認待ち（2026-12-10 commit 822851a0）**
+**特商法キャッシュ対策 完了・稼働中（2026-12-10）**
+
+### 正常稼働基準点（2026-12-10 更新）
+
+| 項目 | 値 |
+|------|-----|
+| Commit | `20f88ef3` |
+| Backend Deployment | `d788efa3`（saas / `1f084a41`） |
+| 旧 Backend Deployment | `60383de3` |
+| フロントエンド | `comiu.link` ✅ Online |
+
+---
+
+**COMIU特商法キャッシュ対策 実装完了・デプロイ済み（2026-12-10 commit 822851a0）**
 
 ### COMIU特商法キャッシュ対策（2026-12-10 commit c0a53f23 + 822851a0）
 
