@@ -28,6 +28,12 @@ export class BusinessInfoController {
     return this.service.upsert(req.user.tenantId, dto);
   }
 
+  @Get('admin/business-info/visibility')
+  @UseGuards(AdminGuard)
+  getVisibility(@Request() req: any) {
+    return this.service.getVisibility(req.user.tenantId);
+  }
+
   @Patch('admin/business-info/visibility')
   @UseGuards(AdminGuard)
   updateVisibility(@Request() req: any, @Body() dto: UpdateVisibilityDto) {
@@ -37,5 +43,10 @@ export class BusinessInfoController {
   @Get('public/business-info/:tenantCode')
   findPublic(@Param('tenantCode') tenantCode: string) {
     return this.service.findPublic(tenantCode);
+  }
+
+  @Get('public/operator-info')
+  getPublicOperatorInfo() {
+    return this.service.getPublicOperatorInfo();
   }
 }

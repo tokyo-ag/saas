@@ -365,4 +365,23 @@ export class SuperadminController {
   listTenantTosConsents(@Param('tenantId') tenantId: string) {
     return this.payTos.listTenantConsents(tenantId);
   }
+
+  // ── COMIU運営元事業者情報 ──────────────────────────────────────────────────
+
+  @Get('operator-info')
+  getOperatorInfo() {
+    return this.service.getOperatorInfo();
+  }
+
+  @Put('operator-info')
+  updateOperatorInfo(@Body() body: {
+    operatorName?: string;
+    operatorPhone?: string;
+    inquiryEmail?: string;
+    operatorNamePublic?: boolean;
+    addressPublic?: boolean;
+    phonePublic?: boolean;
+  }) {
+    return this.service.updateOperatorInfo(body);
+  }
 }

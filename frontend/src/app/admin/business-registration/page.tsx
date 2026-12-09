@@ -86,17 +86,23 @@ export default function BusinessRegistrationPage() {
 
   useEffect(() => {
     api.tenant.get().then(setTenant).catch(() => {});
-    api.businessInfo.get().then((data) => {
+    // 事業者情報とTenantの公開設定を並行取得
+    Promise.all([
+      api.businessInfo.get(),
+      api.businessInfo.getVisibility(),
+    ]).then(([data, vis]) => {
       if (data) {
         setHasExistingRecord(true);
         const { id: _id, tenantId: _tid, createdAt: _c, updatedAt: _u, ...rest } = data as typeof data & { id: string; tenantId: string; createdAt: string; updatedAt: string };
         void _id; void _tid; void _c; void _u;
         setForm(rest);
-        // 公開設定を既存データから読み込む
+      }
+      // 公開設定はTenantから取得（BusinessInfo未登録でも読める）
+      if (vis) {
         setVisibility({
-          representativeNamePublic: rest.representativeNamePublic !== false,
-          addressPublic: rest.addressPublic !== false,
-          phonePublic: rest.phonePublic !== false,
+          representativeNamePublic: vis.representativeNamePublic,
+          addressPublic: vis.addressPublic,
+          phonePublic: vis.phonePublic,
         });
       }
     }).catch(() => {});
@@ -390,7 +396,7 @@ export default function BusinessRegistrationPage() {
 
         {!hasExistingRecord && (
           <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            事業者情報を先に登録してください。登録後に公開設定を保存できます。
+            事業者情報未登録でも「すべて公開」の設定は保存できます。非公開にする場合は先に事業者情報（メールアドレス含む）を登録してください。
           </p>
         )}
 
@@ -422,7 +428,7 @@ export default function BusinessRegistrationPage() {
         <div className="flex justify-end">
           <button
             type="button"
-            disabled={visibilitySaving || !hasExistingRecord}
+            disabled={visibilitySaving}
             onClick={handleVisibilitySave}
             className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-60"
           >

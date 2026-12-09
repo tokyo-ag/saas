@@ -16,7 +16,7 @@ export const SITE_URL = withoutTrailingSlash(
 );
 
 export const SUPPORT_EMAIL =
-  envOr('NEXT_PUBLIC_SUPPORT_EMAIL', 'comiunoreply@gmail.com');
+  envOr('NEXT_PUBLIC_SUPPORT_EMAIL', '');
 
 export const OFFICIAL_LINE_URL =
   envOr('NEXT_PUBLIC_OFFICIAL_LINE_URL', 'https://lin.ee/oLnMgPkA');

@@ -713,6 +713,9 @@ export const api = {
       request<CompetitorFeatureDefinition>(`/superadmin/feature-definitions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     deleteFeatureDefinition: (id: string) =>
       request<{ ok: boolean }>(`/superadmin/feature-definitions/${id}`, { method: 'DELETE' }),
+    getOperatorInfo: () => request<OperatorInfo>('/superadmin/operator-info'),
+    updateOperatorInfo: (data: OperatorInfoInput) =>
+      request<OperatorInfo>('/superadmin/operator-info', { method: 'PUT', body: JSON.stringify(data) }),
   },
   comiuPay: {
     listLinks: () => request<PaymentLink[]>('/admin/comiu-pay/links'),
@@ -846,9 +849,11 @@ export const api = {
   businessInfo: {
     get: () => request<BusinessInfo | null>('/admin/business-info'),
     upsert: (data: UpsertBusinessInfoInput) => request<BusinessInfo>('/admin/business-info', { method: 'PUT', body: JSON.stringify(data) }),
+    getVisibility: () => request<VisibilityStatus>('/admin/business-info/visibility'),
     updateVisibility: (data: { representativeNamePublic: boolean; addressPublic: boolean; phonePublic: boolean }) =>
-      request<BusinessInfo>('/admin/business-info/visibility', { method: 'PATCH', body: JSON.stringify(data) }),
+      request<VisibilityStatus>('/admin/business-info/visibility', { method: 'PATCH', body: JSON.stringify(data) }),
     getPublic: (tenantCode: string) => request<PublicBusinessInfo>(`/public/business-info/${tenantCode}`),
+    getPublicOperatorInfo: () => request<PublicOperatorInfo | null>('/public/operator-info'),
   },
 };
 
@@ -997,6 +1002,41 @@ export interface ErrorLog {
   message: string;
   stack?: string | null;
   createdAt: string;
+}
+
+export interface VisibilityStatus {
+  representativeNamePublic: boolean;
+  addressPublic: boolean;
+  phonePublic: boolean;
+  hasBusinessInfo: boolean;
+}
+
+export interface OperatorInfo {
+  operatorName: string | null;
+  operatorPhone: string | null;
+  inquiryEmail: string | null;
+  operatorNamePublic: boolean;
+  operatorAddressPublic: boolean;
+  operatorPhonePublic: boolean;
+}
+
+export interface OperatorInfoInput {
+  operatorName?: string | null;
+  operatorPhone?: string | null;
+  inquiryEmail?: string | null;
+  operatorNamePublic?: boolean;
+  operatorAddressPublic?: boolean;
+  operatorPhonePublic?: boolean;
+}
+
+export interface PublicOperatorInfo {
+  operatorName: string | null;
+  operatorPhone: string | null;
+  inquiryEmail: string | null;
+  operatorNamePublic: boolean;
+  addressPublic: boolean;
+  phonePublic: boolean;
+  hasUndisclosedItems: boolean;
 }
 
 export interface OfficialSiteSettings {

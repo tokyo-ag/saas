@@ -1199,4 +1199,78 @@ export class SuperadminService implements OnApplicationBootstrap {
     }
     return { total: pages.length, updated };
   }
+
+  // ── COMIU運営元事業者情報 ──────────────────────────────────────────────────
+
+  private readonly DISCLOSURE = '請求があった場合、遅滞なく開示いたします。';
+
+  async getOperatorInfo() {
+    const row = await this.prisma.$queryRaw<Array<{
+      operator_name: string | null;
+      operator_phone: string | null;
+      inquiry_email: string | null;
+      operator_name_public: boolean;
+      address_public: boolean;
+      phone_public: boolean;
+    }>>(Prisma.sql`
+      SELECT operator_name, operator_phone, inquiry_email,
+             operator_name_public, address_public, phone_public
+      FROM official_site_settings WHERE id = 'default' LIMIT 1
+    `);
+    if (!row[0]) await this.getOfficialSite(); // レコード初期化
+    const r = row[0] ?? { operator_name: null, operator_phone: null, inquiry_email: null,
+      operator_name_public: true, address_public: true, phone_public: true };
+    return {
+      operatorName: r.operator_name,
+      operatorPhone: r.operator_phone,
+      inquiryEmail: r.inquiry_email,
+      operatorNamePublic: r.operator_name_public,
+      addressPublic: r.address_public,
+      phonePublic: r.phone_public,
+    };
+  }
+
+  async updateOperatorInfo(dto: {
+    operatorName?: string;
+    operatorPhone?: string;
+    inquiryEmail?: string;
+    operatorNamePublic?: boolean;
+    addressPublic?: boolean;
+    phonePublic?: boolean;
+  }) {
+    await this.getOfficialSite(); // レコード確保
+    const hasUndisclosed = dto.operatorNamePublic === false
+      || dto.addressPublic === false
+      || dto.phonePublic === false;
+    if (hasUndisclosed && !dto.inquiryEmail?.trim()) {
+      throw new BadRequestException(
+        '非公開項目がある場合、問い合わせメールアドレスを登録してください',
+      );
+    }
+    await this.prisma.$executeRaw(Prisma.sql`
+      UPDATE official_site_settings SET
+        operator_name        = ${dto.operatorName ?? null},
+        operator_phone       = ${dto.operatorPhone ?? null},
+        inquiry_email        = ${dto.inquiryEmail ?? null},
+        operator_name_public = ${dto.operatorNamePublic ?? true},
+        address_public       = ${dto.addressPublic ?? true},
+        phone_public         = ${dto.phonePublic ?? true},
+        updated_at           = NOW()
+      WHERE id = 'default'
+    `);
+    return this.getOperatorInfo();
+  }
+
+  async getPublicOperatorInfo() {
+    const info = await this.getOperatorInfo();
+    return {
+      operatorName: info.operatorNamePublic ? (info.operatorName ?? null) : this.DISCLOSURE,
+      operatorPhone: info.phonePublic ? (info.operatorPhone ?? null) : this.DISCLOSURE,
+      inquiryEmail: info.inquiryEmail ?? null,
+      operatorNamePublic: info.operatorNamePublic,
+      addressPublic: info.addressPublic,
+      phonePublic: info.phonePublic,
+      hasUndisclosedItems: !info.operatorNamePublic || !info.addressPublic || !info.phonePublic,
+    };
+  }
 }

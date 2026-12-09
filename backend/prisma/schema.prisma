@@ -84,6 +84,11 @@ model Tenant {
   paypayEnabled       Boolean   @default(true) @map("paypay_enabled")
   paypayWanted        Boolean   @default(true) @map("paypay_wanted")
 
+  // 特商法ページ 公開設定（BusinessInfo未登録でも保存可能）
+  representativeNamePublic Boolean @default(true) @map("representative_name_public")
+  addressPublic            Boolean @default(true) @map("address_public")
+  phonePublic              Boolean @default(true) @map("phone_public")
+
   // サブスクリプション加入完了通知
   subscriptionNotifyEnabled      Boolean  @default(false) @map("subscription_notify_enabled")
   subscriptionNotifyTemplate     String?  @map("subscription_notify_template") @db.Text
@@ -221,6 +226,14 @@ model OfficialSiteSetting {
   seoTitle          String?  @map("seo_title") @db.VarChar(160)
   seoDescription    String?  @map("seo_description") @db.VarChar(300)
   updatedAt         DateTime @updatedAt @map("updated_at")
+
+  // COMIU運営元 事業者情報（タスク2）
+  operatorName        String?  @map("operator_name") @db.Text
+  operatorPhone       String?  @map("operator_phone") @db.VarChar(50)
+  inquiryEmail        String?  @map("inquiry_email") @db.VarChar(255)
+  operatorNamePublic  Boolean  @default(true) @map("operator_name_public")
+  operatorAddressPublic Boolean @default(true) @map("address_public")
+  operatorPhonePublic Boolean  @default(true) @map("phone_public")
 
   @@map("official_site_settings")
 }

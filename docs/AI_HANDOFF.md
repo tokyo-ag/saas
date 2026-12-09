@@ -6,6 +6,65 @@ or finishing.
 
 ## Current objective
 
+**特商法公開設定機能 実装完了・デプロイ承認待ち（2026-12-09 commit 2c612758）**
+
+### 特商法ページ 項目別公開設定 実装内容
+
+#### 概要
+CMS事業者登録画面に「事業者氏名・所在地・電話番号」のON/OFFトグルを追加。
+OFFにすると特商法ページに「請求があった場合、遅滞なく開示いたします。」と表示。
+個人事業主（`legalType === 'individual'`）は法令上省略不可のためトグル無効化・常時公開。
+
+#### 変更ファイル
+
+| ファイル | 内容 |
+|---------|------|
+| `backend/prisma/migrations/20261209210000_add_business_info_visibility/migration.sql` | `business_info` テーブルに3列追加（DEFAULT true） |
+| `backend/prisma/schema.prisma` | `BusinessInfo` モデルに `representativeNamePublic` / `addressPublic` / `phonePublic` 追加 |
+| `backend/src/business-info/business-info.service.ts` | `findPublic()` にマスク処理追加、`DISCLOSURE_TEXT` 定数、`hasUndisclosedItems`・`inquiryEmail` を返却 |
+| `frontend/src/lib/api.ts` | `BusinessInfo` / `PublicBusinessInfo` インターフェースに3フラグ・`hasUndisclosedItems`・`inquiryEmail` 追加 |
+| `frontend/src/app/clubs/[tenantCode]/tokushouhou/page.tsx` | 非公開フィールドを開示請求テキストに置換、問い合わせセクション追加 |
+| `frontend/src/app/admin/business-registration/page.tsx` | `VisibilityToggle` コンポーネント追加、3フィールドにトグル設置 |
+
+#### TSC検証結果
+- backend: ✅ エラーなし（`test/functional.e2e-spec.ts` は既存エラー）
+- frontend: ✅ エラーなし
+
+#### デプロイ状態（2026-12-09 完了）
+
+| サービス | Deployment ID | 状態 |
+|---------|---|---|
+| バックエンド（`1f084a41`） | `1aedb0e2` | ✅ Online（マイグレーション適用済み・Nest起動確認） |
+| フロントエンド（`135d5709`） | GitHub連携自動デプロイ | ✅ Online（comiu.link 200確認） |
+
+#### マイグレーション結果
+```
+127 migrations found in prisma/migrations
+Applying migration `20261209210000_add_business_info_visibility`
+All migrations have been successfully applied.
+```
+
+#### 本番動作確認（2026-12-09）
+
+| 確認項目 | 結果 |
+|---------|------|
+| バックエンド起動 | ✅ 9:02 AM Nest application successfully started |
+| マイグレーション適用 | ✅ 20261209210000_add_business_info_visibility 適用済み |
+| 公開API（/public/business-info） | ✅ 未登録時404（情報漏洩なし） |
+| 認証保護（/admin/business-info） | ✅ 401（認証ガード正常） |
+| フロントエンド疎通 | ✅ comiu.link 200 / /admin 307 |
+| 公開イベントAPI | ✅ 既存イベント正常取得 |
+| 特商法ページ（未登録） | ✅ 404（HTML内に個人情報漏洩なし確認） |
+
+#### 注意事項
+- `ADD COLUMN IF NOT EXISTS ... DEFAULT true` → PostgreSQL互換構文（検証済みパターン）
+- 既存データ: 全行デフォルトtrue（既存の表示に変化なし）
+- Stripe/PayPay/決済/LINE通知に一切影響なし
+- 個人事業主の強制公開ロジックは commit 156b1c22 で撤廃済み（消費者庁ガイドライン・Stripe公式ガイドに基づく）
+- 公開設定はCMSからユーザーが操作（CLIによる変更なし）
+
+---
+
 **イベント変更通知機能 バックエンドデプロイ済み・フロントエンドデプロイ承認待ち（2026-12-09）**
 
 ### イベント変更通知機能 実装内容（2026-12-09 commit fcc0dd0d）

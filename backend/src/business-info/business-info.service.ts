@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const DISCLOSURE_TEXT = '請求があった場合、遅滞なく開示いたします。';
@@ -28,6 +29,13 @@ export interface UpdateVisibilityDto {
   phonePublic: boolean;
 }
 
+export interface VisibilityStatus {
+  representativeNamePublic: boolean;
+  addressPublic: boolean;
+  phonePublic: boolean;
+  hasBusinessInfo: boolean;
+}
+
 @Injectable()
 export class BusinessInfoService {
   constructor(private prisma: PrismaService) {}
@@ -41,7 +49,21 @@ export class BusinessInfoService {
 
   async findByTenant(tenantId: string) {
     await this.assertPro(tenantId);
-    return this.prisma.businessInfo.findUnique({ where: { tenantId } });
+    const [info, tenant] = await Promise.all([
+      this.prisma.businessInfo.findUnique({ where: { tenantId } }),
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { representativeNamePublic: true, addressPublic: true, phonePublic: true },
+      }),
+    ]);
+    if (!info) return null;
+    // Tenantの公開設定でBusinessInfoの値を上書き（Tenantが権威ある設定ソース）
+    return {
+      ...info,
+      representativeNamePublic: tenant?.representativeNamePublic ?? info.representativeNamePublic ?? true,
+      addressPublic: tenant?.addressPublic ?? info.addressPublic ?? true,
+      phonePublic: tenant?.phonePublic ?? info.phonePublic ?? true,
+    };
   }
 
   async upsert(tenantId: string, dto: UpsertBusinessInfoDto) {
@@ -61,31 +83,92 @@ export class BusinessInfoService {
     });
   }
 
-  async updateVisibility(tenantId: string, dto: UpdateVisibilityDto) {
+  async getVisibility(tenantId: string): Promise<VisibilityStatus> {
     await this.assertPro(tenantId);
-    const existing = await this.prisma.businessInfo.findUnique({ where: { tenantId } });
-    if (!existing) {
-      throw new BadRequestException(
-        '公開設定を保存するには、先に事業者情報を登録してください',
-      );
-    }
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { representativeNamePublic: true, addressPublic: true, phonePublic: true },
+    });
+    const hasBusinessInfo = !!(await this.prisma.businessInfo.findUnique({
+      where: { tenantId },
+      select: { id: true },
+    }));
+    return {
+      representativeNamePublic: tenant?.representativeNamePublic ?? true,
+      addressPublic: tenant?.addressPublic ?? true,
+      phonePublic: tenant?.phonePublic ?? true,
+      hasBusinessInfo,
+    };
+  }
+
+  async updateVisibility(tenantId: string, dto: UpdateVisibilityDto): Promise<VisibilityStatus> {
+    await this.assertPro(tenantId);
+    const existing = await this.prisma.businessInfo.findUnique({
+      where: { tenantId },
+      select: { email: true },
+    });
     // 非公開設定時はメールアドレスが登録済みであることを確認（開示請求窓口として）
     const hasUndisclosed = dto.representativeNamePublic === false
       || dto.addressPublic === false
       || dto.phonePublic === false;
-    if (hasUndisclosed && !existing.email?.trim()) {
+    if (hasUndisclosed && !existing?.email?.trim()) {
       throw new BadRequestException(
-        '非公開項目がある場合、開示請求の窓口となるメールアドレスを登録してください',
+        '非公開項目がある場合、まず事業者情報（メールアドレス含む）を登録してから公開設定を変更してください',
       );
     }
-    return this.prisma.businessInfo.update({
-      where: { tenantId },
+    // 公開設定はTenantに保存（BusinessInfo未登録でも保存可能）
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
       data: {
         representativeNamePublic: dto.representativeNamePublic,
         addressPublic: dto.addressPublic,
         phonePublic: dto.phonePublic,
       },
     });
+    // BusinessInfoが存在する場合は同期
+    if (existing) {
+      await this.prisma.businessInfo.update({
+        where: { tenantId },
+        data: {
+          representativeNamePublic: dto.representativeNamePublic,
+          addressPublic: dto.addressPublic,
+          phonePublic: dto.phonePublic,
+        },
+      });
+    }
+    return {
+      representativeNamePublic: dto.representativeNamePublic,
+      addressPublic: dto.addressPublic,
+      phonePublic: dto.phonePublic,
+      hasBusinessInfo: !!existing,
+    };
+  }
+
+  async getPublicOperatorInfo() {
+    const DISCLOSURE = DISCLOSURE_TEXT;
+    const rows = await this.prisma.$queryRaw<Array<{
+      operator_name: string | null;
+      operator_phone: string | null;
+      inquiry_email: string | null;
+      operator_name_public: boolean;
+      address_public: boolean;
+      phone_public: boolean;
+    }>>(Prisma.sql`
+      SELECT operator_name, operator_phone, inquiry_email,
+             operator_name_public, address_public, phone_public
+      FROM official_site_settings WHERE id = 'default' LIMIT 1
+    `);
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      operatorName: r.operator_name_public ? (r.operator_name ?? null) : DISCLOSURE,
+      operatorPhone: r.phone_public ? (r.operator_phone ?? null) : DISCLOSURE,
+      inquiryEmail: r.inquiry_email ?? null,
+      operatorNamePublic: r.operator_name_public,
+      addressPublic: r.address_public,
+      phonePublic: r.phone_public,
+      hasUndisclosedItems: !r.operator_name_public || !r.address_public || !r.phone_public,
+    };
   }
 
   async findPublic(tenantCode: string) {
@@ -98,10 +181,11 @@ export class BusinessInfoService {
     }
     const b = tenant.businessInfo;
 
-    // 全事業者形態で公開設定を尊重（個人事業主も消費者庁ガイドラインに基づき省略可）
-    const repPublic = b.representativeNamePublic ?? true;
-    const addrPublic = b.addressPublic ?? true;
-    const phonePublic = b.phonePublic ?? true;
+    // 公開設定はTenant（常に存在）から読む。BusinessInfoの値はフォールバック。
+    // Tenantに保存された値が最新の設定（PATCH /visibility で更新）
+    const repPublic = tenant.representativeNamePublic ?? b.representativeNamePublic ?? true;
+    const addrPublic = tenant.addressPublic ?? b.addressPublic ?? true;
+    const phonePublic = tenant.phonePublic ?? b.phonePublic ?? true;
 
     const comiuPublicUrl = `https://comiu.link/clubs/${tenantCode}`;
     const tokushouhouUrl = `https://comiu.link/clubs/${tenantCode}/tokushouhou`;
