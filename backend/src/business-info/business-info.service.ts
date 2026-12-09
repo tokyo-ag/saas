@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
+const DISCLOSURE_TEXT = '請求があった場合、遅滞なく開示いたします。';
+
 export interface UpsertBusinessInfoDto {
   legalType: string;
   companyName?: string;
@@ -15,6 +17,9 @@ export interface UpsertBusinessInfoDto {
   serviceDescription: string;
   deliveryInfo?: string;
   returnPolicy?: string;
+  representativeNamePublic?: boolean;
+  addressPublic?: boolean;
+  phonePublic?: boolean;
 }
 
 @Injectable()
@@ -51,18 +56,27 @@ export class BusinessInfoService {
       throw new NotFoundException('事業者情報が登録されていません');
     }
     const b = tenant.businessInfo;
-    // COMIUのcanonical URLを自動生成
+    const isIndividual = b.legalType === 'individual';
+
+    // 個人事業主は氏名・住所・電話を省略不可（特商法第11条）
+    const repPublic = isIndividual ? true : (b.representativeNamePublic ?? true);
+    const addrPublic = isIndividual ? true : (b.addressPublic ?? true);
+    const phonePublic = isIndividual ? true : (b.phonePublic ?? true);
+
     const comiuPublicUrl = `https://comiu.link/clubs/${tenantCode}`;
     const tokushouhouUrl = `https://comiu.link/clubs/${tenantCode}/tokushouhou`;
+
     return {
       companyName: b.companyName ?? b.representativeName,
-      representativeName: b.representativeName,
+      // 非公開の場合は開示請求テキストを返す（nullを返さないのでSSR側で条件分岐不要）
+      representativeName: repPublic ? b.representativeName : DISCLOSURE_TEXT,
       legalType: b.legalType,
-      postalCode: b.postalCode,
-      prefecture: b.prefecture,
-      address1: b.address1,
-      address2: b.address2,
-      phone: b.phone,
+      // 住所: 非公開時は全フィールドを開示請求テキストに統一
+      postalCode: addrPublic ? b.postalCode : '',
+      prefecture: addrPublic ? b.prefecture : '',
+      address1: addrPublic ? b.address1 : DISCLOSURE_TEXT,
+      address2: addrPublic ? (b.address2 ?? null) : null,
+      phone: phonePublic ? b.phone : DISCLOSURE_TEXT,
       email: b.email,
       businessCategory: b.businessCategory,
       serviceDescription: b.serviceDescription,
@@ -70,6 +84,12 @@ export class BusinessInfoService {
       tokushouhouUrl,
       deliveryInfo: b.deliveryInfo,
       returnPolicy: b.returnPolicy,
+      // 公開設定フラグ（SSRページのプレビュー用・注意書き表示に使用）
+      representativeNamePublic: repPublic,
+      addressPublic: addrPublic,
+      phonePublic: phonePublic,
+      hasUndisclosedItems: !repPublic || !addrPublic || !phonePublic,
+      inquiryEmail: b.email,
     };
   }
 }

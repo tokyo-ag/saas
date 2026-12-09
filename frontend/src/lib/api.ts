@@ -2508,6 +2508,9 @@ export interface BusinessInfo {
   address2: string | null;
   phone: string;
   email: string;
+  representativeNamePublic?: boolean;
+  addressPublic?: boolean;
+  phonePublic?: boolean;
   businessCategory: string;
   serviceDescription: string;
   deliveryInfo: string | null;
@@ -2534,4 +2537,9 @@ export interface PublicBusinessInfo {
   tokushouhouUrl: string;    // 特商法ページURL（自動生成）
   deliveryInfo: string | null;
   returnPolicy: string | null;
+  representativeNamePublic: boolean;
+  addressPublic: boolean;
+  phonePublic: boolean;
+  hasUndisclosedItems: boolean;
+  inquiryEmail: string;
 }

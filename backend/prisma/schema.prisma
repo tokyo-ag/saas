@@ -1005,10 +1005,13 @@ model BusinessInfo {
   businessCategory  String    @map("business_category") @db.VarChar(100)
   serviceDescription String   @map("service_description") @db.Text
   websiteUrl        String?   @map("website_url") @db.VarChar(500)
-  deliveryInfo      String?   @map("delivery_info") @db.Text
-  returnPolicy      String?   @map("return_policy") @db.Text
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deliveryInfo              String?   @map("delivery_info") @db.Text
+  returnPolicy              String?   @map("return_policy") @db.Text
+  representativeNamePublic  Boolean   @default(true) @map("representative_name_public")
+  addressPublic             Boolean   @default(true) @map("address_public")
+  phonePublic               Boolean   @default(true) @map("phone_public")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 

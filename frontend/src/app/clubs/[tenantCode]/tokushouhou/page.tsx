@@ -44,12 +44,19 @@ export default async function TokushouhouPage(
 
   const isFone = tenantCode === '45801967';
 
+  const DISCLOSURE = '請求があった場合、遅滞なく開示いたします。';
+
+  // 住所の組み立て：address1 が開示請求テキストの場合はそのまま表示
+  const addressValue = info.addressPublic
+    ? `〒${info.postalCode} ${info.prefecture}${info.address1}${info.address2 ? ' ' + info.address2 : ''}`
+    : DISCLOSURE;
+
   const rows: { label: string; value: string | null | undefined }[] = [
     { label: '販売事業者', value: info.companyName ?? info.representativeName },
-    { label: '代表者', value: info.representativeName },
+    { label: '代表者', value: info.representativeNamePublic !== false ? info.representativeName : DISCLOSURE },
     { label: '事業者形態', value: LEGAL_TYPE_LABELS[info.legalType] ?? info.legalType },
-    { label: '所在地', value: `〒${info.postalCode} ${info.prefecture}${info.address1}${info.address2 ? ' ' + info.address2 : ''}` },
-    { label: '電話番号', value: info.phone },
+    { label: '所在地', value: addressValue },
+    { label: '電話番号', value: info.phonePublic !== false ? info.phone : DISCLOSURE },
     { label: 'メールアドレス', value: info.email },
     { label: 'ウェブサイト', value: info.websiteUrl },
     { label: '業種・取扱商品', value: info.businessCategory },
@@ -99,6 +106,25 @@ export default async function TokushouhouPage(
             ) : null)}
           </tbody>
         </table>
+
+        {info.hasUndisclosedItems && (
+          <div className="mt-8 p-4 rounded-lg border text-sm"
+            style={{
+              borderColor: foneStyle ? foneStyle.border : '#E5E7EB',
+              background: foneStyle ? foneStyle.card : '#F9FAFB',
+              color: foneStyle ? foneStyle.text : '#1F2937',
+            }}>
+            <p className="font-semibold mb-1">開示請求について</p>
+            <p className="leading-relaxed mb-2">
+              一部の項目は「請求があった場合、遅滞なく開示いたします。」と記載しています。
+              開示をご希望の方は以下のメールアドレスまでご連絡ください。
+            </p>
+            <p>
+              <span className="text-xs" style={{ color: foneStyle ? foneStyle.sub : '#6B7280' }}>お問い合わせ先: </span>
+              <span>{info.inquiryEmail || info.email}</span>
+            </p>
+          </div>
+        )}
 
         <p className="mt-10 text-xs" style={{ color: foneStyle ? foneStyle.sub : '#9CA3AF' }}>
           本ページの内容は事業者の登録情報をもとに自動生成されています。

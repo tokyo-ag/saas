@@ -31,11 +31,47 @@ const emptyForm: UpsertBusinessInfoInput = {
   address2: null,
   phone: '',
   email: '',
+  representativeNamePublic: true,
+  addressPublic: true,
+  phonePublic: true,
   businessCategory: '',
   serviceDescription: '',
   deliveryInfo: null,
   returnPolicy: null,
 };
+
+function VisibilityToggle({
+  label, checked, onChange, isIndividual,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  isIndividual: boolean;
+}) {
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isIndividual ? true : checked}
+        disabled={isIndividual}
+        onClick={() => !isIndividual && onChange(!checked)}
+        className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors
+          ${isIndividual || checked ? 'bg-blue-600' : 'bg-gray-300'}
+          ${isIndividual ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+      >
+        <span
+          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform
+            ${isIndividual || checked ? 'translate-x-4' : 'translate-x-0'}`}
+        />
+      </button>
+      <span className="text-xs text-gray-500">{label}</span>
+      {isIndividual && (
+        <span className="text-[10px] text-orange-500">個人事業主は法令上省略不可</span>
+      )}
+    </div>
+  );
+}
 
 export default function BusinessRegistrationPage() {
   const [form, setForm] = useState<UpsertBusinessInfoInput>(emptyForm);
@@ -57,6 +93,11 @@ export default function BusinessRegistrationPage() {
 
   function update(field: keyof UpsertBusinessInfoInput, value: string | null) {
     setForm((prev) => ({ ...prev, [field]: value || null }));
+    setSaved(false);
+  }
+
+  function updateBool(field: keyof UpsertBusinessInfoInput, value: boolean) {
+    setForm((prev) => ({ ...prev, [field]: value }));
     setSaved(false);
   }
 
@@ -166,6 +207,12 @@ export default function BusinessRegistrationPage() {
               placeholder="例: 山田 太郎"
               required
             />
+            <VisibilityToggle
+              label="代表者名を特商法ページに公開する"
+              checked={form.representativeNamePublic !== false}
+              onChange={(v) => updateBool('representativeNamePublic', v)}
+              isIndividual={form.legalType === 'individual'}
+            />
           </div>
         </fieldset>
 
@@ -204,6 +251,12 @@ export default function BusinessRegistrationPage() {
               placeholder="例: 渋谷区道玄坂1-2-3"
               required
             />
+            <VisibilityToggle
+              label="所在地を特商法ページに公開する"
+              checked={form.addressPublic !== false}
+              onChange={(v) => updateBool('addressPublic', v)}
+              isIndividual={form.legalType === 'individual'}
+            />
           </div>
 
           <div>
@@ -216,28 +269,33 @@ export default function BusinessRegistrationPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">電話番号 *</label>
-              <input
-                value={form.phone}
-                onChange={(e) => update('phone', e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                placeholder="03-1234-5678"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">メールアドレス *</label>
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => update('email', e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                placeholder="info@example.com"
-                required
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">電話番号 *</label>
+            <input
+              value={form.phone}
+              onChange={(e) => update('phone', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="03-1234-5678"
+              required
+            />
+            <VisibilityToggle
+              label="電話番号を特商法ページに公開する"
+              checked={form.phonePublic !== false}
+              onChange={(v) => updateBool('phonePublic', v)}
+              isIndividual={form.legalType === 'individual'}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">メールアドレス *</label>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => update('email', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="info@example.com"
+              required
+            />
           </div>
 
           {comiuPublicUrl && (
