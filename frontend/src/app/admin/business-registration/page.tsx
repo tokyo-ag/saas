@@ -41,34 +41,28 @@ const emptyForm: UpsertBusinessInfoInput = {
 };
 
 function VisibilityToggle({
-  label, checked, onChange, isIndividual,
+  label, checked, onChange,
 }: {
   label: string;
   checked: boolean;
   onChange: (v: boolean) => void;
-  isIndividual: boolean;
 }) {
   return (
     <div className="mt-2 flex items-center gap-2">
       <button
         type="button"
         role="switch"
-        aria-checked={isIndividual ? true : checked}
-        disabled={isIndividual}
-        onClick={() => !isIndividual && onChange(!checked)}
-        className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors
-          ${isIndividual || checked ? 'bg-blue-600' : 'bg-gray-300'}
-          ${isIndividual ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors
+          ${checked ? 'bg-blue-600' : 'bg-gray-300'}`}
       >
         <span
           className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform
-            ${isIndividual || checked ? 'translate-x-4' : 'translate-x-0'}`}
+            ${checked ? 'translate-x-4' : 'translate-x-0'}`}
         />
       </button>
       <span className="text-xs text-gray-500">{label}</span>
-      {isIndividual && (
-        <span className="text-[10px] text-orange-500">個人事業主は法令上省略不可</span>
-      )}
     </div>
   );
 }
@@ -108,6 +102,8 @@ export default function BusinessRegistrationPage() {
     if (!form.address1.trim()) { setError('住所は必須です'); return; }
     if (!form.phone.trim()) { setError('電話番号は必須です'); return; }
     if (!form.email.trim()) { setError('メールアドレスは必須です'); return; }
+    const hasUndisclosed = form.representativeNamePublic === false || form.addressPublic === false || form.phonePublic === false;
+    if (hasUndisclosed && !form.email.trim()) { setError('非公開項目がある場合、開示請求の窓口となるメールアドレスを登録してください'); return; }
     if (!form.serviceDescription.trim()) { setError('サービス内容は必須です'); return; }
     setSaving(true);
     setError('');
@@ -211,7 +207,6 @@ export default function BusinessRegistrationPage() {
               label="代表者名を特商法ページに公開する"
               checked={form.representativeNamePublic !== false}
               onChange={(v) => updateBool('representativeNamePublic', v)}
-              isIndividual={form.legalType === 'individual'}
             />
           </div>
         </fieldset>
@@ -255,7 +250,6 @@ export default function BusinessRegistrationPage() {
               label="所在地を特商法ページに公開する"
               checked={form.addressPublic !== false}
               onChange={(v) => updateBool('addressPublic', v)}
-              isIndividual={form.legalType === 'individual'}
             />
           </div>
 
@@ -282,7 +276,6 @@ export default function BusinessRegistrationPage() {
               label="電話番号を特商法ページに公開する"
               checked={form.phonePublic !== false}
               onChange={(v) => updateBool('phonePublic', v)}
-              isIndividual={form.legalType === 'individual'}
             />
           </div>
 

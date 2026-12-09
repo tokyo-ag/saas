@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 const DISCLOSURE_TEXT = '請求があった場合、遅滞なく開示いたします。';
@@ -40,6 +40,14 @@ export class BusinessInfoService {
 
   async upsert(tenantId: string, dto: UpsertBusinessInfoDto) {
     await this.assertPro(tenantId);
+    const hasUndisclosed = dto.representativeNamePublic === false
+      || dto.addressPublic === false
+      || dto.phonePublic === false;
+    if (hasUndisclosed && !dto.email?.trim()) {
+      throw new BadRequestException(
+        '非公開項目がある場合、開示請求の窓口となるメールアドレスを登録してください',
+      );
+    }
     return this.prisma.businessInfo.upsert({
       where: { tenantId },
       create: { tenantId, ...dto },
@@ -56,12 +64,11 @@ export class BusinessInfoService {
       throw new NotFoundException('事業者情報が登録されていません');
     }
     const b = tenant.businessInfo;
-    const isIndividual = b.legalType === 'individual';
 
-    // 個人事業主は氏名・住所・電話を省略不可（特商法第11条）
-    const repPublic = isIndividual ? true : (b.representativeNamePublic ?? true);
-    const addrPublic = isIndividual ? true : (b.addressPublic ?? true);
-    const phonePublic = isIndividual ? true : (b.phonePublic ?? true);
+    // 全事業者形態で公開設定を尊重（個人事業主も消費者庁ガイドラインに基づき省略可）
+    const repPublic = b.representativeNamePublic ?? true;
+    const addrPublic = b.addressPublic ?? true;
+    const phonePublic = b.phonePublic ?? true;
 
     const comiuPublicUrl = `https://comiu.link/clubs/${tenantCode}`;
     const tokushouhouUrl = `https://comiu.link/clubs/${tenantCode}/tokushouhou`;
