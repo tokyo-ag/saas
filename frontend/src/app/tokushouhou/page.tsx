@@ -17,7 +17,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 3600;
+// 個人情報保護のため動的レンダリング（キャッシュなし）
+export const dynamic = 'force-dynamic';
 
 const DISCLOSURE = '請求があった場合、遅滞なく開示いたします。';
 
@@ -33,7 +34,7 @@ interface PublicOperatorInfo {
 
 async function fetchOperatorInfo(): Promise<PublicOperatorInfo | null> {
   try {
-    const res = await fetch(`${API_URL}/public/operator-info`, { next: { revalidate: 3600 } });
+    const res = await fetch(`${API_URL}/public/operator-info`, { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
   } catch {

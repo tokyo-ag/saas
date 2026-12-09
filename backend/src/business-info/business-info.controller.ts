@@ -7,6 +7,7 @@ import {
   Param,
   UseGuards,
   Request,
+  Header,
 } from '@nestjs/common';
 import { BusinessInfoService } from './business-info.service';
 import type { UpsertBusinessInfoDto, UpdateVisibilityDto } from './business-info.service';
@@ -41,11 +42,13 @@ export class BusinessInfoController {
   }
 
   @Get('public/business-info/:tenantCode')
+  @Header('Cache-Control', 'no-store, private')
   findPublic(@Param('tenantCode') tenantCode: string) {
     return this.service.findPublic(tenantCode);
   }
 
   @Get('public/operator-info')
+  @Header('Cache-Control', 'no-store, private')
   getPublicOperatorInfo() {
     return this.service.getPublicOperatorInfo();
   }

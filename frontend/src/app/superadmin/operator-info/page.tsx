@@ -107,7 +107,7 @@ export default function OperatorInfoPage() {
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
         )}
         {saved && (
-          <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">保存しました。特商法ページは次回ISRキャッシュ更新（最大1時間）で反映されます。</div>
+          <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">保存しました。特商法ページは次回アクセス時に即時反映されます。</div>
         )}
 
         <div className="space-y-5">

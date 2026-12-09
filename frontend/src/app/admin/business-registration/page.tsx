@@ -126,7 +126,7 @@ export default function BusinessRegistrationPage() {
     try {
       await api.businessInfo.upsert(form);
       setHasExistingRecord(true);
-      // 特商法ページのISRキャッシュをオンデマンド再検証
+      // 念のためNext.jsページキャッシュを再検証（no-store化後は冗長だが保険として維持）
       if (tenant?.code) {
         await fetch('/api/revalidate-tokushouhou', {
           method: 'POST',
@@ -148,7 +148,7 @@ export default function BusinessRegistrationPage() {
     setVisibilitySaving(true);
     try {
       await api.businessInfo.updateVisibility(visibility);
-      // 特商法ページのISRキャッシュを再検証
+      // 念のためNext.jsページキャッシュを再検証（no-store化後は冗長だが保険として維持）
       if (tenant?.code) {
         await fetch('/api/revalidate-tokushouhou', {
           method: 'POST',
