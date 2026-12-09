@@ -101,8 +101,13 @@ export class WebhookService {
           }
         } else if (event.type === 'postback' && event.source.type === 'user') {
           const lineUserId = event.source.userId as string;
-          const data = event.postback?.data as string;
+          let data = event.postback?.data as string;
           const replyToken = event.replyToken as string;
+          // datetimepicker: data="date_pick:{nodeId}" + params.date="YYYY-MM-DD"
+          // paramsの日付値をdataに付加してhandlePostbackEventへ渡す
+          if (data?.startsWith('date_pick:') && event.postback?.params?.date) {
+            data = event.postback.params.date as string;
+          }
           if (tenant.lineChannelAccessToken && this.lineScenario) {
             await this.lineScenario.handlePostbackEvent(
               tenantId, tenant.code ?? '', lineUserId, data, replyToken, tenant.lineChannelAccessToken,

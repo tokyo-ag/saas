@@ -666,6 +666,29 @@ export class LineMessagingService {
     return price === 0 ? '無料' : `${price.toLocaleString('ja-JP')}円`;
   }
 
+  async pushMessages(
+    accessToken: string,
+    lineUserId: string,
+    messages: unknown[],
+  ): Promise<void> {
+    if (!accessToken || !lineUserId) {
+      this.logger.log(`[DEV] LINE未設定のため送信スキップ → to: ${lineUserId || '(不明)'}`);
+      return;
+    }
+    try {
+      const client = this.getClient(accessToken);
+      await client.pushMessage({ to: lineUserId, messages: messages as any });
+      this.logger.log(`LINE push (messages) sent → to: ${lineUserId}`);
+    } catch (err) {
+      const detail =
+        err && typeof err === 'object' && 'body' in err
+          ? JSON.stringify((err as { body: unknown }).body)
+          : String(err);
+      this.logger.error(`LINE push failed to ${lineUserId}: ${err} | body: ${detail}`);
+      throw err;
+    }
+  }
+
   async replyMessage(
     accessToken: string,
     replyToken: string,

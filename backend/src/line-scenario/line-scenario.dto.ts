@@ -66,8 +66,11 @@ export class UpdateLineScenarioDto {
 export interface CustomProfileQuestion {
   id: string;
   label: string;
-  type: 'text' | 'radio' | 'checkbox' | 'select';
+  /** 'date': LINE datetimepicker で日付選択 */
+  type: 'text' | 'radio' | 'checkbox' | 'select' | 'date';
   placeholder?: string;
   options?: string[];
   required: boolean;
+  /** LINE上に表示する質問文。未設定時は label を使用 */
+  lineLabel?: string;
 }

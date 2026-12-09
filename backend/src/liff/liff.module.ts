@@ -6,9 +6,10 @@ import { StripeModule } from '../stripe/stripe.module';
 import { LiffGuard } from '../auth/liff.guard';
 import { EventSocialProofModule } from '../event-social-proof/event-social-proof.module';
 import { AppFeeModule } from '../app-fee/app-fee.module';
+import { LineScenarioModule } from '../line-scenario/line-scenario.module';
 
 @Module({
-  imports: [StripeModule, EventSocialProofModule, AppFeeModule],
+  imports: [StripeModule, EventSocialProofModule, AppFeeModule, LineScenarioModule],
   controllers: [LiffController],
   providers: [LiffService, TenantCodeMiddleware, LiffGuard],
 })

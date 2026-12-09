@@ -50,7 +50,7 @@ describe('WebhookService follow event', () => {
   it('新規フォロワーに友だち追加カードを送信する', async () => {
     const prisma = makePrisma({ memberExists: false });
     const lineMessaging = { sendFollowGreetingFlexCarousel: jest.fn().mockResolvedValue(undefined) };
-    const service = new WebhookService(prisma as never, lineMessaging as never, null);
+    const service = new WebhookService(prisma as never, lineMessaging as never, undefined as any);
 
     await service.handleWebhook('tenant-1', {
       events: [{ type: 'follow', source: { type: 'user', userId: 'U123' } }],
@@ -71,7 +71,7 @@ describe('WebhookService follow event', () => {
   it('既存メンバー（再フォロー・ブロック解除）でもカードを送信する', async () => {
     const prisma = makePrisma({ memberExists: true });
     const lineMessaging = { sendFollowGreetingFlexCarousel: jest.fn().mockResolvedValue(undefined) };
-    const service = new WebhookService(prisma as never, lineMessaging as never, null);
+    const service = new WebhookService(prisma as never, lineMessaging as never, undefined as any);
 
     await service.handleWebhook('tenant-1', {
       events: [{ type: 'follow', source: { type: 'user', userId: 'U123' } }],
@@ -83,7 +83,7 @@ describe('WebhookService follow event', () => {
   it('FONE以外のテナントではカードを送信しない', async () => {
     const prisma = makePrisma({ tenant: makeTenant({ code: '99999999' }), memberExists: false });
     const lineMessaging = { sendFollowGreetingFlexCarousel: jest.fn() };
-    const service = new WebhookService(prisma as never, lineMessaging as never, null);
+    const service = new WebhookService(prisma as never, lineMessaging as never, undefined as any);
 
     await service.handleWebhook('tenant-1', {
       events: [{ type: 'follow', source: { type: 'user', userId: 'U123' } }],
@@ -95,7 +95,7 @@ describe('WebhookService follow event', () => {
   it('対象イベントがなければ送信しない', async () => {
     const prisma = makePrisma({ memberExists: false, featuredEvents: [] });
     const lineMessaging = { sendFollowGreetingFlexCarousel: jest.fn() };
-    const service = new WebhookService(prisma as never, lineMessaging as never, null);
+    const service = new WebhookService(prisma as never, lineMessaging as never, undefined as any);
 
     await service.handleWebhook('tenant-1', {
       events: [{ type: 'follow', source: { type: 'user', userId: 'U123' } }],
@@ -112,7 +112,7 @@ describe('WebhookService follow event', () => {
     const prisma = makePrisma({ memberExists: false });
     prisma.processedWebhookEvent.create = createMock;
     const lineMessaging = { sendFollowGreetingFlexCarousel: jest.fn().mockResolvedValue(undefined) };
-    const service = new WebhookService(prisma as never, lineMessaging as never, null);
+    const service = new WebhookService(prisma as never, lineMessaging as never, undefined as any);
 
     const event = { type: 'follow', source: { type: 'user', userId: 'U123' }, webhookEventId: 'evt-dup-1' };
     await service.handleWebhook('tenant-1', { events: [event] });
@@ -125,7 +125,7 @@ describe('WebhookService follow event', () => {
   it('replyTokenがある場合はカルーセルメソッドに渡される', async () => {
     const prisma = makePrisma({ memberExists: false });
     const lineMessaging = { sendFollowGreetingFlexCarousel: jest.fn().mockResolvedValue(undefined) };
-    const service = new WebhookService(prisma as never, lineMessaging as never, null);
+    const service = new WebhookService(prisma as never, lineMessaging as never, undefined as any);
 
     await service.handleWebhook('tenant-1', {
       events: [{ type: 'follow', source: { type: 'user', userId: 'U123' }, replyToken: 'reply-tok-1' }],
@@ -145,7 +145,7 @@ describe('WebhookService follow event', () => {
     const lineMessaging = {
       sendFollowGreetingFlexCarousel: jest.fn().mockRejectedValue(new Error('LINE API error')),
     };
-    const service = new WebhookService(prisma as never, lineMessaging as never, null);
+    const service = new WebhookService(prisma as never, lineMessaging as never, undefined as any);
 
     await expect(
       service.handleWebhook('tenant-1', {

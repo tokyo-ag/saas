@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
 import type {
@@ -152,10 +152,17 @@ export class LineScenarioService {
     });
 
     if (activeSession) {
-      // checkbox専用Postbackの処理
+      // checkbox専用Postbackの処理（旧inline checkbox後方互換）
       const checkboxOp = this.parseCheckboxPostback(data);
       if (checkboxOp) {
         await this.processCheckboxPostback(activeSession, checkboxOp, replyToken, accessToken, lineUserId, tenantId);
+        return;
+      }
+      // datetimepicker: "date_pick:{nodeId}" → 日付値はevent.postback.paramsから来るが
+      // LINE SDK経由ではdataに日付が付加されないため、params利用が必要。
+      // ここではdataをそのまま渡す（webhook.service.tsでparamsを付加する必要あり）
+      if (data.startsWith('date_pick:')) {
+        // date_pick:{nodeId} だけで来た場合はno-op（paramsなしの誤発火）
         return;
       }
       await this.processSessionAnswer(activeSession, data, replyToken, accessToken, lineUserId, tenantId);
@@ -217,6 +224,7 @@ export class LineScenarioService {
         where: { id: session.id },
         data: { answers: { ...sessionAnswers, [stateKey]: currentSelected } },
       });
+      // 旧Flex Message inline checkbox（LIFFなし後方互換）: liffIdなしで送信
       await this.sendCheckboxNode(currentNode, replyToken, accessToken, question.label, question.options ?? [], currentSelected);
       return;
     }
@@ -265,7 +273,9 @@ export class LineScenarioService {
           ]);
         }
       } else {
-        await this.sendNode(nextNode, replyToken, accessToken, profileQuestionsAll);
+        await this.sendNode(nextNode, replyToken, accessToken, profileQuestionsAll, {
+          tenantId, lineUserId,
+        });
       }
     }
   }
@@ -286,11 +296,11 @@ export class LineScenarioService {
       data: { completedAt: new Date() },
     });
 
-    // テナントのカスタム質問とメンバーの既回答を取得
+    // テナントのカスタム質問・LIFF情報とメンバーの既回答を取得
     const [tenantData, member] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
-        select: { customProfileQuestions: true },
+        select: { customProfileQuestions: true, liffId: true },
       }),
       this.prisma.member.findUnique({
         where: { tenantId_lineUserId: { tenantId, lineUserId } },
@@ -319,7 +329,9 @@ export class LineScenarioService {
       },
     });
 
-    await this.sendNode(firstActiveNode, replyToken, accessToken, profileQuestions);
+    await this.sendNode(firstActiveNode, replyToken, accessToken, profileQuestions, {
+      tenantId, lineUserId, liffId: tenantData?.liffId ?? null,
+    });
   }
 
   private findNextActiveNode(
@@ -388,7 +400,7 @@ export class LineScenarioService {
     const [tenantData, member] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
-        select: { customProfileQuestions: true },
+        select: { customProfileQuestions: true, liffId: true },
       }),
       this.prisma.member.findUnique({
         where: { tenantId_lineUserId: { tenantId, lineUserId } },
@@ -459,10 +471,13 @@ export class LineScenarioService {
       where: { id: session.id },
       data: { answers: updatedAnswers, currentNodeId: nextNode.id },
     });
-    await this.sendNode(nextNode, replyToken, accessToken, profileQuestions);
+    await this.sendNode(nextNode, replyToken, accessToken, profileQuestions, {
+      tenantId, lineUserId, liffId: tenantData?.liffId ?? null,
+    });
   }
 
-  // checkbox型: Flex Messageで選択中の状態を表示し確定ボタンを提供
+  // checkbox型: LIFFページへのボタンを送信（通知なし複数選択）
+  // liffIdがない場合はFlex Messageにフォールバック（後方互換）
   private async sendCheckboxNode(
     node: ScenarioNode,
     replyToken: string,
@@ -470,9 +485,66 @@ export class LineScenarioService {
     label: string,
     options: string[],
     selected: string[],
+    opts?: { tenantId?: string; lineUserId?: string; liffId?: string | null; push?: boolean },
   ): Promise<void> {
+    const liffId = opts?.liffId;
+    const tenantId = opts?.tenantId;
+
+    // LIFFが設定されている場合はLIFFページへ誘導（選択するたびの通知を防止）
+    if (liffId && tenantId) {
+      const liffPath = `/liff/${tenantId}/scenario/checkbox?nodeId=${encodeURIComponent(node.id)}`;
+      const liffUrl = `https://liff.line.me/${liffId}?liff.state=${encodeURIComponent(liffPath)}`;
+      const displayLabel = node.optional ? '選択する（任意）' : '選択する';
+      const flex: any = {
+        type: 'flex',
+        altText: label,
+        contents: {
+          type: 'bubble',
+          body: {
+            type: 'box',
+            layout: 'vertical',
+            spacing: 'sm',
+            contents: [
+              { type: 'text', text: label, weight: 'bold', size: 'md', wrap: true },
+              { type: 'text', text: '複数選択できます', size: 'xs', color: '#888888' },
+            ],
+          },
+          footer: {
+            type: 'box',
+            layout: 'vertical',
+            contents: [
+              {
+                type: 'button',
+                action: { type: 'uri', label: displayLabel, uri: liffUrl },
+                style: 'primary',
+                color: '#06C755',
+              },
+              ...(node.optional ? [{
+                type: 'button',
+                action: {
+                  type: 'postback',
+                  label: 'スキップ',
+                  data: `checkbox_confirm:${node.id}`,
+                  displayText: 'スキップ',
+                },
+                style: 'secondary',
+                margin: 'xs',
+              }] : []),
+            ],
+          },
+        },
+      };
+      if (opts?.push && opts?.lineUserId) {
+        await this.lineMessaging.pushMessages(accessToken, opts.lineUserId, [flex]);
+      } else {
+        await this.lineMessaging.replyMessage(accessToken, replyToken, [flex]);
+      }
+      return;
+    }
+
+    // LIFFなし: 旧来のFlex Message inline checkbox（後方互換）
     const noneOption = '今は特に興味なし';
-    const allOptions = [...options.slice(0, 10), noneOption]; // 最大10選択肢+排他選択肢
+    const allOptions = [...options.slice(0, 10), noneOption];
 
     const bubbleContents = allOptions.map((opt) => {
       const isSelected = selected.includes(opt);
@@ -516,21 +588,8 @@ export class LineScenarioService {
           layout: 'vertical',
           spacing: 'xs',
           contents: [
-            {
-              type: 'text',
-              text: label,
-              weight: 'bold',
-              size: 'md',
-              wrap: true,
-              margin: 'none',
-            },
-            {
-              type: 'text',
-              text: '複数選択できます',
-              size: 'xs',
-              color: '#888888',
-              margin: 'xs',
-            },
+            { type: 'text', text: label, weight: 'bold', size: 'md', wrap: true, margin: 'none' },
+            { type: 'text', text: '複数選択できます', size: 'xs', color: '#888888', margin: 'xs' },
             ...bubbleContents,
             confirmButton,
           ],
@@ -538,7 +597,11 @@ export class LineScenarioService {
       },
     };
 
-    await this.lineMessaging.replyMessage(accessToken, replyToken, [flex]);
+    if (opts?.push && opts?.lineUserId) {
+      await this.lineMessaging.pushMessages(accessToken, opts.lineUserId, [flex]);
+    } else {
+      await this.lineMessaging.replyMessage(accessToken, replyToken, [flex]);
+    }
   }
 
   // checkboxのPostbackデータ解析・状態管理
@@ -558,8 +621,8 @@ export class LineScenarioService {
         text: '「同意する」または「同意しない」をお選びください。',
         quickReply: {
           items: [
-            { type: 'action', action: { type: 'message', label: '同意する', text: '同意する' } },
-            { type: 'action', action: { type: 'message', label: '同意しない', text: '同意しない' } },
+            { type: 'action', action: { type: 'postback', label: '同意する', data: '同意する', displayText: '同意する' } },
+            { type: 'action', action: { type: 'postback', label: '同意しない', data: '同意しない', displayText: '同意しない' } },
           ],
         },
       }];
@@ -574,25 +637,64 @@ export class LineScenarioService {
         if (!opts.includes(answer)) {
           return [{
             type: 'text',
-            text: `${question.label}\n（選択肢からお選びください）`,
+            text: `${question.lineLabel ?? question.label}\n（選択肢からお選びください）`,
             quickReply: {
               items: opts.slice(0, 13).map((opt) => ({
                 type: 'action',
-                action: { type: 'message', label: opt.slice(0, 20), text: opt },
+                action: { type: 'postback', label: opt.slice(0, 20), data: opt, displayText: opt },
               })),
             },
           }];
         }
       }
 
+      if (question.type === 'date') {
+        // YYYY-MM-DD 形式 or 未入力チェック
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(answer)) {
+          const today = new Date().toISOString().slice(0, 10);
+          const skipItem = node.optional
+            ? [{ type: 'action', action: { type: 'postback', label: 'スキップ', data: 'スキップ', displayText: 'スキップ' } }]
+            : [];
+          return [{
+            type: 'text',
+            text: `${question.lineLabel ?? question.label}\n日付を選択してください（例: 2000-01-15）`,
+            quickReply: {
+              items: [
+                {
+                  type: 'action',
+                  action: {
+                    type: 'datetimepicker',
+                    label: '日付を選ぶ',
+                    data: `date_pick:${node.id}`,
+                    mode: 'date',
+                    max: today,
+                  },
+                },
+                ...skipItem,
+              ],
+            },
+          }];
+        }
+        // 未来日付チェック
+        const today2 = new Date().toISOString().slice(0, 10);
+        if (answer > today2) {
+          return [{ type: 'text', text: '未来の日付は選択できません。もう一度お選びください。' }];
+        }
+        // 妥当性チェック（月・日の範囲）
+        const d = new Date(answer);
+        if (isNaN(d.getTime())) {
+          return [{ type: 'text', text: '有効な日付を入力してください（例: 2000-01-15）' }];
+        }
+      }
+
       if (question.type === 'text' && answer.trim() === '') {
-        const baseText = question.label + (question.placeholder ? `\n（例: ${question.placeholder}）` : '');
+        const displayLabel = question.lineLabel ?? question.label;
         const skipItem = node.optional
-          ? [{ type: 'action', action: { type: 'message', label: 'スキップ', text: 'スキップ' } }]
+          ? [{ type: 'action', action: { type: 'postback', label: 'スキップ', data: 'スキップ', displayText: 'スキップ' } }]
           : [];
         return [{
           type: 'text',
-          text: baseText + '\n（入力してください）',
+          text: displayLabel + '\n（テキストで入力してください）',
           ...(skipItem.length ? { quickReply: { items: skipItem } } : {}),
         }];
       }
@@ -653,12 +755,19 @@ export class LineScenarioService {
     replyToken: string,
     accessToken: string,
     profileQuestions: CustomProfileQuestion[],
+    opts?: { tenantId?: string; lineUserId?: string; liffId?: string | null; push?: boolean },
   ): Promise<void> {
+    const send = async (messages: unknown[]) => {
+      if (opts?.push && opts?.lineUserId) {
+        await this.lineMessaging.pushMessages(accessToken, opts.lineUserId, messages);
+      } else {
+        await this.lineMessaging.replyMessage(accessToken, replyToken, messages);
+      }
+    };
+
     // flexContents が設定されている場合は Flex Message として送信
     if (node.flexContents) {
-      await this.lineMessaging.replyMessage(accessToken, replyToken, [
-        { type: 'flex', altText: node.text || 'メッセージ', contents: node.flexContents },
-      ]);
+      await send([{ type: 'flex', altText: node.text || 'メッセージ', contents: node.flexContents }]);
       return;
     }
 
@@ -666,110 +775,133 @@ export class LineScenarioService {
     if (node.type === 'profile_question' && node.questionId) {
       const question = profileQuestions.find((q) => q.id === node.questionId);
       if (!question) {
-        // 質問が見つからない場合はデフォルトテキスト送信
-        await this.lineMessaging.replyMessage(accessToken, replyToken, [
-          { type: 'text', text: node.text || 'ご回答をテキストで送信してください' },
-        ]);
+        await send([{ type: 'text', text: node.text || 'ご回答をテキストで送信してください' }]);
+        return;
+      }
+
+      const displayLabel = question.lineLabel ?? question.label;
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (question.type === 'date') {
+        const skipItem = node.optional
+          ? [{ type: 'action', action: { type: 'postback', label: 'スキップ', data: 'スキップ', displayText: 'スキップ' } }]
+          : [];
+        await send([{
+          type: 'text',
+          text: displayLabel,
+          quickReply: {
+            items: [
+              {
+                type: 'action',
+                action: {
+                  type: 'datetimepicker',
+                  label: '日付を選ぶ',
+                  data: `date_pick:${node.id}`,
+                  mode: 'date',
+                  max: today,
+                },
+              },
+              ...skipItem,
+            ],
+          },
+        }]);
         return;
       }
 
       if (question.type === 'text') {
-        const baseText = question.label + (question.placeholder ? `\n（例: ${question.placeholder}）` : '');
+        const optionalSuffix = node.optional ? '\n（任意）' : '';
+        const baseText = displayLabel + optionalSuffix;
         if (node.optional) {
-          await this.lineMessaging.replyMessage(accessToken, replyToken, [
-            {
-              type: 'text',
-              text: baseText + '\n（任意項目：スキップも可能です）',
-              quickReply: {
-                items: [
-                  { type: 'action', action: { type: 'message', label: 'スキップ', text: 'スキップ' } },
-                ],
-              },
+          await send([{
+            type: 'text',
+            text: baseText,
+            quickReply: {
+              items: [
+                { type: 'action', action: { type: 'postback', label: 'スキップ', data: 'スキップ', displayText: 'スキップ' } },
+              ],
             },
-          ]);
+          }]);
         } else {
-          await this.lineMessaging.replyMessage(accessToken, replyToken, [
-            { type: 'text', text: baseText },
-          ]);
+          await send([{ type: 'text', text: baseText }]);
         }
         return;
       }
 
       const options = question.options ?? [];
 
-      // checkbox型: Flex Message + Postbackで複数選択実装
       if (question.type === 'checkbox') {
-        await this.sendCheckboxNode(node, replyToken, accessToken, question.label, options, []);
+        await this.sendCheckboxNode(node, replyToken, accessToken, displayLabel, options, [], {
+          tenantId: opts?.tenantId,
+          lineUserId: opts?.lineUserId,
+          liffId: opts?.liffId,
+          push: opts?.push,
+        });
         return;
       }
 
-      // radio / select → Quick Reply（最大13個）
-      await this.lineMessaging.replyMessage(accessToken, replyToken, [
-        {
-          type: 'text',
-          text: question.label,
-          quickReply: {
-            items: options.slice(0, 13).map((opt) => ({
-              type: 'action',
-              action: { type: 'message', label: opt.slice(0, 20), text: opt },
-            })),
-          },
+      // radio / select → Quick Reply（最大13個）postback action
+      await send([{
+        type: 'text',
+        text: displayLabel,
+        quickReply: {
+          items: options.slice(0, 13).map((opt) => ({
+            type: 'action',
+            action: { type: 'postback', label: opt.slice(0, 20), data: opt, displayText: opt },
+          })),
         },
-      ]);
+      }]);
       return;
     }
 
-    // consentノード: 同意確認Quick Reply
+    // consentノード: 同意確認Quick Reply（postback）
     if (node.type === 'consent') {
-      await this.lineMessaging.replyMessage(accessToken, replyToken, [
-        {
-          type: 'text',
-          text: node.text,
-          quickReply: {
-            items: [
-              { type: 'action', action: { type: 'message', label: '同意する', text: '同意する' } },
-              { type: 'action', action: { type: 'message', label: '同意しない', text: '同意しない' } },
-            ],
-          },
+      await send([{
+        type: 'text',
+        text: node.text,
+        quickReply: {
+          items: [
+            { type: 'action', action: { type: 'postback', label: '同意する', data: '同意する', displayText: '同意する' } },
+            { type: 'action', action: { type: 'postback', label: '同意しない', data: '同意しない', displayText: '同意しない' } },
+          ],
         },
-      ]);
+      }]);
       return;
     }
 
     if (node.type === 'redirect' && node.redirectUrl) {
-      await this.lineMessaging.replyMessage(accessToken, replyToken, [
-        {
-          type: 'template',
-          altText: node.text || '詳細はこちら',
-          template: {
-            type: 'buttons',
-            text: node.text || '詳細はこちら',
-            actions: [{ type: 'uri', label: '詳細を見る', uri: node.redirectUrl }],
-          },
+      await send([{
+        type: 'template',
+        altText: node.text || '詳細はこちら',
+        template: {
+          type: 'buttons',
+          text: node.text || '詳細はこちら',
+          actions: [{ type: 'uri', label: '詳細を見る', uri: node.redirectUrl }],
         },
-      ]);
+      }]);
       return;
     }
 
     if (!node.quickReplies?.length) {
-      await this.lineMessaging.replyMessage(accessToken, replyToken, [
-        { type: 'text', text: node.text },
-      ]);
+      await send([{ type: 'text', text: node.text }]);
       return;
     }
 
-    await this.lineMessaging.replyMessage(accessToken, replyToken, [
-      {
-        type: 'text',
-        text: node.text,
-        quickReply: {
-          items: node.quickReplies.slice(0, 13).map((qr) => ({
-            type: 'action',
-            action: { type: 'message', label: qr.label.slice(0, 20), text: qr.value },
-          })),
-        },
+    // quickReplies を postback action で送信（後方互換: message action も受け付ける）
+    await send([{
+      type: 'text',
+      text: node.text,
+      quickReply: {
+        items: node.quickReplies.slice(0, 13).map((qr) => ({
+          type: 'action',
+          action: {
+            type: 'postback',
+            label: qr.label.slice(0, 20),
+            data: qr.value,
+            displayText: qr.label.slice(0, 20),
+          },
+        })),
       },
-    ]);
+    }]);
   }
 
   private async saveToProfile(
@@ -879,6 +1011,152 @@ export class LineScenarioService {
   }
 
   // ========== 友だち（未予約含む）管理 ==========
+
+  // ========== LIFF 複数選択 API ==========
+
+  /** LIFF checkboxページ用: 現在回答待ちのチェックボックス質問情報を返す */
+  async getLiffCheckboxInfo(tenantId: string, lineUserId: string, nodeId: string) {
+    const session = await this.prisma.lineChatSession.findFirst({
+      where: { tenantId, lineUserId, completedAt: null },
+      include: { scenario: true },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (!session) throw new NotFoundException('有効なセッションが見つかりません');
+    if (session.currentNodeId !== nodeId) {
+      throw new BadRequestException('このノードは現在の回答対象ではありません');
+    }
+
+    const nodes = session.scenario.nodes as unknown as ScenarioNode[];
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!node || node.type !== 'profile_question') {
+      throw new BadRequestException('有効なチェックボックスノードではありません');
+    }
+
+    const tenantData = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { customProfileQuestions: true },
+    });
+    const questions = (tenantData?.customProfileQuestions as CustomProfileQuestion[] | null) ?? [];
+    const question = questions.find((q) => q.id === node.questionId);
+    if (!question || question.type !== 'checkbox') {
+      throw new BadRequestException('チェックボックス質問が見つかりません');
+    }
+
+    // 既存の一時選択状態（トグル中に保存されたもの）
+    const sessionAnswers = session.answers as Record<string, any>;
+    const stateKey = `checkbox_state:${nodeId}`;
+    const currentSelected: string[] = Array.isArray(sessionAnswers[stateKey]) ? sessionAnswers[stateKey] : [];
+
+    return {
+      sessionId: session.id,
+      label: question.lineLabel ?? question.label,
+      options: question.options ?? [],
+      optional: node.optional ?? false,
+      currentSelected,
+    };
+  }
+
+  /** LIFF checkboxページ用: 選択確定・次ノードをpushで送信 */
+  async submitLiffCheckboxAnswer(
+    tenantId: string,
+    lineUserId: string,
+    nodeId: string,
+    selected: string[],
+    accessToken: string,
+  ) {
+    // セッション検証
+    const session = await this.prisma.lineChatSession.findFirst({
+      where: { tenantId, lineUserId, completedAt: null },
+      include: { scenario: true },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (!session) throw new NotFoundException('有効なセッションが見つかりません');
+    if (session.currentNodeId !== nodeId) {
+      throw new BadRequestException('このノードは現在の回答対象ではありません（古い画面からの送信）');
+    }
+
+    const nodes = session.scenario.nodes as unknown as ScenarioNode[];
+    const currentNode = nodes.find((n) => n.id === nodeId);
+    if (!currentNode || currentNode.type !== 'profile_question') {
+      throw new BadRequestException('有効なノードではありません');
+    }
+
+    // 質問・選択肢バリデーション
+    const tenantData = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { customProfileQuestions: true },
+    });
+    const questions = (tenantData?.customProfileQuestions as CustomProfileQuestion[] | null) ?? [];
+    const question = questions.find((q) => q.id === currentNode.questionId);
+    if (!question || question.type !== 'checkbox') {
+      throw new BadRequestException('チェックボックス質問が見つかりません');
+    }
+
+    const noneOption = '今は特に興味なし';
+    const validOptions = new Set([...(question.options ?? []), noneOption]);
+    const invalid = selected.filter((s) => !validOptions.has(s));
+    if (invalid.length > 0) {
+      throw new BadRequestException('無効な選択肢が含まれています');
+    }
+
+    // 「今は特に興味なし」選択時は空配列として保存
+    const finalSelected = selected.includes(noneOption) ? [] : selected;
+
+    // プロフィール保存
+    if (currentNode.questionId) {
+      const member = await this.prisma.member.findUnique({
+        where: { tenantId_lineUserId: { tenantId, lineUserId } },
+      });
+      const existing = (member?.customAnswers as Record<string, unknown>) ?? {};
+      await this.prisma.member.updateMany({
+        where: { tenantId, lineUserId },
+        data: { customAnswers: { ...existing, [currentNode.questionId]: finalSelected } as any },
+      });
+    }
+
+    // 次ノード特定
+    const member = await this.prisma.member.findUnique({
+      where: { tenantId_lineUserId: { tenantId, lineUserId } },
+      select: { customAnswers: true, grade: true, gender: true, lineMarketingConsent: true, name: true },
+    });
+    const existingAnswers = (member?.customAnswers as Record<string, string | string[]> | null) ?? {};
+    const nextNode = currentNode.nextNodeId
+      ? this.findNextActiveNode(nodes, currentNode.nextNodeId, questions, existingAnswers, member)
+      : null;
+
+    const sessionAnswers = session.answers as Record<string, any>;
+    // checkbox_state（一時選択状態）はクリア、確定値を保存
+    const { [`checkbox_state:${nodeId}`]: _removed, ...restAnswers } = sessionAnswers;
+    await this.prisma.lineChatSession.update({
+      where: { id: session.id },
+      data: {
+        answers: { ...restAnswers, [currentNode.id]: finalSelected },
+        currentNodeId: nextNode?.id ?? currentNode.id,
+        ...(!nextNode || nextNode.type === 'end' ? { completedAt: new Date() } : {}),
+      },
+    });
+
+    // 次ノードをpushで送信（ベストエフォート: 失敗しても回答は保存済み）
+    try {
+      if (!nextNode || nextNode.type === 'end') {
+        if (nextNode?.type === 'end' && nextNode.text) {
+          await this.lineMessaging.pushMessages(accessToken, lineUserId, [
+            { type: 'text', text: nextNode.text },
+          ]);
+        }
+      } else {
+        await this.sendNode(nextNode, '', accessToken, questions, {
+          tenantId,
+          lineUserId,
+          push: true,
+        });
+      }
+    } catch (err) {
+      this.logger.error(`LIFF checkbox: 次ノードのpush送信に失敗 nodeId=${nodeId}: ${err}`);
+    }
+
+    return { ok: true };
+  }
 
   async findMembers(tenantId: string, params: { consentOnly?: boolean; limit?: number }) {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { code: true, plan: true } });

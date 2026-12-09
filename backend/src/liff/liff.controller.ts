@@ -7,6 +7,7 @@ import {
   Param,
   Body,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import {
   LiffService,
@@ -16,11 +17,15 @@ import {
 } from './liff.service';
 import { LiffGuard } from '../auth/liff.guard';
 import { LiffUser } from '../auth/liff-user.decorator';
+import { LineScenarioService } from '../line-scenario/line-scenario.service';
 
 // /api/liff/:tenantId/... という URL で受け付ける
 @Controller('liff/:tenantId')
 export class LiffController {
-  constructor(private readonly liffService: LiffService) {}
+  constructor(
+    private readonly liffService: LiffService,
+    private readonly lineScenarioService: LineScenarioService,
+  ) {}
 
   // ---- 認証不要（公開） ----
 
@@ -209,6 +214,35 @@ export class LiffController {
     @LiffUser() lineUserId: string,
   ) {
     return this.liffService.getSupportMessages(lineUserId);
+  }
+
+  // ---- シナリオ: チェックボックス複数選択（LIFF） ----
+
+  @UseGuards(LiffGuard)
+  @Get('scenario/checkbox')
+  getLiffCheckboxInfo(
+    @Param('tenantId') tenantId: string,
+    @LiffUser() lineUserId: string,
+    @Query('nodeId') nodeId: string,
+  ) {
+    return this.lineScenarioService.getLiffCheckboxInfo(tenantId, lineUserId, nodeId);
+  }
+
+  @UseGuards(LiffGuard)
+  @Post('scenario/checkbox')
+  async submitLiffCheckbox(
+    @Param('tenantId') tenantId: string,
+    @LiffUser() lineUserId: string,
+    @Body() body: { nodeId: string; selected: string[] },
+  ) {
+    const tenant = await this.liffService.resolveTenantWithToken(tenantId);
+    return this.lineScenarioService.submitLiffCheckboxAnswer(
+      tenant.id,
+      lineUserId,
+      body.nodeId,
+      body.selected ?? [],
+      tenant.lineChannelAccessToken ?? '',
+    );
   }
 
   @UseGuards(LiffGuard)

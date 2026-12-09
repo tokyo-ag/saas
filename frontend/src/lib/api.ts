@@ -243,6 +243,19 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ content }),
       }),
+    scenarioCheckboxInfo: (tenantId: string, nodeId: string) =>
+      request<{
+        sessionId: string;
+        label: string;
+        options: string[];
+        optional: boolean;
+        currentSelected: string[];
+      }>(`/liff/${tenantId}/scenario/checkbox?nodeId=${encodeURIComponent(nodeId)}`),
+    scenarioCheckboxSubmit: (tenantId: string, nodeId: string, selected: string[]) =>
+      request<{ ok: boolean }>(`/liff/${tenantId}/scenario/checkbox`, {
+        method: 'POST',
+        body: JSON.stringify({ nodeId, selected }),
+      }),
   },
   public: {
     events: (category?: string, tag?: string, typeTags?: string[]) => {

@@ -73,6 +73,19 @@ export class LiffService {
     return tenant.id;
   }
 
+  async resolveTenantWithToken(codeOrId: string): Promise<{ id: string; lineChannelAccessToken: string | null }> {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: {
+        OR: [{ id: codeOrId }, { code: codeOrId }],
+        deletedAt: null,
+        bannedAt: null,
+      },
+      select: { id: true, lineChannelAccessToken: true },
+    });
+    if (!tenant) throw new NotFoundException('テナントが見つかりません');
+    return tenant;
+  }
+
   async recordAccess(tenantId: string) {
     tenantId = await this.resolveTenantId(tenantId);
     await this.prisma.tenantLiffAccess.create({ data: { tenantId } });

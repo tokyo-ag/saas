@@ -6,6 +6,81 @@ or finishing.
 
 ## Current objective
 
+**LINEシナリオ UI/UX 改善 P0-P2 ローカル実装完了・push承認待ち（2026-12-09）**
+
+### LINEシナリオ UI/UX 改善 実装内容（2026-12-09）
+
+#### 概要
+LINE公式アカウントの自動応答シナリオを改善する P0-P2 実装。ローカルのみ完了、本番 push/deploy/LINE配信は未承認。
+
+#### 変更ファイル
+
+| ファイル | 内容 |
+|---------|------|
+| `backend/src/line-messaging/line-messaging.service.ts` | `pushMessages()` メソッド追加（任意メッセージ型のプッシュ送信） |
+| `backend/src/line-scenario/line-scenario.dto.ts` | `type` に `'date'` 追加、`lineLabel?: string` フィールド追加 |
+| `backend/src/line-scenario/line-scenario.service.ts` | ①LIFF checkbox化 ②postback化 ③datetimepicker ④メッセージ改善 全面改修 |
+| `backend/src/webhook/webhook.service.ts` | datetimepicker `params.date` ハンドリング追加 |
+| `backend/src/webhook/webhook.service.spec.ts` | `null` → `undefined as any`（LineScenarioService 型エラー修正） |
+| `backend/src/liff/liff.module.ts` | `LineScenarioModule` import 追加 |
+| `backend/src/liff/liff.service.ts` | `resolveTenantWithToken()` public メソッド追加 |
+| `backend/src/liff/liff.controller.ts` | `GET/POST /liff/:tenantId/scenario/checkbox` エンドポイント追加 |
+| `frontend/src/lib/api.ts` | `api.liff.scenarioCheckboxInfo()` / `scenarioCheckboxSubmit()` 追加 |
+| `frontend/src/app/liff/[tenantId]/scenario/checkbox/page.tsx` | LIFF複数選択ページ（新規作成） |
+
+#### 実装内容詳細
+
+**①複数選択LIFF化**: checkbox ノードに URI ボタン（LIFF ページへのリンク）を送信。LIFF ページで複数選択 → confirm → `closeWindow()`。選択中は LINE に通知なし。
+
+**②postback化**: 全 QuickReply を `message` → `postback` action（`displayText` 付き）に変更。内部制御文字列 `__start_profile__` 等がユーザーのチャットに表示されない。
+
+**③datetimepicker**: `date` 型質問に LINE datetimepicker（`max: 今日`）を使用。`params.date` を webhook で取得し回答として処理。
+
+**④メッセージ改善**: 任意表記を `（任意）` に簡潔化、`lineLabel` フィールドで LINE 専用表示テキストを設定可能。
+
+#### ローカル検証結果
+
+| 検証項目 | 結果 |
+|---------|------|
+| TSC（backend） | ✅ エラーなし（test/functional.e2e-spec.ts は既存エラー） |
+| TSC（frontend） | ✅ エラーなし |
+| バックエンドビルド | ✅ 成功 |
+| フロントエンドビルド | ✅ 成功 |
+| ユニットテスト（webhook / line-scenario） | ✅ 52件全通過 |
+
+#### push/deploy 承認待ち
+
+ローカル実装・テスト完了。本番 push・デプロイ・本番 LINE 配信は別途承認が必要。
+
+---
+
+**LINEシナリオ不起動バグ修正・デプロイ完了（2026-12-09）**
+
+### webhook.service.ts DI バグ修正（2026-12-09 commit a1749e47）
+
+#### 根本原因
+`@Optional() private lineScenario: LineScenarioService | null` の union type `| null` により、TypeScript `emitDecoratorMetadata` が `design:paramtypes` に `Object` を記録。NestJS DI が `LineScenarioService` トークンを認識できず `@Optional()` により null が注入され、`follow` イベントでシナリオが起動しない原因となっていた。
+
+#### 修正内容
+```typescript
+// Before:
+@Optional() private lineScenario: LineScenarioService | null,
+// After:
+@Optional() private lineScenario: LineScenarioService,
+```
+
+#### デプロイ結果（2026-12-09）
+| サービス | commit | 状態 |
+|---------|--------|------|
+| バックエンド（`1f084a41`） | `a1749e47` | SUCCESS（Nest application successfully started 確認） |
+
+#### 次のアクション
+- F-ONEの公式LINEでブロック解除テストを実施し、シナリオが起動することを確認
+- 本番ログで `handleFollowEvent` が呼ばれることを確認
+- F-ONEシナリオ enabled=true への変更（準備できたら管理画面から）
+
+---
+
 **CMS改善 ①②③④ ローカル実装完了・push承認待ち（2026-12-09）**
 
 ### CMS改善 ①②③④ 実装内容（2026-12-09）
