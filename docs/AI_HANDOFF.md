@@ -78,9 +78,35 @@ FROM tenants t JOIN business_info b ON b.tenant_id = t.id;
 ```
 期待値: 全カラム `0`（前回のタスク1・タスク2デプロイでTenantテーブルにDEFAULT trueで追加済み）
 
-#### 残タスク
-1. **operatorName登録**: `comiu.link/superadmin/operator-info` から COMIU事業者情報を入力（null → 実値）
-2. **DB visibility整合性確認**: 上記SQL実行（ユーザー手動）
+#### タスク完了状況（2026-12-10）
+
+**要件確認済み**: 各団体の事業者情報が未登録の場合、COMIU運営元の個人情報を代替表示しない。
+- `findPublic()` → `!tenant.businessInfo` → `throw NotFoundException`（404）
+- 団体特商法ページ → `if (!info) notFound()`（404）
+- `getPublicOperatorInfo()`（COMIU専用）は `official_site_settings` のみ参照。団体ページから呼ばれない。
+- 2系統は完全分離済み。
+
+#### 未検証事項（保留・手動確認が必要）
+
+**本番DB visibility整合性確認**（承認済み・技術的ブロック中・保留）:
+Auto modeがDB接続を「Unauthorized Access」でブロックするため実測不可。
+Railwayダッシュボード → Postgres → Data タブのSQL Editorで以下を手動実行:
+```sql
+SELECT
+  COUNT(*) AS total_rows,
+  COUNT(*) FILTER (WHERE b.representative_name_public != t.representative_name_public
+                      OR b.address_public != t.address_public
+                      OR b.phone_public != t.phone_public) AS any_mismatch,
+  COUNT(*) FILTER (WHERE b.representative_name_public = false AND t.representative_name_public = true) AS name_bi_false_tenant_true,
+  COUNT(*) FILTER (WHERE b.address_public = false AND t.address_public = true) AS addr_bi_false_tenant_true,
+  COUNT(*) FILTER (WHERE b.phone_public = false AND t.phone_public = true) AS phone_bi_false_tenant_true
+FROM tenants t JOIN business_info b ON b.tenant_id = t.id;
+```
+期待値: `any_mismatch = 0`
+
+#### COMIU事業者情報登録
+`comiu.link/superadmin/operator-info` からCOMIU事業者情報を登録（現在全項目 null）。
+スーパー管理者CMSから操作。
 
 ---
 
