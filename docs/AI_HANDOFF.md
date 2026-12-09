@@ -6,6 +6,46 @@ or finishing.
 
 ## Current objective
 
+**イベント変更通知機能 バックエンドデプロイ済み・フロントエンドデプロイ承認待ち（2026-12-09）**
+
+### イベント変更通知機能 実装内容（2026-12-09 commit fcc0dd0d）
+
+#### 背景
+12/9 BELL×放課後ばすけコラボイベント（雨天による変更）の予約者向け緊急LINE通知を送信するため実装。今後も CMS から利用可能な正式機能として追加。
+
+#### 変更ファイル
+
+| ファイル | 内容 |
+|---------|------|
+| `backend/prisma/migrations/20261209200000_add_event_change_notifications/migration.sql` | event_change_notifications テーブル新規作成 |
+| `backend/src/events/events.service.ts` | `getChangeNotificationPreview` / `getChangeNotificationHistory` / `sendChangeNotification` / `buildChangeNotificationMessage` メソッド追加 |
+| `backend/src/events/events.controller.ts` | GET/POST `/admin/events/:id/change-notification/*` エンドポイント追加 |
+| `frontend/src/lib/api.ts` | `api.events.changeNotificationPreview / changeNotificationHistory / sendChangeNotification` 追加 |
+| `frontend/src/app/admin/events/page.tsx` | 「変更通知」ボタン + ChangeNotificationModal コンポーネント追加 |
+
+#### 設計のポイント
+
+- `collabReadOnly=true` のイベント（BELLのコラボ閲覧専用）でも変更通知を送信可能（`assertEventEditable` を通さない専用エンドポイント）
+- 各テナントは自テナントの予約者にのみ送信（テナント分離保持）
+- LINEユーザーID 重複排除
+- 既存のリマインド・予約確定通知に影響なし
+- 配信履歴を `event_change_notifications` テーブルに記録
+
+#### デプロイ状態
+
+| サービス | Deployment ID | 状態 |
+|---------|---|---|
+| バックエンド（`1f084a41`） | `0f1b1828` | ✅ Online（マイグレーション適用済み / エンドポイント 401 確認） |
+| フロントエンド（`135d5709`） | 未デプロイ | ⏳ 承認待ち |
+
+#### 次のアクション（承認待ち）
+
+1. フロントエンドのデプロイ（`cd frontend && railway deployment up --service 135d5709-c815-43d9-9e89-d9fc6df8a6fd`）
+2. CMS からの実際のイベントID確認
+3. 変更通知の送信（CMS /admin/events → 変更通知ボタン）
+
+---
+
 **LINEシナリオ UI/UX 改善 P0-P2 ローカル実装完了・push承認待ち（2026-12-09）**
 
 ### LINEシナリオ UI/UX 改善 実装内容（2026-12-09）
