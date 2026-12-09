@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, formatDate } from '@/lib/api';
@@ -8,6 +8,259 @@ import { getToken } from '@/lib/auth';
 import { SITE_URL } from '@/lib/config';
 import { EventStatusBadge } from '@/components/ui/StatusBadge';
 import type { Event } from '@/lib/api';
+
+// ========== 変更通知モーダル ==========
+
+type ChangeNotifState =
+  | { phase: 'form' }
+  | { phase: 'preview'; eventTitle: string; uniqueLineRecipients: number }
+  | { phase: 'sending' }
+  | { phase: 'done'; result: { sentCount: number; failedCount: number; total: number; isTest: boolean } }
+  | { phase: 'history'; rows: { id: string; notification_title: string; reason: string | null; new_location: string | null; new_time: string | null; sent_count: number; failed_count: number; is_test: boolean; sent_at: string }[] };
+
+function ChangeNotificationModal({
+  eventId,
+  eventTitle,
+  onClose,
+}: {
+  eventId: string;
+  eventTitle: string;
+  onClose: () => void;
+}) {
+  const [state, setState] = useState<ChangeNotifState>({ phase: 'form' });
+  const [form, setForm] = useState({
+    notificationTitle: 'イベント変更のお知らせ',
+    reason: '',
+    newLocation: '',
+    newTime: '',
+    newContent: '',
+    freeMessage: '',
+  });
+  const [err, setErr] = useState('');
+  const overlayRef = useRef<HTMLDivElement>(null);
+
+  function previewMessage() {
+    const lines: string[] = [];
+    lines.push(`【変更通知】${eventTitle}`);
+    lines.push('');
+    if (form.reason) { lines.push(form.reason); lines.push(''); }
+    if (form.newLocation) { lines.push(`■変更後の開催場所\n${form.newLocation}`); lines.push(''); }
+    if (form.newTime) { lines.push(`■変更後の開催時間\n${form.newTime}`); lines.push(''); }
+    if (form.newContent) { lines.push(`■変更後の開催内容\n${form.newContent}`); lines.push(''); }
+    if (form.freeMessage) { lines.push(form.freeMessage); lines.push(''); }
+    lines.push('ご不便をおかけして申し訳ございません。');
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  async function goPreview() {
+    if (!form.notificationTitle.trim()) { setErr('通知タイトルを入力してください'); return; }
+    if (!form.reason && !form.newLocation && !form.newTime && !form.newContent && !form.freeMessage) {
+      setErr('変更内容を最低1つ入力してください'); return;
+    }
+    setErr('');
+    try {
+      const data = await api.events.changeNotificationPreview(eventId);
+      setState({ phase: 'preview', eventTitle: data.eventTitle, uniqueLineRecipients: data.uniqueLineRecipients });
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : '取得に失敗しました');
+    }
+  }
+
+  async function send(isTest: boolean) {
+    setState({ phase: 'sending' });
+    try {
+      const result = await api.events.sendChangeNotification(eventId, { ...form, isTest });
+      setState({ phase: 'done', result });
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : '送信に失敗しました');
+      setState({ phase: 'form' });
+    }
+  }
+
+  async function loadHistory() {
+    try {
+      const rows = await api.events.changeNotificationHistory(eventId);
+      setState({ phase: 'history', rows });
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : '取得に失敗しました');
+    }
+  }
+
+  return (
+    <div
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+      onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
+    >
+      <div className="relative w-full max-h-[90vh] overflow-y-auto rounded-t-2xl bg-white p-5 sm:max-w-lg sm:rounded-2xl sm:shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-base font-bold text-gray-900">変更通知を送る</h2>
+          <div className="flex gap-2">
+            <button onClick={loadHistory} className="text-xs text-gray-400 hover:text-gray-600 underline">配信履歴</button>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+          </div>
+        </div>
+
+        <p className="mb-4 text-xs text-gray-500 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          対象：<strong>{eventTitle}</strong> の有効予約者（キャンセル除く）にLINEで送信します。
+        </p>
+
+        {err && <p className="mb-3 text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
+
+        {state.phase === 'form' && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">通知タイトル <span className="text-red-500">*</span></label>
+              <input
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                value={form.notificationTitle}
+                onChange={(e) => setForm({ ...form, notificationTitle: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">変更理由・経緯</label>
+              <textarea
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                rows={2}
+                placeholder="例：雨天のため、開催場所を変更いたします。"
+                value={form.reason}
+                onChange={(e) => setForm({ ...form, reason: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">変更後の開催場所</label>
+              <input
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="例：〇〇体育館 第3アリーナ"
+                value={form.newLocation}
+                onChange={(e) => setForm({ ...form, newLocation: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">変更後の開催時間（任意）</label>
+              <input
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="例：19:30〜21:30"
+                value={form.newTime}
+                onChange={(e) => setForm({ ...form, newTime: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">変更後の開催内容</label>
+              <textarea
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                rows={2}
+                placeholder="例：バスケのみの開催となります。"
+                value={form.newContent}
+                onChange={(e) => setForm({ ...form, newContent: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">自由記述メッセージ</label>
+              <textarea
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                rows={2}
+                placeholder="例：お問い合わせはLINEでご連絡ください。"
+                value={form.freeMessage}
+                onChange={(e) => setForm({ ...form, freeMessage: e.target.value })}
+              />
+            </div>
+            <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
+              <p className="text-xs font-semibold text-gray-600 mb-1">LINEメッセージプレビュー</p>
+              <pre className="text-xs text-gray-700 whitespace-pre-wrap font-sans">{previewMessage()}</pre>
+            </div>
+            <button
+              onClick={goPreview}
+              className="w-full rounded-xl bg-orange-500 py-3 text-sm font-bold text-white hover:bg-orange-600"
+            >
+              配信対象を確認する →
+            </button>
+          </div>
+        )}
+
+        {state.phase === 'preview' && (
+          <div className="space-y-4">
+            <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
+              <p className="text-xs font-semibold text-gray-600 mb-1">LINEメッセージプレビュー</p>
+              <pre className="text-xs text-gray-700 whitespace-pre-wrap font-sans">{previewMessage()}</pre>
+            </div>
+            <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-center">
+              <p className="text-sm font-bold text-blue-800">配信対象: <span className="text-2xl">{state.uniqueLineRecipients}</span> 人</p>
+              <p className="text-xs text-blue-600 mt-1">キャンセル済みを除く有効予約者（LINE重複排除済み）</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => setState({ phase: 'form' })} className="flex-1 rounded-xl border border-gray-300 py-3 text-sm text-gray-600">← 戻る</button>
+              <button
+                onClick={() => send(false)}
+                className="flex-1 rounded-xl bg-red-500 py-3 text-sm font-bold text-white hover:bg-red-600"
+              >
+                本配信（{state.uniqueLineRecipients}人に送信）
+              </button>
+            </div>
+            <p className="text-center text-xs text-gray-400">送信後は取り消せません</p>
+          </div>
+        )}
+
+        {state.phase === 'sending' && (
+          <div className="flex flex-col items-center gap-3 py-8">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-orange-500" />
+            <p className="text-sm text-gray-500">送信中...</p>
+          </div>
+        )}
+
+        {state.phase === 'done' && (
+          <div className="space-y-4">
+            <div className={`rounded-lg p-4 text-center ${state.result.isTest ? 'bg-blue-50 border border-blue-200' : 'bg-green-50 border border-green-200'}`}>
+              <p className="text-2xl mb-1">{state.result.isTest ? '🧪' : '✅'}</p>
+              <p className="text-sm font-bold text-gray-800">
+                {state.result.isTest ? 'テスト配信完了' : '配信完了'}
+              </p>
+              <p className="text-xs text-gray-600 mt-1">
+                送信 {state.result.sentCount}件 / 失敗 {state.result.failedCount}件
+              </p>
+            </div>
+            <div className="flex gap-2">
+              {state.result.isTest && (
+                <button onClick={() => setState({ phase: 'preview', eventTitle, uniqueLineRecipients: state.result.total })} className="flex-1 rounded-xl border border-gray-300 py-3 text-sm text-gray-600">
+                  本配信へ
+                </button>
+              )}
+              <button onClick={onClose} className="flex-1 rounded-xl bg-gray-100 py-3 text-sm font-bold text-gray-700">閉じる</button>
+            </div>
+          </div>
+        )}
+
+        {state.phase === 'history' && (
+          <div className="space-y-3">
+            {state.rows.length === 0 ? (
+              <p className="text-center text-sm text-gray-400 py-4">配信履歴はありません</p>
+            ) : (
+              state.rows.map((row) => (
+                <div key={row.id} className="rounded-lg border border-gray-200 p-3 text-xs">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className={`rounded px-1.5 py-0.5 font-bold ${row.is_test ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'}`}>
+                      {row.is_test ? 'テスト' : '本配信'}
+                    </span>
+                    <span className="font-semibold text-gray-800">{row.notification_title}</span>
+                  </div>
+                  {row.reason && <p className="text-gray-500 mb-0.5">{row.reason}</p>}
+                  {row.new_location && <p className="text-gray-500">📍 {row.new_location}</p>}
+                  {row.new_time && <p className="text-gray-500">🕐 {row.new_time}</p>}
+                  <p className="text-gray-400 mt-1">
+                    送信 {row.sent_count}件 / 失敗 {row.failed_count}件 · {new Date(row.sent_at).toLocaleString('ja-JP')}
+                  </p>
+                </div>
+              ))
+            )}
+            <button onClick={() => { setErr(''); setState({ phase: 'form' }); }} className="w-full rounded-xl border border-gray-300 py-3 text-sm text-gray-600">
+              ← 戻る
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const reserveViewOptions = [
   { label: 'カレンダー', value: 'calendar' },
@@ -102,6 +355,7 @@ export default function EventsPage() {
   const [staffViewToken, setStaffViewToken] = useState<string | null>(null);
   const [savingStaffView, setSavingStaffView] = useState(false);
   const [staffViewCopied, setStaffViewCopied] = useState(false);
+  const [changeNotifTarget, setChangeNotifTarget] = useState<{ id: string; title: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -387,8 +641,14 @@ export default function EventsPage() {
                 </div>
                 <p className="mt-0.5 text-xs text-gray-400">{formatDate(event.heldAt)}</p>
               </div>
-              <div className="flex shrink-0 gap-1.5">
+              <div className="flex shrink-0 flex-wrap gap-1.5">
                 <Link href={`/admin/events/${event.id}`} className="rounded-lg bg-[#06C755]/10 px-2.5 py-1.5 text-xs font-bold text-[#06C755]">詳細</Link>
+                <button
+                  onClick={() => setChangeNotifTarget({ id: event.id, title: event.title })}
+                  className="rounded-lg bg-orange-50 border border-orange-200 px-2.5 py-1.5 text-xs font-bold text-orange-600 hover:bg-orange-100"
+                >
+                  変更通知
+                </button>
                 {event.collabReadOnly ? (
                   <span className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-bold text-gray-400">閲覧専用</span>
                 ) : (
@@ -677,6 +937,13 @@ export default function EventsPage() {
       </div>
     )}
 
+    {changeNotifTarget && (
+      <ChangeNotificationModal
+        eventId={changeNotifTarget.id}
+        eventTitle={changeNotifTarget.title}
+        onClose={() => setChangeNotifTarget(null)}
+      />
+    )}
     </>
   );
 }

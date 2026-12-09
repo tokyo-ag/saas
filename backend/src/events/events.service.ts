@@ -904,4 +904,187 @@ export class EventsService {
 
     return { heldAt, endAt, remindAt };
   }
+
+  // ========== イベント変更通知 ==========
+
+  async getChangeNotificationPreview(tenantId: string, eventId: string) {
+    // collabReadOnly含む自テナントイベントならOK
+    const event = await this.findOne(tenantId, eventId);
+    const count = await this.prisma.reservation.count({
+      where: {
+        eventId,
+        tenantId,
+        status: { in: ['reserved', 'attended', 'waiting_payment'] },
+      },
+    });
+    // lineUserId重複排除
+    const rows = await this.prisma.reservation.findMany({
+      where: {
+        eventId,
+        tenantId,
+        status: { in: ['reserved', 'attended', 'waiting_payment'] },
+      },
+      select: { member: { select: { lineUserId: true } } },
+    });
+    const uniqueLineIds = new Set(rows.map((r) => r.member.lineUserId).filter(Boolean));
+    return {
+      eventTitle: event.title,
+      totalReservations: count,
+      uniqueLineRecipients: uniqueLineIds.size,
+    };
+  }
+
+  async getChangeNotificationHistory(tenantId: string, eventId: string) {
+    // validate access
+    await this.findOne(tenantId, eventId);
+    const rows = await this.prisma.$queryRaw<{
+      id: string;
+      notification_title: string;
+      reason: string | null;
+      new_location: string | null;
+      new_time: string | null;
+      sent_count: number;
+      failed_count: number;
+      is_test: boolean;
+      sent_at: Date;
+    }[]>`
+      SELECT id, notification_title, reason, new_location, new_time,
+             sent_count, failed_count, is_test, sent_at
+      FROM event_change_notifications
+      WHERE tenant_id = ${tenantId} AND event_id = ${eventId}
+      ORDER BY sent_at DESC
+      LIMIT 20
+    `;
+    return rows;
+  }
+
+  async sendChangeNotification(
+    tenantId: string,
+    eventId: string,
+    dto: {
+      notificationTitle: string;
+      reason?: string;
+      newLocation?: string;
+      newTime?: string;
+      newContent?: string;
+      freeMessage?: string;
+      isTest?: boolean;
+      testLineUserId?: string;
+    },
+  ) {
+    const event = await this.findOne(tenantId, eventId);
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { lineChannelAccessToken: true, name: true },
+    });
+    if (!tenant?.lineChannelAccessToken) {
+      throw new BadRequestException('LINE連携が設定されていません');
+    }
+
+    const message = this.buildChangeNotificationMessage(event.title, dto);
+
+    if (dto.isTest) {
+      if (!dto.testLineUserId) {
+        throw new BadRequestException('テスト配信先のLINEユーザーIDが必要です');
+      }
+      await this.lineMessaging.sendPushMessage(
+        tenant.lineChannelAccessToken,
+        dto.testLineUserId,
+        message,
+      );
+      await this.prisma.$executeRaw`
+        INSERT INTO event_change_notifications
+          (tenant_id, event_id, event_title, notification_title, reason, new_location, new_time, new_content, free_message, sent_count, failed_count, is_test)
+        VALUES
+          (${tenantId}, ${eventId}, ${event.title}, ${dto.notificationTitle},
+           ${dto.reason ?? null}, ${dto.newLocation ?? null}, ${dto.newTime ?? null},
+           ${dto.newContent ?? null}, ${dto.freeMessage ?? null}, ${1}, ${0}, ${true})
+      `;
+      return { sentCount: 1, failedCount: 0, total: 1, isTest: true };
+    }
+
+    // 本配信: 有効予約者を lineUserId で重複排除して送信
+    const reservations = await this.prisma.reservation.findMany({
+      where: {
+        eventId,
+        tenantId,
+        status: { in: ['reserved', 'attended', 'waiting_payment'] },
+      },
+      select: { member: { select: { lineUserId: true } } },
+    });
+
+    const seen = new Set<string>();
+    const recipients: string[] = [];
+    for (const r of reservations) {
+      const uid = r.member.lineUserId;
+      if (uid && !seen.has(uid)) {
+        seen.add(uid);
+        recipients.push(uid);
+      }
+    }
+
+    let sentCount = 0;
+    let failedCount = 0;
+    for (const lineUserId of recipients) {
+      try {
+        await this.lineMessaging.sendPushMessage(
+          tenant.lineChannelAccessToken,
+          lineUserId,
+          message,
+        );
+        sentCount++;
+      } catch {
+        failedCount++;
+      }
+    }
+
+    await this.prisma.$executeRaw`
+      INSERT INTO event_change_notifications
+        (tenant_id, event_id, event_title, notification_title, reason, new_location, new_time, new_content, free_message, sent_count, failed_count, is_test)
+      VALUES
+        (${tenantId}, ${eventId}, ${event.title}, ${dto.notificationTitle},
+         ${dto.reason ?? null}, ${dto.newLocation ?? null}, ${dto.newTime ?? null},
+         ${dto.newContent ?? null}, ${dto.freeMessage ?? null}, ${sentCount}, ${failedCount}, ${false})
+    `;
+
+    return { sentCount, failedCount, total: recipients.length, isTest: false };
+  }
+
+  private buildChangeNotificationMessage(
+    eventTitle: string,
+    dto: {
+      notificationTitle: string;
+      reason?: string;
+      newLocation?: string;
+      newTime?: string;
+      newContent?: string;
+      freeMessage?: string;
+    },
+  ): string {
+    const lines: string[] = [];
+    lines.push(`【変更通知】${eventTitle}`);
+    lines.push('');
+    if (dto.reason) {
+      lines.push(dto.reason);
+      lines.push('');
+    }
+    if (dto.newLocation) {
+      lines.push(`■変更後の開催場所\n${dto.newLocation}`);
+      lines.push('');
+    }
+    if (dto.newTime) {
+      lines.push(`■変更後の開催時間\n${dto.newTime}`);
+      lines.push('');
+    }
+    if (dto.newContent) {
+      lines.push(`■変更後の開催内容\n${dto.newContent}`);
+      lines.push('');
+    }
+    if (dto.freeMessage) {
+      lines.push(dto.freeMessage);
+      lines.push('');
+    }
+    lines.push('ご不便をおかけして申し訳ございません。');
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
 }

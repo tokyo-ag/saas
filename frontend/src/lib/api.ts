@@ -151,6 +151,31 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ targetTenantIds }),
       }),
+    changeNotificationPreview: (id: string) =>
+      request<{ eventTitle: string; totalReservations: number; uniqueLineRecipients: number }>(
+        `/admin/events/${id}/change-notification/preview`,
+      ),
+    changeNotificationHistory: (id: string) =>
+      request<{ id: string; notification_title: string; reason: string | null; new_location: string | null; new_time: string | null; sent_count: number; failed_count: number; is_test: boolean; sent_at: string }[]>(
+        `/admin/events/${id}/change-notification/history`,
+      ),
+    sendChangeNotification: (
+      id: string,
+      data: {
+        notificationTitle: string;
+        reason?: string;
+        newLocation?: string;
+        newTime?: string;
+        newContent?: string;
+        freeMessage?: string;
+        isTest?: boolean;
+        testLineUserId?: string;
+      },
+    ) =>
+      request<{ sentCount: number; failedCount: number; total: number; isTest: boolean }>(
+        `/admin/events/${id}/change-notification`,
+        { method: 'POST', body: JSON.stringify(data) },
+      ),
   },
   members: {
     list: (params?: { name?: string; grade?: string; gender?: string; level?: string }) => {

@@ -103,6 +103,41 @@ export class EventsController {
     );
   }
 
+  @Get(':eventId/change-notification/preview')
+  getChangeNotificationPreview(
+    @TenantId() tenantId: string,
+    @Param('eventId') eventId: string,
+  ) {
+    return this.eventsService.getChangeNotificationPreview(tenantId, eventId);
+  }
+
+  @Get(':eventId/change-notification/history')
+  getChangeNotificationHistory(
+    @TenantId() tenantId: string,
+    @Param('eventId') eventId: string,
+  ) {
+    return this.eventsService.getChangeNotificationHistory(tenantId, eventId);
+  }
+
+  @Post(':eventId/change-notification')
+  sendChangeNotification(
+    @TenantId() tenantId: string,
+    @Param('eventId') eventId: string,
+    @Body()
+    body: {
+      notificationTitle: string;
+      reason?: string;
+      newLocation?: string;
+      newTime?: string;
+      newContent?: string;
+      freeMessage?: string;
+      isTest?: boolean;
+      testLineUserId?: string;
+    },
+  ) {
+    return this.eventsService.sendChangeNotification(tenantId, eventId, body);
+  }
+
   @Post(':eventId/collab-request')
   requestCollab(
     @TenantId() tenantId: string,
