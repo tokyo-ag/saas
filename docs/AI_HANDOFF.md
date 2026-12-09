@@ -38,19 +38,37 @@ or finishing.
 | reviewCollectButtonText DTO欠落 | ✅ 修正済み（DB列は既存・DTOに追加） |
 | シナリオ表示ブロック問題（③） | ✅ 修正済み（独立fetch化） |
 
-#### 未コミット変更（push承認待ち）
+#### 本番デプロイ結果（2026-12-09 commit 1348c470）
 
-git status で以下が変更中：
-- `frontend/src/app/admin/events/page.tsx`
-- `frontend/src/app/admin/reviews/page.tsx`
-- `frontend/src/app/admin/line-marketing/page.tsx`
-- `frontend/src/lib/api.ts`
-- `backend/src/tenant/tenant.service.ts`
-- `backend/src/tenant/tenant.controller.ts`
+| サービス | Deployment ID | 状態 |
+|---------|--------------|------|
+| バックエンド（saas / `1f084a41`） | `f22277b1` | SUCCESS |
+| フロントエンド（`135d5709`） | `dc1bc045` | SUCCESS |
+
+#### デプロイ後 HTTP 確認
+
+| エンドポイント | ステータス | 備考 |
+|-------------|---------|------|
+| `comiu.link/` | 200 | Next.js フロントエンド正常 |
+| `comiu.link/admin` | 307 | ログインリダイレクト（正常） |
+| `comiu.up.railway.app/api/admin/tenant/review-collect-stats` | 401 | 認証ガード正常 |
+
+#### Railway サービス構成メモ（2026-12-09判明）
+
+- バックエンド（NestJS）: service `1f084a41` / `comiu.up.railway.app`
+  - デプロイ: `frontend/` または `backend/` ディレクトリから `railway up`（いずれも `1f084a41` に向く）
+  - 注意: `frontend/` からの `railway up` もこのサービスに向く（CLIリンク設定）
+- フロントエンド（Next.js）: service `135d5709` / `comiu.link`
+  - デプロイ: `railway deployment up --service 135d5709-c815-43d9-9e89-d9fc6df8a6fd` (from `frontend/`)
+  - GitHub 連携自動デプロイは未設定（手動デプロイが必要）
 
 #### 次のアクション
 
-- push・デプロイ承認をユーザーから取得
+- 本番管理画面（comiu.link/admin）でのログイン後の目視確認（ユーザーにお願い）
+  - /admin/events: ライブフィード下に口コミ回収 ON/OFF があること
+  - /admin/reviews: 口コミ自動回収詳細設定があること
+  - /admin/line-marketing: シナリオが表示されること（enabled=false でも）
+  - サブスク加入完了通知設定（/admin/settings/line）が保存できること
 - 本番LINE動作確認（LINE Webhook設定変更後）
 - F-ONEシナリオ enabled=true への変更（準備できたら管理画面から）
 
