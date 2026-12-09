@@ -11,7 +11,7 @@ export class WebhookService {
   constructor(
     private prisma: PrismaService,
     private lineMessaging: LineMessagingService,
-    @Optional() private lineScenario: LineScenarioService | null,
+    @Optional() private lineScenario: LineScenarioService,
   ) {}
 
   // DB永続化による重複防止（複数インスタンス・サーバー再起動対応）
