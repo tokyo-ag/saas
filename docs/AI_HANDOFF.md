@@ -6,6 +6,81 @@ or finishing.
 
 ## Current objective
 
+**タスク1・タスク2 ローカル実装完了・デプロイ承認待ち（2026-12-09 commit 463c2561）**
+
+### タスク1: 団体の公開設定（Tenant保存化）/ タスク2: COMIU事業者情報管理
+
+#### タスク1 変更内容
+
+| ファイル | 内容 |
+|---------|------|
+| `backend/prisma/migrations/20261209220000_add_tenant_visibility/migration.sql` | `tenants` テーブルに3フィールド追加（ADD COLUMN IF NOT EXISTS DEFAULT true） |
+| `backend/prisma/schema.prisma` | `Tenant` モデルに visibility 3フィールド追加 |
+| `backend/src/business-info/business-info.service.ts` | `getVisibility()` 追加・`updateVisibility()` をTenant保存に変更・`findByTenant/findPublic` でTenant値を優先 |
+| `backend/src/business-info/business-info.controller.ts` | `GET/PATCH /admin/business-info/visibility` を追加 |
+| `frontend/src/app/admin/business-registration/page.tsx` | `getVisibility()` で未登録時もTenantから読込・保存ボタン常時有効化 |
+| `frontend/src/lib/api.ts` | `businessInfo.getVisibility()` / `VisibilityStatus` 型を追加 |
+
+**動作保証**:
+- PRO未登録テナント → `GET /visibility` で `{hasBusinessInfo: false, ...defaults}` 取得
+- PRO未登録テナント → `PATCH /visibility` で全公開設定 → ✅ Tenantに保存可
+- PRO未登録テナント → `PATCH /visibility` で非公開設定 → ✅ 400エラー（メール未登録のため）
+- 架空データ・ダミーデータのBusinessInfo登録なし
+
+#### タスク2 変更内容
+
+| ファイル | 内容 |
+|---------|------|
+| `backend/prisma/migrations/20261209230000_add_operator_info/migration.sql` | `official_site_settings` に事業者情報6フィールド追加 |
+| `backend/prisma/schema.prisma` | `OfficialSiteSetting` に operator 6フィールド追加 |
+| `backend/src/superadmin/superadmin.service.ts` | `getOperatorInfo()` / `updateOperatorInfo()` / `getPublicOperatorInfo()` 追加 |
+| `backend/src/superadmin/superadmin.controller.ts` | `GET/PUT /superadmin/operator-info` 追加 |
+| `backend/src/business-info/business-info.service.ts` | `getPublicOperatorInfo()` 追加（循環依存回避） |
+| `backend/src/business-info/business-info.controller.ts` | `GET /public/operator-info` 追加 |
+| `frontend/src/app/tokushouhou/page.tsx` | SSR化（revalidate:3600）・`/public/operator-info` から動的取得 |
+| `frontend/src/app/superadmin/operator-info/page.tsx` | COMIU事業者情報管理CMSページ（新規作成） |
+| `frontend/src/app/superadmin/page.tsx` | ヘッダーに「COMIU事業者情報」リンク追加 |
+| `frontend/src/lib/api.ts` | `OperatorInfo` / `OperatorInfoInput` / `PublicOperatorInfo` 型・`superadmin.getOperatorInfo/updateOperatorInfo`・`businessInfo.getPublicOperatorInfo` 追加 |
+| `frontend/src/lib/config.ts` | `SUPPORT_EMAIL` ハードコードフォールバック（`comiunoreply@gmail.com`）→ 空文字に変更 |
+
+**セキュリティ確認**:
+- `/public/operator-info` は非公開設定時 `DISCLOSURE_TEXT` を返す（個人情報は返さない）
+- 管理エンドポイント `GET/PUT /superadmin/operator-info` は SuperadminGuard で保護
+- `/tokushouhou` SSRは `revalidate: 3600` のサーバー側フェッチ（クライアントに渡らない）
+
+#### TSC検証結果
+- backend: ✅ エラーなし（`test/functional.e2e-spec.ts` は既存エラー、今回の変更とは無関係）
+- frontend: ✅ エラーなし
+
+#### デプロイ状態
+- コミット `463c2561` ローカル完了
+- バックエンド・フロントエンドともに本番デプロイ**未実施**（承認待ち）
+
+#### マイグレーション（本番適用前確認必須）
+
+```sql
+-- migration 20261209220000: PostgreSQL互換（検証済みパターン）
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS representative_name_public BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS address_public BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS phone_public BOOLEAN NOT NULL DEFAULT true;
+
+-- migration 20261209230000: PostgreSQL互換（検証済みパターン）
+ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS operator_name TEXT;
+ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS operator_phone VARCHAR(50);
+ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS inquiry_email VARCHAR(255);
+ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS operator_name_public BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS address_public BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS phone_public BOOLEAN NOT NULL DEFAULT true;
+```
+
+#### 本番デプロイ承認条件
+1. 既存の BusinessInfo レコードに変更なし（Tenant テーブルへの書き込みのみ）
+2. 既存の公開設定は DEFAULT true で維持
+3. /tokushouhou SSR は `operator-info` 未設定時にフォールバック表示（エラーなし）
+4. 既存のイベント・予約・決済・LINE通知に影響なし
+
+---
+
 **特商法公開設定機能 実装完了・デプロイ承認待ち（2026-12-09 commit 2c612758）**
 
 ### 特商法ページ 項目別公開設定 実装内容
