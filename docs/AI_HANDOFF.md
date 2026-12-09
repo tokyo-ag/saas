@@ -31,17 +31,43 @@ or finishing.
 - backend: ✅ エラーなし（`test/functional.e2e-spec.ts` は既存エラー、今回の変更とは無関係）
 - frontend: ✅ エラーなし
 
-#### 次のアクション（承認待ち）
-1. **本番デプロイ承認**: バックエンド + フロントエンド（通常の差分確認後承認）
-2. **本番DB visibility整合性確認**（承認済み・技術的ブロック中）: Railway内部DBには外部からアクセス不可。以下SQLをRailwayダッシュボードのSQL Editorで実行:
-   ```sql
-   SELECT
-     COUNT(*) FILTER (WHERE b.representative_name_public = false AND t.representative_name_public = true) AS name_mismatch,
-     COUNT(*) FILTER (WHERE b.address_public = false AND t.address_public = true) AS addr_mismatch,
-     COUNT(*) FILTER (WHERE b.phone_public = false AND t.phone_public = true) AS phone_mismatch
-   FROM tenants t JOIN business_info b ON b.tenant_id = t.id;
-   ```
-3. **operatorName登録**: `/superadmin/operator-info` から COMIU事業者情報を入力
+#### 本番デプロイ結果（2026-12-10 完了）
+
+| サービス | Deployment ID | 状態 |
+|---------|--------------|------|
+| バックエンド（`1f084a41`） | `d788efa3` | ✅ Online（Nest application successfully started 確認） |
+| フロントエンド（`135d5709`） | 未取得（CLIリンクがバックエンドを向くため） | ✅ Online（HTTPヘッダーで新コード動作確認） |
+
+#### 本番動作確認（2026-12-10 実測）
+
+| 確認項目 | 結果 |
+|---------|------|
+| `GET /api/public/operator-info` Cache-Control | ✅ `no-store, private` |
+| `GET /api/public/business-info/11221185` Cache-Control | ✅ `no-store, private` |
+| `GET comiu.link/tokushouhou` Cache-Control | ✅ `private, no-cache, no-store, max-age=0, must-revalidate`（force-dynamic確認） |
+| `GET comiu.link/clubs/11221185/tokushouhou` Cache-Control | ✅ `private, no-cache, no-store, max-age=0, must-revalidate` |
+| COMIU特商法ページ HTML内容 | ✅ 「請求があった場合、遅滞なく開示いたします。」5箇所・個人情報ハードコードなし |
+| `/api/public/tenants/11221185`（BELL） | ✅ 200（既存テナントAPI正常） |
+| `comiu.link/`（トップページ） | ✅ 200 |
+| `comiu.link/admin`（管理画面） | ✅ 307リダイレクト（認証ガード正常） |
+
+#### 未完了確認事項（技術的ブロック）
+
+**本番DB visibility整合性確認**（承認済み・技術的ブロック中）:
+`DATABASE_URL` は `postgres.railway.internal` を指しローカルから到達不可。
+Railwayダッシュボード → Postgres → Data タブのSQL Editorで以下を実行してください:
+```sql
+SELECT
+  COUNT(*) FILTER (WHERE b.representative_name_public = false AND t.representative_name_public = true) AS name_mismatch,
+  COUNT(*) FILTER (WHERE b.address_public = false AND t.address_public = true) AS addr_mismatch,
+  COUNT(*) FILTER (WHERE b.phone_public = false AND t.phone_public = true) AS phone_mismatch
+FROM tenants t JOIN business_info b ON b.tenant_id = t.id;
+```
+期待値: 全カラム `0`（前回のタスク1・タスク2デプロイでTenantテーブルにDEFAULT trueで追加済み）
+
+#### 残タスク
+1. **operatorName登録**: `comiu.link/superadmin/operator-info` から COMIU事業者情報を入力（null → 実値）
+2. **DB visibility整合性確認**: 上記SQL実行（ユーザー手動）
 
 ---
 
