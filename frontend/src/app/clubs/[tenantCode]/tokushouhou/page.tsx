@@ -7,7 +7,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://api.comiu.link
 async function getBusinessInfo(tenantCode: string): Promise<PublicBusinessInfo | null> {
   try {
     const res = await fetch(`${API_BASE}/public/business-info/${tenantCode}`, {
-      next: { revalidate: 3600 },
+      cache: 'no-store',
     });
     if (!res.ok) return null;
     return res.json();
