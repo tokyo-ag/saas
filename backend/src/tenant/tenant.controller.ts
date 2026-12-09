@@ -197,4 +197,9 @@ export class TenantController {
   ) {
     return this.tenantService.deleteTenantReview(tenantId, reviewId);
   }
+
+  @Get('review-collect-stats')
+  getReviewCollectStats(@TenantId() tenantId: string) {
+    return this.tenantService.getReviewCollectStats(tenantId);
+  }
 }

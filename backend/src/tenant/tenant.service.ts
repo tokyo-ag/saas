@@ -144,6 +144,7 @@ export class UpdateTenantDto {
   @IsOptional() @IsBoolean() reviewCollectEnabled?: boolean;
   @IsOptional() @IsString() reviewCollectTiming?: string;
   @IsOptional() @IsString() reviewCollectTemplate?: string;
+  @IsOptional() @IsString() reviewCollectButtonText?: string;
 }
 
 export type CustomProfileQuestionType =
@@ -511,9 +512,25 @@ export class TenantService {
         ...(dto.reviewCollectTemplate !== undefined && {
           reviewCollectTemplate: dto.reviewCollectTemplate || null,
         }),
+        ...(dto.reviewCollectButtonText !== undefined && {
+          reviewCollectButtonText: dto.reviewCollectButtonText || null,
+        }),
       },
     });
     return this.toSafeTenant(updated);
+  }
+
+  async getReviewCollectStats(tenantId: string) {
+    const [sent, failed, reviewCount] = await Promise.all([
+      this.prisma.lineNotificationLog.count({
+        where: { tenantId, type: 'review_collect', status: 'sent' },
+      }),
+      this.prisma.lineNotificationLog.count({
+        where: { tenantId, type: 'review_collect', status: 'failed' },
+      }),
+      this.prisma.tenantReview.count({ where: { tenantId } }),
+    ]);
+    return { sent, failed, reviewCount };
   }
 
   async getMemberCount(tenantId: string) {

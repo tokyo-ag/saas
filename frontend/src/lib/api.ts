@@ -494,6 +494,8 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ wanted }),
       }),
+    reviewCollectStats: () =>
+      request<{ sent: number; failed: number; reviewCount: number }>('/admin/tenant/review-collect-stats'),
   },
   auth: {
     reconfirm: (email: string, password: string) =>

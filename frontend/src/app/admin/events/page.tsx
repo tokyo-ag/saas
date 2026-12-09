@@ -92,6 +92,9 @@ export default function EventsPage() {
   const [reservationLineUrl, setReservationLineUrl] = useState('');
   const [displayFields, setDisplayFields] = useState<DisplayFields>(DEFAULT_DISPLAY_FIELDS);
   const [activityTickerEnabled, setActivityTickerEnabled] = useState(true);
+  const [reviewCollectEnabled, setReviewCollectEnabled] = useState(false);
+  const [reviewCollectTiming, setReviewCollectTiming] = useState('next_19');
+  const [savingReviewCollect, setSavingReviewCollect] = useState(false);
   const [savingStyle, setSavingStyle] = useState(false);
   const [reflected, setReflected] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
@@ -123,6 +126,8 @@ export default function EventsPage() {
           : 'card',
       );
       setActivityTickerEnabled(t.activityTickerEnabled !== false);
+      setReviewCollectEnabled(t.reviewCollectEnabled ?? false);
+      setReviewCollectTiming(t.reviewCollectTiming ?? 'next_19');
       setStaffViewEnabled(!!t.staffViewEnabled);
       setStaffViewToken(t.staffViewToken ?? null);
     }).catch(() => {});
@@ -494,6 +499,66 @@ export default function EventsPage() {
                 }`}
               >
                 {activityTickerEnabled ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          </div>
+
+          {/* 口コミ自動回収（デフォルト設定） */}
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-gray-500">イベント後の感想・口コミ回収</p>
+                <p className="mt-0.5 text-[11px] text-gray-400">
+                  イベント終了後に参加者へ口コミ投稿を促すLINEを自動送信します。イベント個別に上書き可能。
+                  <Link href="/admin/reviews" className="ml-1 text-[#06C755] hover:underline">口コミ管理 →</Link>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewCollectEnabled((v) => !v)}
+                className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                  reviewCollectEnabled
+                    ? 'border-[#06C755] bg-[#06C755]/8 text-[#06C755]'
+                    : 'border-gray-200 bg-gray-50 text-gray-400'
+                }`}
+              >
+                {reviewCollectEnabled ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            {reviewCollectEnabled && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-gray-500">送信タイミング</span>
+                <div className="flex gap-1 rounded-lg border border-gray-200 p-0.5">
+                  {[{ label: '翌日19:00', value: 'next_19' }, { label: '翌日12:00', value: 'next_noon' }, { label: 'イベント後1時間', value: '1h' }].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setReviewCollectTiming(opt.value)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-bold transition ${
+                        reviewCollectTiming === opt.value ? 'bg-[#06C755] text-white' : 'text-gray-500 hover:bg-gray-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="mt-3">
+              <button
+                type="button"
+                disabled={savingReviewCollect}
+                onClick={async () => {
+                  setSavingReviewCollect(true);
+                  try {
+                    await api.tenant.update({ reviewCollectEnabled, reviewCollectTiming });
+                  } catch { /* silent */ } finally {
+                    setSavingReviewCollect(false);
+                  }
+                }}
+                className="rounded-lg bg-[#06C755] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#05a847] disabled:opacity-50"
+              >
+                {savingReviewCollect ? '保存中...' : '保存・反映'}
               </button>
             </div>
           </div>

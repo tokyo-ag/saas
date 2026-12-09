@@ -26,18 +26,26 @@ export default function LineMarketingPage() {
   const [members, setMembers] = useState<LineMarketingMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [blastsError, setBlastsError] = useState('');
+  const [membersError, setMembersError] = useState('');
 
   useEffect(() => {
     setLoading(true);
     setError('');
-    const fetchers: Promise<unknown>[] = [
-      api.lineMarketing.scenarios().then(setScenarios),
-      api.lineBlast.list().then(setBlasts),
-      api.lineMarketing.members().then(setMembers),
-    ];
-    Promise.all(fetchers)
-      .catch((e) => setError(e?.message ?? 'データ取得失敗'))
+    setBlastsError('');
+    setMembersError('');
+    // 独立fetchにより、blasts/membersの失敗がシナリオ表示をブロックしない
+    // 各エラーはそれぞれのタブ内に表示する
+    api.lineMarketing.scenarios()
+      .then(setScenarios)
+      .catch((e) => setError(e?.message ?? 'シナリオの取得に失敗しました'))
       .finally(() => setLoading(false));
+    api.lineBlast.list()
+      .then(setBlasts)
+      .catch((e) => setBlastsError(e?.message ?? '配信一覧の取得に失敗しました'));
+    api.lineMarketing.members()
+      .then(setMembers)
+      .catch((e) => setMembersError(e?.message ?? 'メンバー一覧の取得に失敗しました'));
   }, []);
 
   async function handleDeleteScenario(id: string, name: string) {
@@ -207,7 +215,9 @@ export default function LineMarketingPage() {
                   新規配信作成
                 </Link>
               </div>
-              {blasts.length === 0 ? (
+              {blastsError ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{blastsError}</div>
+              ) : blasts.length === 0 ? (
                 <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-400">
                   配信がありません。新規作成してください。
                 </div>
@@ -272,7 +282,9 @@ export default function LineMarketingPage() {
           {tab === 'members' && (
             <div className="space-y-4">
               <p className="text-sm text-gray-500">友だち追加済みの全メンバー（予約未完了含む）</p>
-              {members.length === 0 ? (
+              {membersError ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{membersError}</div>
+              ) : members.length === 0 ? (
                 <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-400">
                   メンバーがいません。
                 </div>

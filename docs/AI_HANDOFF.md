@@ -6,9 +6,106 @@ or finishing.
 
 ## Current objective
 
-**タスク⑤⑥⑦ LINE マーケティング ローカル実装・検証完了・push未承認（2026-12-09）**
+**CMS改善 ①②③④ ローカル実装完了・push承認待ち（2026-12-09）**
 
-### タスク⑤⑥⑦ 実装状況（push未承認）
+### CMS改善 ①②③④ 実装内容（2026-12-09）
+
+#### 変更ファイル
+
+| ファイル | 内容 |
+|---------|------|
+| `frontend/src/app/admin/events/page.tsx` | ① ライブフィード設定下に「イベント後の感想・口コミ回収」ON/OFF・タイミング・リンク・保存ボタンを追加 |
+| `frontend/src/app/admin/reviews/page.tsx` | ② 公開URLと口コミ一覧の間に口コミ自動回収詳細設定（ON/OFF・タイミング・テンプレート・ボタン文言・LINEプレビュー・統計・保存）を追加 |
+| `frontend/src/app/admin/line-marketing/page.tsx` | ③ Promise.all→独立fetchに変更。blasts/membersの失敗がシナリオ表示をブロックしないよう修正 |
+| `frontend/src/lib/api.ts` | `reviewCollectStats()` API追加 |
+| `backend/src/tenant/tenant.service.ts` | `reviewCollectButtonText` DTO・更新マッピング追加、`getReviewCollectStats()` 新メソッド追加 |
+| `backend/src/tenant/tenant.controller.ts` | `GET /admin/tenant/review-collect-stats` エンドポイント追加 |
+
+#### ④ サブスク加入完了通知確認
+
+- 設定UI: `frontend/src/app/admin/settings/line/page.tsx`（タスク⑤⑥⑦で実装済み）
+- 保存: `api.tenant.update({ subscriptionNotifyEnabled, subscriptionNotifyTemplate, subscriptionNotifyButtonText, subscriptionNotifyButtonUrl })`
+- バックエンド: `stripe-webhook.controller.ts`（checkout.session.completed → 初回のみ送信）
+- 設定画面・保存状態は既存実装で正常動作
+
+#### ローカル検証結果
+
+| 検証項目 | 結果 |
+|---------|------|
+| TSC（frontend） | ✅ エラーなし |
+| TSC（backend src/） | ✅ エラーなし（test/はタスク⑤⑥⑦以前からある既存エラー） |
+| Turbopackコンパイル（3ページ） | ✅ Ready / コンパイルエラーなし |
+| reviewCollectButtonText DTO欠落 | ✅ 修正済み（DB列は既存・DTOに追加） |
+| シナリオ表示ブロック問題（③） | ✅ 修正済み（独立fetch化） |
+
+#### 未コミット変更（push承認待ち）
+
+git status で以下が変更中：
+- `frontend/src/app/admin/events/page.tsx`
+- `frontend/src/app/admin/reviews/page.tsx`
+- `frontend/src/app/admin/line-marketing/page.tsx`
+- `frontend/src/lib/api.ts`
+- `backend/src/tenant/tenant.service.ts`
+- `backend/src/tenant/tenant.controller.ts`
+
+#### 次のアクション
+
+- push・デプロイ承認をユーザーから取得
+- 本番LINE動作確認（LINE Webhook設定変更後）
+- F-ONEシナリオ enabled=true への変更（準備できたら管理画面から）
+
+---
+
+**タスク⑤⑥⑦ LINE マーケティング 本番デプロイ・本番動作検証完了（2026-12-09）**
+
+### タスク⑤⑥⑦ 本番デプロイ結果（2026-12-09）
+
+| 項目 | 結果 |
+|------|------|
+| commit | `6dcfa5ce` |
+| Railway Deployment ID | `aaf2a86d` |
+| マイグレーション | `20261209100000_add_line_notifications` 適用済み |
+| F-ONE seed | ✅ 完了（SSH経由 `e722da15` / 13ノード / enabled=false） |
+
+#### 本番動作検証結果
+
+| 検証項目 | 結果 |
+|---------|------|
+| comiu.link | ✅ 200 |
+| comiu.link/e/45801967（F-ONE イベント） | ✅ 200 |
+| comiu.link/e/11221185（BELL イベント） | ✅ 200 |
+| comiu.link/admin | ✅ 307→ログイン画面 |
+| comiu.link/sitemap.xml | ✅ 200 |
+| comiu.up.railway.app/api/liff/45801967 | ✅ 200 |
+| comiu.up.railway.app/api/liff/11221185 | ✅ 200 |
+| Stripe Webhook エンドポイント | ✅ 動作確認（POSTのみ / GETは404） |
+| 新カラム（subscriptionNotifyEnabled等） | ✅ DB確認済み・全デフォルト値正常 |
+| line_notification_logs テーブル | ✅ 存在確認（件数0 = 初期状態） |
+| join_notified_at カラム | ✅ 存在確認 |
+| F-ONE シナリオ（本番DB） | ✅ id=e722da15 / 13ノード / enabled=false |
+
+#### 本番初期状態
+
+- **全テナント**: subscriptionNotifyEnabled=false, reviewCollectEnabled=false（既存ユーザーへの通知なし）
+- **F-ONEシナリオ**: enabled=false（有効化は別途承認が必要）
+- **LINE Webhook設定**: 未変更（本番LINE配信は未承認）
+
+#### 未承認・残課題
+
+1. F-ONEシナリオ enabled=true（準備できたらダッシュボードから有効化）
+2. 本番LINE動作確認（友だち追加 → シナリオ開始の実通信確認）
+3. LINE Webhook設定変更（本番LINEアカウントとの接続）
+4. 口コミ自動回収の有効化（テナントごとに管理画面から）
+
+#### SSH接続情報（本番デプロイ用）
+
+- Railway CLI 5.79.0 / 公開鍵登録済み（mead8132-dev）
+- SSH config: `C:\Users\ktgwg\.ssh\config`（railway-saasホスト定義済み）
+- 鍵: `C:\Users\ktgwg\.ssh\mead8132`（.gitignore対象外 / git未追跡）
+
+---
+
+### タスク⑤⑥⑦ 実装内容（参照用）
 
 #### 完了した変更
 
