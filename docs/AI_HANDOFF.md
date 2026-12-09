@@ -48,9 +48,33 @@ LINE公式アカウントの自動応答シナリオを改善する P0-P2 実装
 | フロントエンドビルド | ✅ 成功 |
 | ユニットテスト（webhook / line-scenario） | ✅ 52件全通過 |
 
-#### push/deploy 承認待ち
+#### 本番デプロイ結果（2026-12-09 commit c42a6692）
 
-ローカル実装・テスト完了。本番 push・デプロイ・本番 LINE 配信は別途承認が必要。
+| サービス | Deployment ID | 状態 |
+|---------|--------------|------|
+| バックエンド（saas / `1f084a41`） | `d50a726d` | ✅ Online（Nest application successfully started 確認） |
+| フロントエンド（`135d5709`） | `3a8437db` | ✅ Online（Next.js Ready in 137ms 確認） |
+
+#### デプロイ後 HTTP 確認
+
+| エンドポイント | ステータス | 備考 |
+|-------------|---------|------|
+| `comiu.link/` | 200 | フロントエンド正常 |
+| `comiu.up.railway.app/api/liff/45801967` | 200 | LIFF テナント情報取得正常 |
+| `comiu.up.railway.app/api/liff/45801967/scenario/checkbox` | 401 | LiffGuard 正常（認証必須） |
+
+#### 本番 LINE 実機テスト 承認待ち
+
+以下はユーザーによる LINE 実機テストが必要（他ユーザーへの一括配信は禁止）：
+- F-ONEの公式LINEでブロック解除後、シナリオが開始すること
+- checkbox ノードで LIFF ページが開くこと
+- LIFF での複数選択 → 確定 → LINEトークへ戻ること
+- 次の質問が1回だけ届くこと
+- 生年月日選択で datetimepicker が出ること
+- 内部制御文字列がチャットに表示されないこと
+- 参加者名簿に回答が保存されること
+
+**F-ONEシナリオ enabled=true** への変更は別途承認が必要。
 
 ---
 
