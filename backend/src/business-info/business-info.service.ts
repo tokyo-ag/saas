@@ -107,13 +107,14 @@ export class BusinessInfoService {
       where: { tenantId },
       select: { email: true },
     });
-    // 非公開設定時はメールアドレスが登録済みであることを確認（開示請求窓口として）
+    // 非公開設定時のメールチェック:
+    // BusinessInfo登録済みの場合のみ確認（未登録の場合はプリセット保存を許可）
     const hasUndisclosed = dto.representativeNamePublic === false
       || dto.addressPublic === false
       || dto.phonePublic === false;
-    if (hasUndisclosed && !existing?.email?.trim()) {
+    if (existing && hasUndisclosed && !existing.email?.trim()) {
       throw new BadRequestException(
-        '非公開項目がある場合、まず事業者情報（メールアドレス含む）を登録してから公開設定を変更してください',
+        '非公開項目がある場合、事業者情報のメールアドレスを登録してから公開設定を変更してください',
       );
     }
     // 公開設定はTenantに保存（BusinessInfo未登録でも保存可能）
