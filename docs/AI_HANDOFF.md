@@ -6,7 +6,44 @@ or finishing.
 
 ## Current objective
 
-**タスク1・タスク2 ローカル実装完了・デプロイ承認待ち（2026-12-09 commit 463c2561）**
+**COMIU特商法キャッシュ対策 実装完了・デプロイ承認待ち（2026-12-10 commit 822851a0）**
+
+### COMIU特商法キャッシュ対策（2026-12-10 commit c0a53f23 + 822851a0）
+
+#### 変更内容
+
+| ファイル | 変更内容 |
+|---------|---------|
+| `frontend/src/app/tokushouhou/page.tsx` | `revalidate=3600` → `export const dynamic='force-dynamic'` + `cache:'no-store'` |
+| `frontend/src/app/clubs/[tenantCode]/tokushouhou/page.tsx` | fetch を `next:{revalidate:3600}` → `cache:'no-store'` に変更 |
+| `backend/src/business-info/business-info.controller.ts` | `/public/business-info/:tenantCode` / `/public/operator-info` に `Cache-Control: no-store, private` 追加 |
+| `frontend/src/app/superadmin/operator-info/page.tsx` | 保存成功メッセージを「即時反映」に修正 |
+| `frontend/src/app/admin/business-registration/page.tsx` | revalidate API呼び出しのコメントをno-store移行後の説明に更新 |
+
+#### セキュリティ効果
+
+- COMIU `/tokushouhou`: スーパー管理者が事業者情報を更新したら次回アクセス時に即時反映（ISRキャッシュなし）
+- 団体 `/clubs/[tenantCode]/tokushouhou`: 公開設定OFF後にon-demand再検証が失敗しても旧個人情報が残らない
+- バックエンドAPIに `Cache-Control: no-store, private` → CDN・プロキシが個人情報をキャッシュしない
+- RSCペイロードにも個人情報キャッシュは残らない（force-dynamic）
+
+#### TSC検証結果
+- backend: ✅ エラーなし（`test/functional.e2e-spec.ts` は既存エラー、今回の変更とは無関係）
+- frontend: ✅ エラーなし
+
+#### 次のアクション（承認待ち）
+1. **本番デプロイ承認**: バックエンド + フロントエンド（通常の差分確認後承認）
+2. **本番DB visibility整合性確認**（承認済み・技術的ブロック中）: Railway内部DBには外部からアクセス不可。以下SQLをRailwayダッシュボードのSQL Editorで実行:
+   ```sql
+   SELECT
+     COUNT(*) FILTER (WHERE b.representative_name_public = false AND t.representative_name_public = true) AS name_mismatch,
+     COUNT(*) FILTER (WHERE b.address_public = false AND t.address_public = true) AS addr_mismatch,
+     COUNT(*) FILTER (WHERE b.phone_public = false AND t.phone_public = true) AS phone_mismatch
+   FROM tenants t JOIN business_info b ON b.tenant_id = t.id;
+   ```
+3. **operatorName登録**: `/superadmin/operator-info` から COMIU事業者情報を入力
+
+---
 
 ### タスク1: 団体の公開設定（Tenant保存化）/ タスク2: COMIU事業者情報管理
 
@@ -37,7 +74,7 @@ or finishing.
 | `backend/src/superadmin/superadmin.controller.ts` | `GET/PUT /superadmin/operator-info` 追加 |
 | `backend/src/business-info/business-info.service.ts` | `getPublicOperatorInfo()` 追加（循環依存回避） |
 | `backend/src/business-info/business-info.controller.ts` | `GET /public/operator-info` 追加 |
-| `frontend/src/app/tokushouhou/page.tsx` | SSR化（revalidate:3600）・`/public/operator-info` から動的取得 |
+| `frontend/src/app/tokushouhou/page.tsx` | force-dynamic + cache:no-store・`/public/operator-info` から動的取得（キャッシュなし） |
 | `frontend/src/app/superadmin/operator-info/page.tsx` | COMIU事業者情報管理CMSページ（新規作成） |
 | `frontend/src/app/superadmin/page.tsx` | ヘッダーに「COMIU事業者情報」リンク追加 |
 | `frontend/src/lib/api.ts` | `OperatorInfo` / `OperatorInfoInput` / `PublicOperatorInfo` 型・`superadmin.getOperatorInfo/updateOperatorInfo`・`businessInfo.getPublicOperatorInfo` 追加 |
@@ -46,7 +83,7 @@ or finishing.
 **セキュリティ確認**:
 - `/public/operator-info` は非公開設定時 `DISCLOSURE_TEXT` を返す（個人情報は返さない）
 - 管理エンドポイント `GET/PUT /superadmin/operator-info` は SuperadminGuard で保護
-- `/tokushouhou` SSRは `revalidate: 3600` のサーバー側フェッチ（クライアントに渡らない）
+- `/tokushouhou` SSRは `cache: no-store` のサーバー側フェッチ（クライアントに渡らない・キャッシュなし）
 
 #### TSC検証結果
 - backend: ✅ エラーなし（`test/functional.e2e-spec.ts` は既存エラー、今回の変更とは無関係）
