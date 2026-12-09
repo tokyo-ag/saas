@@ -52,9 +52,12 @@ or finishing.
 - backend: ✅ エラーなし（`test/functional.e2e-spec.ts` は既存エラー、今回の変更とは無関係）
 - frontend: ✅ エラーなし
 
-#### デプロイ状態
-- コミット `463c2561` ローカル完了
-- バックエンド・フロントエンドともに本番デプロイ**未実施**（承認待ち）
+#### デプロイ状態（2026-12-09 完了）
+
+| サービス | Commit | 状態 |
+|---------|--------|------|
+| バックエンド | `3988011e` | ✅ Online（マイグレーション適用済み・Nest起動確認） |
+| フロントエンド | `3988011e` | ✅ Online（git push → GitHub自動デプロイ） |
 
 #### マイグレーション（本番適用前確認必須）
 
@@ -73,11 +76,16 @@ ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS address_public BOOLE
 ALTER TABLE official_site_settings ADD COLUMN IF NOT EXISTS phone_public BOOLEAN NOT NULL DEFAULT true;
 ```
 
-#### 本番デプロイ承認条件
-1. 既存の BusinessInfo レコードに変更なし（Tenant テーブルへの書き込みのみ）
-2. 既存の公開設定は DEFAULT true で維持
-3. /tokushouhou SSR は `operator-info` 未設定時にフォールバック表示（エラーなし）
-4. 既存のイベント・予約・決済・LINE通知に影響なし
+#### 本番動作確認（2026-12-09）
+
+| 確認項目 | 結果 |
+|---------|------|
+| マイグレーション20261209220000 | ✅ 適用済み（tenants visibility 3列） |
+| マイグレーション20261209230000 | ✅ 適用済み（official_site_settings operator 6列） |
+| GET /api/public/operator-info | ✅ `{"operatorName":null,...,"hasUndisclosedItems":false}` |
+| GET /api/admin/business-info/visibility | ✅ 401（認証ガード正常） |
+| /tokushouhou | ✅ 200・個人情報ハードコードなし（HTML確認済み） |
+| comiu.link | ✅ 200（フロントエンド正常） |
 
 ---
 
