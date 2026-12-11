@@ -19,6 +19,140 @@ import { LineMessagingService } from '../line-messaging/line-messaging.service';
 
 type StripeEvent = ReturnType<StripeService['constructEvent']>;
 
+// ─── Webhook Idempotency helper ──────────────────────────────────────────────
+
+type WebhookAccountKey = string; // 'platform' | 'acct_...' | 'tenant:{tenantId}'
+
+/**
+ * Stripe Webhook Eventの重複処理防止。
+ * INSERT … ON CONFLICT DO NOTHING で "先着1件" を確保する。
+ * 戻り値 true → 新規受信（処理すべき）
+ * 戻り値 false → 既に processing/done/failed 済み（スキップ）
+ */
+async function tryClaimWebhookEvent(
+  prisma: PrismaService,
+  eventId: string,
+  accountKey: WebhookAccountKey,
+  livemode: boolean,
+  eventType: string,
+): Promise<boolean> {
+  try {
+    await prisma.$executeRaw`
+      INSERT INTO stripe_webhook_events (id, stripe_account, livemode, event_type, status, created_at)
+      VALUES (${eventId}, ${accountKey}, ${livemode}, ${eventType}, 'processing', NOW())
+      ON CONFLICT (id, stripe_account) DO NOTHING
+    `;
+    const row = await prisma.stripeWebhookEvent.findUnique({
+      where: { id_stripeAccount: { id: eventId, stripeAccount: accountKey } },
+      select: { status: true },
+    });
+    return row?.status === 'processing';
+  } catch {
+    return false;
+  }
+}
+
+async function markEventDone(
+  prisma: PrismaService,
+  eventId: string,
+  accountKey: WebhookAccountKey,
+): Promise<void> {
+  await prisma.stripeWebhookEvent.updateMany({
+    where: { id: eventId, stripeAccount: accountKey, status: 'processing' },
+    data: { status: 'done', processedAt: new Date() },
+  });
+}
+
+async function markEventFailed(
+  prisma: PrismaService,
+  eventId: string,
+  accountKey: WebhookAccountKey,
+  errorMessage: string,
+): Promise<void> {
+  await prisma.stripeWebhookEvent.updateMany({
+    where: { id: eventId, stripeAccount: accountKey, status: 'processing' },
+    data: { status: 'failed', processedAt: new Date(), errorMessage },
+  });
+}
+
+// ─── Payment verification helper ─────────────────────────────────────────────
+
+interface CheckoutSessionPayload {
+  id: string;
+  mode?: string | null;
+  payment_status?: string | null;
+  amount_total?: number | null;
+  currency?: string | null;
+  metadata?: Record<string, string> | null;
+  payment_intent?: string | null;
+  livemode?: boolean;
+}
+
+type MismatchReason =
+  | 'session_id_mismatch'
+  | 'amount_mismatch'
+  | 'currency_not_jpy'
+  | 'payment_status_not_paid'
+  | 'livemode_mismatch'
+  | 'reservation_not_found';
+
+/**
+ * Checkout Session の照合検証。
+ * 照合失敗時はその理由を返す。成功時は null を返す。
+ */
+async function verifyCheckoutSession(
+  prisma: PrismaService,
+  reservationId: string,
+  tenantId: string,
+  session: CheckoutSessionPayload,
+  eventLivemode: boolean,
+): Promise<MismatchReason | null> {
+  if (session.payment_status !== 'paid') {
+    return 'payment_status_not_paid';
+  }
+
+  if (session.currency && session.currency.toLowerCase() !== 'jpy') {
+    return 'currency_not_jpy';
+  }
+
+  if (session.livemode !== undefined && session.livemode !== eventLivemode) {
+    return 'livemode_mismatch';
+  }
+
+  const reservation = await prisma.reservation.findFirst({
+    where: { id: reservationId, tenantId },
+    select: {
+      id: true,
+      stripeCheckoutSessionId: true,
+      finalPrice: true,
+      status: true,
+    },
+  });
+
+  if (!reservation) {
+    return 'reservation_not_found';
+  }
+
+  if (
+    reservation.stripeCheckoutSessionId &&
+    reservation.stripeCheckoutSessionId !== session.id
+  ) {
+    return 'session_id_mismatch';
+  }
+
+  if (
+    reservation.finalPrice != null &&
+    session.amount_total != null &&
+    reservation.finalPrice !== session.amount_total
+  ) {
+    return 'amount_mismatch';
+  }
+
+  return null;
+}
+
+// ─── Controller ──────────────────────────────────────────────────────────────
+
 @Controller('stripe-webhook')
 export class StripeWebhookController {
   private readonly logger = new Logger(StripeWebhookController.name);
@@ -35,6 +169,8 @@ export class StripeWebhookController {
     if (priceId === process.env.STRIPE_STANDARD_PRICE_ID) return Plan.standard;
     return null;
   }
+
+  // ─── Billing Webhook ───────────────────────────────────────────────────────
 
   @Post('billing')
   @HttpCode(200)
@@ -58,6 +194,33 @@ export class StripeWebhookController {
       );
     }
 
+    const accountKey: WebhookAccountKey = 'platform';
+    const claimed = await tryClaimWebhookEvent(
+      this.prisma,
+      event.id,
+      accountKey,
+      event.livemode,
+      event.type,
+    );
+    if (!claimed) {
+      this.logger.log(`[Billing] Duplicate event skipped: ${event.id}`);
+      return { received: true };
+    }
+
+    try {
+      await this.processBillingEvent(event);
+      await markEventDone(this.prisma, event.id, accountKey);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await markEventFailed(this.prisma, event.id, accountKey, msg);
+      // DB障害等の一時的なエラーはStripeに再送させるため 5xx で返す
+      throw new ServiceUnavailableException('Billing webhook processing failed');
+    }
+
+    return { received: true };
+  }
+
+  private async processBillingEvent(event: StripeEvent): Promise<void> {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object as {
         mode?: string | null;
@@ -70,7 +233,6 @@ export class StripeWebhookController {
         const plan = session.metadata?.plan as Plan | undefined;
         const newSubscriptionId = session.subscription;
         if (tenantId && plan && newSubscriptionId) {
-          // 旧サブスクリプションが残っている場合はキャンセル（二重課金防止）
           const existing = await this.prisma.tenant.findUnique({
             where: { id: tenantId },
             select: { stripeSubscriptionId: true },
@@ -79,7 +241,6 @@ export class StripeWebhookController {
             existing?.stripeSubscriptionId &&
             existing.stripeSubscriptionId !== newSubscriptionId
           ) {
-            // 不整合を検知してもWebhookから自動キャンセルしない。管理者が判断する
             this.logger.warn(
               `[Billing] Subscription conflict for tenant ${tenantId}: stored=${existing.stripeSubscriptionId}, new=${newSubscriptionId}`,
             );
@@ -97,7 +258,6 @@ export class StripeWebhookController {
       }
     }
 
-    // サブスクリプションのプランが変更された場合（Price IDからプランを特定）
     if (event.type === 'customer.subscription.updated') {
       const sub = event.data.object as {
         id: string;
@@ -109,7 +269,6 @@ export class StripeWebhookController {
         typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
       const priceId = sub.items?.data?.[0]?.price?.id;
       const plan = this.planFromPriceId(priceId);
-      // canceled/unpaid はサブスクリプション削除イベントと同等に扱う
       if (
         (sub.status === 'canceled' || sub.status === 'unpaid') &&
         customerId
@@ -119,7 +278,6 @@ export class StripeWebhookController {
           data: { plan: Plan.free, stripeSubscriptionId: null },
         });
       } else if (plan && customerId) {
-        // stripeSubscriptionId で絞ることで古いイベントの誤適用を防ぐ
         await this.prisma.tenant.updateMany({
           where: { stripeCustomerId: customerId, stripeSubscriptionId: sub.id },
           data: { plan },
@@ -127,7 +285,6 @@ export class StripeWebhookController {
       }
     }
 
-    // 支払い成功：Price IDからプランを特定して復元
     if (event.type === 'invoice.payment_succeeded') {
       const invoice = event.data.object as {
         customer?: string | { id: string } | null;
@@ -143,9 +300,11 @@ export class StripeWebhookController {
       if (customerId) {
         const priceId = invoice.lines?.data?.[0]?.price?.id;
         const plan = this.planFromPriceId(priceId);
-        // subscription IDで絞ることで、旧サブスクリプションの遅延イベントを無視する
         const where = subscriptionId
-          ? { stripeCustomerId: customerId, stripeSubscriptionId: subscriptionId }
+          ? {
+              stripeCustomerId: customerId,
+              stripeSubscriptionId: subscriptionId,
+            }
           : { stripeCustomerId: customerId };
         await this.prisma.tenant.updateMany({
           where,
@@ -157,7 +316,6 @@ export class StripeWebhookController {
       }
     }
 
-    // サブスクリプション削除：ID照合で確実に対象を特定してからダウングレード
     if (event.type === 'customer.subscription.deleted') {
       const subscription = event.data.object as {
         id: string;
@@ -168,8 +326,6 @@ export class StripeWebhookController {
           ? subscription.customer
           : subscription.customer.id;
       if (customerId) {
-        // stripeSubscriptionId が一致する場合のみダウングレード
-        // （古いサブスクリプションの削除イベントで現在の有効プランを誤解除しない）
         await this.prisma.tenant.updateMany({
           where: {
             stripeCustomerId: customerId,
@@ -179,13 +335,9 @@ export class StripeWebhookController {
         });
       }
     }
-
-    // invoice.payment_failed: Stripeが自動リトライするため即時ダウングレードしない
-    // 最終的に customer.subscription.deleted / subscription.updated(canceled) が来るまで
-    // 有料プランのアクセスを維持する
-
-    return { received: true };
   }
+
+  // ─── Connect Webhook ───────────────────────────────────────────────────────
 
   @Post('connect')
   @HttpCode(200)
@@ -195,7 +347,6 @@ export class StripeWebhookController {
   ) {
     const webhookSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
     if (!webhookSecret) {
-      // 環境変数未設定: 本体起動は妨げないが、このエンドポイントは受付不可として503を返す
       this.logger.warn('[Connect] STRIPE_CONNECT_WEBHOOK_SECRET is not set');
       throw new ServiceUnavailableException('Connect webhook not configured');
     }
@@ -212,55 +363,108 @@ export class StripeWebhookController {
       );
     }
 
-    // Direct Charges 方式: プラットフォームWebhookに account フィールドで Connected Account を識別
     const accountId = (event as unknown as { account?: string }).account;
     if (!accountId) {
       this.logger.warn('[Connect] Event has no account field — ignoring');
       return { received: true };
     }
 
-    // metadata.reservationId が有効なUUIDであればイベント事前決済、なければCOMIUペイ決済リンク
+    const accountKey: WebhookAccountKey = accountId;
+    const claimed = await tryClaimWebhookEvent(
+      this.prisma,
+      event.id,
+      accountKey,
+      event.livemode,
+      event.type,
+    );
+    if (!claimed) {
+      this.logger.log(
+        `[Connect] Duplicate event skipped: ${event.id} account=${accountId}`,
+      );
+      return { received: true };
+    }
+
+    try {
+      await this.processConnectEvent(event, accountId);
+      await markEventDone(this.prisma, event.id, accountKey);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await markEventFailed(this.prisma, event.id, accountKey, msg);
+      throw new ServiceUnavailableException('Connect webhook processing failed');
+    }
+
+    return { received: true };
+  }
+
+  private async processConnectEvent(
+    event: StripeEvent,
+    accountId: string,
+  ): Promise<void> {
     const uuidRe =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
     if (event.type === 'checkout.session.completed') {
-      const session = event.data.object as {
-        id: string;
+      const session = event.data.object as CheckoutSessionPayload & {
         mode?: string | null;
-        payment_status?: string | null;
-        amount_total?: number | null;
-        metadata?: Record<string, string> | null;
-        payment_intent?: string | null;
+        customer?: string | null;
+        subscription?: string | null;
       };
 
-      // サブスクリプションモードはサブスク専用ハンドラ（後述）で処理する
       if (session.mode !== 'subscription') {
-        // payment_status が paid の場合のみ成功として扱う（非同期決済の中間状態を除外）
         if (session.payment_status !== 'paid') {
           this.logger.log(
             `[Connect] checkout.session.completed payment_status=${session.payment_status} — skipping`,
           );
-          return { received: true };
+          return;
         }
 
-        // stripeAccountId でテナントの所有関係を検証
         const tenant = await this.prisma.tenant.findFirst({
           where: { stripeAccountId: accountId },
           select: { id: true, name: true },
         });
         if (!tenant) {
-          this.logger.warn(`[Connect] Unknown accountId=${accountId} — ignoring`);
-          return { received: true };
+          this.logger.warn(
+            `[Connect] Unknown accountId=${accountId} — ignoring`,
+          );
+          return;
         }
 
-        this.logger.log(
-          `[Connect] Payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
-        );
-
-        // イベント事前決済: reservationId が UUID → 予約を確定する
         const reservationId = session.metadata?.reservationId;
-        const paymentIntentId = (session.payment_intent as string | null) ?? null;
+        // cs_ は stripeCheckoutSessionId へ、pi_ のみ stripePaymentIntentId へ（A-3: ID分離）
+        const paymentIntentId =
+          typeof session.payment_intent === 'string' &&
+          session.payment_intent.startsWith('pi_')
+            ? session.payment_intent
+            : null;
+
         if (reservationId && uuidRe.test(reservationId)) {
+          const mismatch = await verifyCheckoutSession(
+            this.prisma,
+            reservationId,
+            tenant.id,
+            { ...session, livemode: event.livemode },
+            event.livemode,
+          );
+
+          if (mismatch) {
+            await this.recordPaymentDispute({
+              webhookEventId: event.id,
+              stripeAccount: accountId,
+              reservationId,
+              actualAmount: session.amount_total ?? null,
+              currency: session.currency ?? null,
+              stripeSessionId: session.id,
+              tenantId: tenant.id,
+              mismatchReason: mismatch,
+              rawSession: session as unknown as Record<string, unknown>,
+            });
+            this.logger.warn(
+              `[Connect] Payment dispute recorded: res=${reservationId} reason=${mismatch} event=${event.id}`,
+            );
+            // 照合不一致は 200 で返す（Stripeへの再送不要。管理者が手動で確認する）
+            return;
+          }
+
           await this.prisma.reservation.updateMany({
             where: {
               id: reservationId,
@@ -271,51 +475,61 @@ export class StripeWebhookController {
               status: ReservationStatus.reserved,
               paidAt: new Date(),
               paymentStatus: 'paid',
+              stripeCheckoutSessionId: session.id,
               stripePaymentIntentId: paymentIntentId,
             },
           });
 
-          // Stripe手数料・Application Fee IDを非同期で取得してDB保存
+          this.logger.log(
+            `[Connect] Payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
+          );
+
           if (paymentIntentId) {
-            this.stripe.getPaymentIntentWithFees(paymentIntentId, accountId)
+            this.stripe
+              .getPaymentIntentWithFees(paymentIntentId, accountId)
               .then(({ stripeFeeAmount, balanceTxnId, applicationFeeId }) => {
                 return this.prisma.reservation.updateMany({
                   where: { id: reservationId, tenantId: tenant.id },
                   data: {
                     ...(stripeFeeAmount != null ? { stripeFeeAmount } : {}),
-                    ...(balanceTxnId ? { stripeBalanceTransactionId: balanceTxnId } : {}),
-                    ...(applicationFeeId ? { stripeApplicationFeeId: applicationFeeId } : {}),
+                    ...(balanceTxnId
+                      ? { stripeBalanceTransactionId: balanceTxnId }
+                      : {}),
+                    ...(applicationFeeId
+                      ? { stripeApplicationFeeId: applicationFeeId }
+                      : {}),
                   },
                 });
               })
               .catch((err) =>
-                this.logger.error(`[Connect] Fee fetch failed res=${reservationId}`, err),
+                this.logger.error(
+                  `[Connect] Fee fetch failed res=${reservationId}`,
+                  err,
+                ),
               );
           }
 
-          // 決済完了通知（paymentNotifyEnabled かつ未送信の場合のみ）
-          await this.sendPaymentNotifyIfEnabled(reservationId, tenant.id, session.amount_total).catch(
-            err => this.logger.error(`[Connect] Payment notify failed res=${reservationId}`, err),
+          await this.sendPaymentNotifyIfEnabled(
+            reservationId,
+            tenant.id,
+            session.amount_total,
+          ).catch((err) =>
+            this.logger.error(
+              `[Connect] Payment notify failed res=${reservationId}`,
+              err,
+            ),
           );
         }
-        // reservationId がない場合は COMIUペイ決済リンク: 予約レコードなし、ログのみ
       }
     }
 
     if (event.type === 'checkout.session.async_payment_succeeded') {
-      const session = event.data.object as {
-        id: string;
-        payment_status?: string | null;
-        amount_total?: number | null;
-        metadata?: Record<string, string> | null;
-        payment_intent?: string | null;
-      };
-      // 非同期決済でも payment_status が paid の場合のみ成功として扱う
+      const session = event.data.object as CheckoutSessionPayload;
       if (session.payment_status !== 'paid') {
         this.logger.log(
           `[Connect] async_payment_succeeded with payment_status=${session.payment_status} — skipping`,
         );
-        return { received: true };
+        return;
       }
       const tenant = await this.prisma.tenant.findFirst({
         where: { stripeAccountId: accountId },
@@ -323,14 +537,46 @@ export class StripeWebhookController {
       });
       if (!tenant) {
         this.logger.warn(`[Connect] Unknown accountId=${accountId} — ignoring`);
-        return { received: true };
+        return;
       }
-      this.logger.log(
-        `[Connect] Async payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
-      );
+
       const reservationId = session.metadata?.reservationId;
-      const asyncPaymentIntentId = (session.payment_intent as string | null) ?? null;
+      const asyncPaymentIntentId =
+        typeof session.payment_intent === 'string' &&
+        session.payment_intent.startsWith('pi_')
+          ? session.payment_intent
+          : null;
+
       if (reservationId && uuidRe.test(reservationId)) {
+        const mismatch = await verifyCheckoutSession(
+          this.prisma,
+          reservationId,
+          tenant.id,
+          { ...session, livemode: event.livemode },
+          event.livemode,
+        );
+
+        if (mismatch) {
+          await this.recordPaymentDispute({
+            webhookEventId: event.id,
+            stripeAccount: accountId,
+            reservationId,
+            actualAmount: session.amount_total ?? null,
+            currency: session.currency ?? null,
+            stripeSessionId: session.id,
+            tenantId: tenant.id,
+            mismatchReason: mismatch,
+            rawSession: session as unknown as Record<string, unknown>,
+          });
+          this.logger.warn(
+            `[Connect] Async payment dispute: res=${reservationId} reason=${mismatch}`,
+          );
+          return;
+        }
+
+        this.logger.log(
+          `[Connect] Async payment succeeded: tenant=${tenant.id}(${tenant.name}) session=${session.id} amount=${session.amount_total}`,
+        );
         await this.prisma.reservation.updateMany({
           where: {
             id: reservationId,
@@ -341,23 +587,32 @@ export class StripeWebhookController {
             status: ReservationStatus.reserved,
             paidAt: new Date(),
             paymentStatus: 'paid',
+            stripeCheckoutSessionId: session.id,
             stripePaymentIntentId: asyncPaymentIntentId,
           },
         });
         if (asyncPaymentIntentId) {
-          this.stripe.getPaymentIntentWithFees(asyncPaymentIntentId, accountId)
+          this.stripe
+            .getPaymentIntentWithFees(asyncPaymentIntentId, accountId)
             .then(({ stripeFeeAmount, balanceTxnId, applicationFeeId }) => {
               return this.prisma.reservation.updateMany({
                 where: { id: reservationId, tenantId: tenant.id },
                 data: {
                   ...(stripeFeeAmount != null ? { stripeFeeAmount } : {}),
-                  ...(balanceTxnId ? { stripeBalanceTransactionId: balanceTxnId } : {}),
-                  ...(applicationFeeId ? { stripeApplicationFeeId: applicationFeeId } : {}),
+                  ...(balanceTxnId
+                    ? { stripeBalanceTransactionId: balanceTxnId }
+                    : {}),
+                  ...(applicationFeeId
+                    ? { stripeApplicationFeeId: applicationFeeId }
+                    : {}),
                 },
               });
             })
             .catch((err) =>
-              this.logger.error(`[Connect] Async fee fetch failed res=${reservationId}`, err),
+              this.logger.error(
+                `[Connect] Async fee fetch failed res=${reservationId}`,
+                err,
+              ),
             );
         }
       }
@@ -388,8 +643,6 @@ export class StripeWebhookController {
       }
     }
 
-    // 決済画面を開いたまま離脱し、Stripeのチェックアウトセッション自体が期限切れになった場合は
-    // 確保していた枠を解放する（COMIUペイ決済リンクには reservationId がないのでスキップ）
     if (event.type === 'checkout.session.expired') {
       const session = event.data.object as {
         id: string;
@@ -411,13 +664,16 @@ export class StripeWebhookController {
               tenantId: tenant.id,
               status: ReservationStatus.waiting_payment,
             },
-            data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
+            data: {
+              status: ReservationStatus.cancelled,
+              paymentStatus: 'expired',
+            },
           });
         }
       }
     }
 
-    // ─── サブスク会員 Checkout 完了 ─────────────────────────────────────────
+    // ─── サブスク会員 Checkout 完了 ───────────────────────────────────────────
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object as {
         id: string;
@@ -431,12 +687,11 @@ export class StripeWebhookController {
         session.mode === 'subscription' &&
         session.metadata?.type === 'member_subscription'
       ) {
-        // ① 初回決済が成功していない場合は会員登録しない
         if (session.payment_status !== 'paid') {
           this.logger.warn(
             `[Connect] Subscription checkout payment_status=${session.payment_status} — not activating`,
           );
-          return { received: true };
+          return;
         }
 
         const memberId = session.metadata?.memberId;
@@ -446,7 +701,6 @@ export class StripeWebhookController {
         const customerId = session.customer;
 
         if (memberId && planId && tenantId && subscriptionId) {
-          // 連携先アカウントのサブスク明細を取得してperiod_endを確認
           const tenant = await this.prisma.tenant.findFirst({
             where: { id: tenantId, stripeAccountId: accountId },
             select: {
@@ -457,7 +711,6 @@ export class StripeWebhookController {
             },
           });
           if (tenant) {
-            // ② 既存のStripeサブスクリプションが異なるIDなら旧サブスクをキャンセル（二重課金防止）
             const existingSub = await this.prisma.memberSubscription.findUnique({
               where: { memberId_planId: { memberId, planId } },
               select: { stripeSubscriptionId: true, joinNotifiedAt: true },
@@ -467,7 +720,10 @@ export class StripeWebhookController {
               existingSub.stripeSubscriptionId !== subscriptionId
             ) {
               try {
-                await this.stripe.cancelSubscription(accountId, existingSub.stripeSubscriptionId);
+                await this.stripe.cancelSubscription(
+                  accountId,
+                  existingSub.stripeSubscriptionId,
+                );
                 this.logger.warn(
                   `[Connect] Cancelled duplicate subscription: old=${existingSub.stripeSubscriptionId} new=${subscriptionId}`,
                 );
@@ -500,8 +756,8 @@ export class StripeWebhookController {
               `[Connect] Member subscription activated: tenant=${tenantId} member=${memberId} plan=${planId}`,
             );
 
-            // サブスクリプション加入完了LINE通知（初回のみ・失敗しても決済に影響させない）
-            const isFirstActivation = !existingSub || existingSub.joinNotifiedAt === null;
+            const isFirstActivation =
+              !existingSub || existingSub.joinNotifiedAt === null;
             if (
               isFirstActivation &&
               tenant.subscriptionNotifyEnabled &&
@@ -525,11 +781,14 @@ export class StripeWebhookController {
                     where: { memberId_planId: { memberId, planId } },
                     data: { joinNotifiedAt: new Date() },
                   });
-                  this.logger.log(`[SubNotify] 加入完了通知送信 member=${memberId}`);
+                  this.logger.log(
+                    `[SubNotify] 加入完了通知送信 member=${memberId}`,
+                  );
                 }
               } catch (notifyErr) {
-                // 通知失敗は決済処理に影響させない
-                this.logger.error(`[SubNotify] 通知失敗 member=${memberId}: ${notifyErr}`);
+                this.logger.error(
+                  `[SubNotify] 通知失敗 member=${memberId}: ${notifyErr}`,
+                );
                 try {
                   await this.prisma.memberSubscription.update({
                     where: { memberId_planId: { memberId, planId } },
@@ -546,7 +805,6 @@ export class StripeWebhookController {
       }
     }
 
-    // ─── サブスク更新・ステータス変更 ────────────────────────────────────────
     if (event.type === 'customer.subscription.updated') {
       const sub = event.data.object as unknown as {
         id: string;
@@ -593,22 +851,24 @@ export class StripeWebhookController {
       this.logger.log(`[Connect] Member subscription deleted: sub=${sub.id}`);
     }
 
-    // invoice.payment_failed: past_due に遷移（subscription.updated でも来るが念のため）
     if (event.type === 'invoice.payment_failed') {
       const invoice = event.data.object as {
         subscription?: string | null;
       };
       if (invoice.subscription) {
         await this.prisma.memberSubscription.updateMany({
-          where: { stripeSubscriptionId: invoice.subscription, status: 'active' },
+          where: {
+            stripeSubscriptionId: invoice.subscription,
+            status: 'active',
+          },
           data: { status: 'past_due' },
         });
-        this.logger.warn(`[Connect] Invoice payment failed: sub=${invoice.subscription}`);
+        this.logger.warn(
+          `[Connect] Invoice payment failed: sub=${invoice.subscription}`,
+        );
       }
     }
 
-    // ③ invoice.paid: 支払い失敗後の自動リトライ成功・月額更新時に会員資格を復旧
-    // customer.subscription.updated と到着順が前後しても、両方で active への復旧を保証する
     if (event.type === 'invoice.paid') {
       const invoice = event.data.object as {
         subscription?: string | null;
@@ -622,12 +882,14 @@ export class StripeWebhookController {
           },
           data: { status: 'active' },
         });
-        this.logger.log(`[Connect] Invoice paid, subscription restored: sub=${invoice.subscription}`);
+        this.logger.log(
+          `[Connect] Invoice paid, subscription restored: sub=${invoice.subscription}`,
+        );
       }
     }
-
-    return { received: true };
   }
+
+  // ─── Direct (旧テナント別) Webhook ─────────────────────────────────────────
 
   @Post(':tenantId')
   @HttpCode(200)
@@ -653,16 +915,57 @@ export class StripeWebhookController {
       throw new BadRequestException('Webhook signature verification failed');
     }
 
+    const accountKey: WebhookAccountKey = `tenant:${tenantId}`;
+    const claimed = await tryClaimWebhookEvent(
+      this.prisma,
+      event.id,
+      accountKey,
+      event.livemode,
+      event.type,
+    );
+    if (!claimed) {
+      this.logger.log(
+        `[Direct] Duplicate event skipped: ${event.id} tenant=${tenantId}`,
+      );
+      return { received: true };
+    }
+
+    try {
+      await this.processDirectEvent(event, tenantId);
+      await markEventDone(this.prisma, event.id, accountKey);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await markEventFailed(this.prisma, event.id, accountKey, msg);
+      throw new ServiceUnavailableException('Direct webhook processing failed');
+    }
+
+    return { received: true };
+  }
+
+  private async processDirectEvent(
+    event: StripeEvent,
+    tenantId: string,
+  ): Promise<void> {
+    const uuidRe =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object as {
         metadata?: Record<string, string> | null;
         payment_intent?: string | null;
         id: string;
+        amount_total?: number | null;
       };
       const reservationId = session.metadata?.reservationId;
-      const uuidRe =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
       if (reservationId && uuidRe.test(reservationId)) {
+        // cs_ を stripePaymentIntentId に入れない（A-3: ID分離）
+        const paymentIntentId =
+          typeof session.payment_intent === 'string' &&
+          session.payment_intent.startsWith('pi_')
+            ? session.payment_intent
+            : null;
+
         await this.prisma.reservation.updateMany({
           where: {
             id: reservationId,
@@ -673,28 +976,29 @@ export class StripeWebhookController {
             status: ReservationStatus.reserved,
             paidAt: new Date(),
             paymentStatus: 'paid',
-            stripePaymentIntentId: session.payment_intent ?? session.id,
+            stripeCheckoutSessionId: session.id,
+            stripePaymentIntentId: paymentIntentId,
           },
         });
 
-        const sessionObj = event.data.object as { amount_total?: number | null };
-        await this.sendPaymentNotifyIfEnabled(reservationId, tenantId, sessionObj.amount_total).catch(
-          err => this.logger.error(`[Direct] Payment notify failed res=${reservationId}`, err),
+        await this.sendPaymentNotifyIfEnabled(
+          reservationId,
+          tenantId,
+          session.amount_total,
+        ).catch((err) =>
+          this.logger.error(
+            `[Direct] Payment notify failed res=${reservationId}`,
+            err,
+          ),
         );
       }
     }
 
-    // 決済画面を開いたまま離脱し、Stripeのチェックアウトセッション自体が
-    // 期限切れになった場合は、確保していた枠を解放する。
-    // completed/expiredはStripe側で排他なので、支払済みの予約を誤って
-    // キャンセルしてしまう競合は起きない。
     if (event.type === 'checkout.session.expired') {
       const session = event.data.object as {
         metadata?: Record<string, string> | null;
       };
       const reservationId = session.metadata?.reservationId;
-      const uuidRe =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (reservationId && uuidRe.test(reservationId)) {
         await this.prisma.reservation.updateMany({
           where: {
@@ -702,15 +1006,49 @@ export class StripeWebhookController {
             tenantId,
             status: ReservationStatus.waiting_payment,
           },
-          data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
+          data: {
+            status: ReservationStatus.cancelled,
+            paymentStatus: 'expired',
+          },
         });
       }
     }
-
-    return { received: true };
   }
 
-  // ─── 決済完了通知（Connect/Direct 共通） ────────────────────────────────────
+  // ─── Shared helpers ────────────────────────────────────────────────────────
+
+  private async recordPaymentDispute(opts: {
+    webhookEventId: string;
+    stripeAccount: string;
+    reservationId?: string;
+    expectedAmount?: number | null;
+    actualAmount?: number | null;
+    currency?: string | null;
+    stripeSessionId?: string;
+    tenantId?: string;
+    mismatchReason: string;
+    rawSession?: Record<string, unknown>;
+  }): Promise<void> {
+    try {
+      await this.prisma.$executeRaw`
+        INSERT INTO stripe_payment_disputes
+          (webhook_event_id, stripe_account, reservation_id, expected_amount, actual_amount,
+           currency, stripe_session_id, tenant_id, mismatch_reason, raw_session, created_at)
+        VALUES
+          (${opts.webhookEventId}, ${opts.stripeAccount},
+           ${opts.reservationId ? opts.reservationId : null}::uuid,
+           ${opts.expectedAmount ?? null}, ${opts.actualAmount ?? null},
+           ${opts.currency ?? null}, ${opts.stripeSessionId ?? null},
+           ${opts.tenantId ?? null}, ${opts.mismatchReason},
+           ${opts.rawSession ? JSON.stringify(opts.rawSession) : null}::jsonb,
+           NOW())
+      `;
+    } catch (err) {
+      // 記録失敗は決済処理に影響させない
+      this.logger.error('[PaymentDispute] Failed to record dispute', err);
+    }
+  }
+
   private async sendPaymentNotifyIfEnabled(
     reservationId: string,
     tenantId: string,
@@ -718,14 +1056,23 @@ export class StripeWebhookController {
   ): Promise<void> {
     const reservation = await this.prisma.reservation.findFirst({
       where: { id: reservationId, tenantId },
-      select: { id: true, paymentNotifiedAt: true, memberId: true, eventId: true },
+      select: {
+        id: true,
+        paymentNotifiedAt: true,
+        memberId: true,
+        eventId: true,
+      },
     });
     if (!reservation || reservation.paymentNotifiedAt) return;
 
     const [event, member, tenant] = await Promise.all([
       this.prisma.event.findUnique({
         where: { id: reservation.eventId },
-        select: { title: true, paymentNotifyEnabled: true, paymentNotifyTemplate: true },
+        select: {
+          title: true,
+          paymentNotifyEnabled: true,
+          paymentNotifyTemplate: true,
+        },
       }),
       this.prisma.member.findUnique({
         where: { id: reservation.memberId },
@@ -753,8 +1100,10 @@ export class StripeWebhookController {
         data: { paymentNotifiedAt: new Date(), paymentNotifyRetryAt: null },
       });
     } catch (err) {
-      this.logger.error(`[PaymentNotify] LINE送信失敗 res=${reservationId}`, err);
-      // 5分後にリトライをスケジュール（retryCount=0 → 初回失敗）
+      this.logger.error(
+        `[PaymentNotify] LINE送信失敗 res=${reservationId}`,
+        err,
+      );
       const retryAt = new Date(Date.now() + 5 * 60 * 1000);
       await this.prisma.reservation.update({
         where: { id: reservationId },
