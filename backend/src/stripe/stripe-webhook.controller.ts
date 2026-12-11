@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Post,
   Param,
@@ -71,7 +71,7 @@ async function tryClaimWebhookEvent(
          'processing', ${ownerToken},
          NOW() + (${WEBHOOK_LEASE_SECONDS}::text || ' seconds')::interval,
          NOW())
-      ON CONFLICT (id, stripe_account) DO UPDATE
+      ON CONFLICT (id, stripe_account, livemode) DO UPDATE
         SET status           = 'processing',
             owner_token      = EXCLUDED.owner_token,
             lease_expires_at = EXCLUDED.lease_expires_at,
@@ -87,12 +87,12 @@ async function tryClaimWebhookEvent(
       return { status: 'claimed', ownerToken };
     }
 
-    // 取得失敗 — done か active かを判断する
-    const existing = await prisma.stripeWebhookEvent.findUnique({
-      where: { id_stripeAccount: { id: eventId, stripeAccount: accountKey } },
-      select: { status: true },
-    });
-    if (existing?.status === 'done') {
+    // 取得失敗 — done か active かを判断する（livemode含む3-part PKで検索）
+    const rows2 = await prisma.$queryRaw<{ status: string }[]>`
+      SELECT status FROM stripe_webhook_events
+      WHERE id = ${eventId} AND stripe_account = ${accountKey} AND livemode = ${livemode}
+    `;
+    if (rows2[0]?.status === 'done') {
       return { status: 'done' };
     }
     // 'processing'（リース内）または状態不明
@@ -162,9 +162,11 @@ interface CheckoutSessionPayload {
 type MismatchReason =
   | 'session_id_mismatch'
   | 'amount_mismatch'
+  | 'amount_total_null'
   | 'currency_not_jpy'
   | 'payment_status_not_paid'
   | 'livemode_mismatch'
+  | 'tenant_id_mismatch'
   | 'reservation_not_found';
 
 /**
@@ -188,6 +190,11 @@ async function verifyCheckoutSession(
 
   if (session.livemode !== undefined && session.livemode !== eventLivemode) {
     return 'livemode_mismatch';
+  }
+
+  // metadata.tenantId が存在し tenantId と一致しない場合は不一致
+  if (session.metadata?.tenantId && session.metadata.tenantId !== tenantId) {
+    return 'tenant_id_mismatch';
   }
 
   const reservation = await prisma.reservation.findFirst({
@@ -217,6 +224,11 @@ async function verifyCheckoutSession(
     reservation.finalPrice !== session.amount_total
   ) {
     return 'amount_mismatch';
+  }
+
+  // finalPrice が設定されているのに amount_total が null の場合は照合不能
+  if (reservation.finalPrice != null && session.amount_total == null) {
+    return 'amount_total_null';
   }
 
   return null;
@@ -547,7 +559,15 @@ export class StripeWebhookController {
               stripeSessionId: session.id,
               tenantId: tenant.id,
               mismatchReason: mismatch,
-              rawSession: session as unknown as Record<string, unknown>,
+              auditFields: {
+                session_id: session.id,
+                amount_total: session.amount_total,
+                currency: session.currency,
+                payment_status: session.payment_status,
+                livemode: event.livemode,
+                metadata_reservation_id: session.metadata?.reservationId,
+                metadata_tenant_id: session.metadata?.tenantId,
+              },
             });
             this.logger.warn(
               `[Connect] Payment dispute recorded: res=${reservationId} reason=${mismatch} event=${event.id}`,
@@ -657,7 +677,15 @@ export class StripeWebhookController {
             stripeSessionId: session.id,
             tenantId: tenant.id,
             mismatchReason: mismatch,
-            rawSession: session as unknown as Record<string, unknown>,
+            auditFields: {
+              session_id: session.id,
+              amount_total: session.amount_total,
+              currency: session.currency,
+              payment_status: session.payment_status,
+              livemode: event.livemode,
+              metadata_reservation_id: session.metadata?.reservationId,
+              metadata_tenant_id: session.metadata?.tenantId,
+            },
           });
           this.logger.warn(
             `[Connect] Async payment dispute: res=${reservationId} reason=${mismatch}`,
@@ -1051,15 +1079,44 @@ export class StripeWebhookController {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
     if (event.type === 'checkout.session.completed') {
-      const session = event.data.object as {
-        metadata?: Record<string, string> | null;
+      const session = event.data.object as CheckoutSessionPayload & {
         payment_intent?: string | null;
-        id: string;
-        amount_total?: number | null;
       };
       const reservationId = session.metadata?.reservationId;
 
       if (reservationId && uuidRe.test(reservationId)) {
+        const mismatch = await verifyCheckoutSession(
+          this.prisma,
+          reservationId,
+          tenantId,
+          { ...session, livemode: event.livemode },
+          event.livemode,
+        );
+
+        if (mismatch) {
+          await this.recordPaymentDispute({
+            webhookEventId: event.id,
+            stripeAccount: `tenant:${tenantId}`,
+            reservationId,
+            actualAmount: session.amount_total ?? null,
+            currency: session.currency ?? null,
+            stripeSessionId: session.id,
+            tenantId,
+            mismatchReason: mismatch,
+            auditFields: {
+              session_id: session.id,
+              amount_total: session.amount_total,
+              currency: session.currency,
+              payment_status: session.payment_status,
+              livemode: event.livemode,
+            },
+          });
+          this.logger.warn(
+            `[Direct] Payment dispute recorded: res=${reservationId} reason=${mismatch} event=${event.id}`,
+          );
+          return;
+        }
+
         // cs_ を stripePaymentIntentId に入れない（A-3: ID分離）
         const paymentIntentId =
           typeof session.payment_intent === 'string' &&
@@ -1128,8 +1185,10 @@ export class StripeWebhookController {
     stripeSessionId?: string;
     tenantId?: string;
     mismatchReason: string;
-    rawSession?: Record<string, unknown>;
+    auditFields?: Record<string, unknown>;
   }): Promise<void> {
+    // 個人情報を除いた最小限の監査フィールドのみ保存
+    const safeAudit = opts.auditFields ? JSON.stringify(opts.auditFields) : null;
     try {
       await this.prisma.$executeRaw`
         INSERT INTO stripe_payment_disputes
@@ -1141,8 +1200,9 @@ export class StripeWebhookController {
            ${opts.expectedAmount ?? null}, ${opts.actualAmount ?? null},
            ${opts.currency ?? null}, ${opts.stripeSessionId ?? null},
            ${opts.tenantId ?? null}, ${opts.mismatchReason},
-           ${opts.rawSession ? JSON.stringify(opts.rawSession) : null}::jsonb,
+           ${safeAudit}::jsonb,
            NOW())
+        ON CONFLICT (webhook_event_id, stripe_account) DO NOTHING
       `;
     } catch (err) {
       // 記録失敗は決済処理に影響させない
@@ -1188,6 +1248,16 @@ export class StripeWebhookController {
     if (!event?.paymentNotifyEnabled) return;
     if (!tenant?.lineChannelAccessToken || !member?.lineUserId) return;
 
+    // 通知処理権を原子的に取得（並行Webhookによる二重送信防止）
+    const claimed = await this.prisma.reservation.updateMany({
+      where: { id: reservationId, tenantId, paymentNotifiedAt: null },
+      data: { paymentNotifiedAt: new Date(), paymentNotifyRetryAt: null },
+    });
+    if (claimed.count === 0) {
+      // 他プロセスがすでに通知権を取得済み
+      return;
+    }
+
     try {
       await this.lineMessaging.sendPaymentComplete(
         tenant.lineChannelAccessToken,
@@ -1196,19 +1266,17 @@ export class StripeWebhookController {
         amountTotal ?? 0,
         event.paymentNotifyTemplate,
       );
-      await this.prisma.reservation.update({
-        where: { id: reservationId },
-        data: { paymentNotifiedAt: new Date(), paymentNotifyRetryAt: null },
-      });
     } catch (err) {
       this.logger.error(
         `[PaymentNotify] LINE送信失敗 res=${reservationId}`,
         err,
       );
+      // 通知権を解放して再試行可能にする
       const retryAt = new Date(Date.now() + 5 * 60 * 1000);
       await this.prisma.reservation.update({
         where: { id: reservationId },
         data: {
+          paymentNotifiedAt: null,
           paymentNotifyRetryCount: { increment: 1 },
           paymentNotifyRetryAt: retryAt,
         },

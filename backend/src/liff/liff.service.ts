@@ -963,7 +963,7 @@ export class LiffService {
           }
           await this.prisma.reservation.update({
             where: { id: reservation.id },
-            data: { stripePaymentIntentId: session.id },
+            data: { stripeCheckoutSessionId: session.id },
           });
         } catch (err) {
           await this.prisma.reservation.update({

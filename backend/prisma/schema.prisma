@@ -1058,7 +1058,7 @@ model StripeWebhookEvent {
   errorMessage    String?   @map("error_message") @db.Text
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  @@id([id, stripeAccount])
+  @@id([id, stripeAccount, livemode])
   @@map("stripe_webhook_events")
 }
 

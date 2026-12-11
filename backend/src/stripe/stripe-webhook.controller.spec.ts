@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+﻿import { ServiceUnavailableException } from '@nestjs/common';
 import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeWebhookController } from './stripe-webhook.controller';
 
@@ -233,8 +233,9 @@ describe('StripeWebhookController billing webhook', () => {
       const updateMany = jest.fn().mockResolvedValue({ count: 1 });
       // 1st call: $queryRaw returns claimed; 2nd call: returns [] then findUnique returns done
       const $queryRaw = jest.fn()
-        .mockResolvedValueOnce([{ owner_token: 'tok-billing-dup' }])  // 1st: claimed
-        .mockResolvedValueOnce([]);                                     // 2nd: not claimed
+        .mockResolvedValueOnce([{ owner_token: 'tok-billing-dup' }])  // 1st: UPSERT claimed
+        .mockResolvedValueOnce([])                                      // 2nd: UPSERT not claimed
+        .mockResolvedValueOnce([{ status: 'done' }]);                  // 3rd: fallback status check
       const findUnique = jest.fn().mockResolvedValue({ status: 'done' });
       const idempotencyPrisma = {
         $queryRaw,
@@ -712,8 +713,9 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     // 1st call: $queryRaw returns claimed; 2nd call: returns [] then findUnique returns done
     const $queryRaw = jest.fn()
-      .mockResolvedValueOnce([{ owner_token: 'tok-connect-dup' }])  // 1st: claimed
-      .mockResolvedValueOnce([]);                                     // 2nd: not claimed
+      .mockResolvedValueOnce([{ owner_token: 'tok-connect-dup' }])  // 1st: UPSERT claimed
+      .mockResolvedValueOnce([])                                      // 2nd: UPSERT not claimed
+      .mockResolvedValueOnce([{ status: 'done' }]);                  // 3rd: fallback status check
     const findUnique = jest.fn().mockResolvedValue({ status: 'done' });
     const idempotencyPrisma = {
       $queryRaw,
@@ -951,7 +953,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
     );
     expect(guardedCalls).toHaveLength(2);
   });
-  it('TC-019(Codex): active processing → 503 (他プロセスが処理中)', async () => {
+  it('TC-EXT-01(active-processing): active processing → 503 (他プロセスが処理中)', async () => {
     const ctrl = makeCtrl({
       ...makeActiveProcessingMocks(),
       tenant: { findFirst: jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'Club A' }) },
@@ -967,7 +969,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
       .rejects.toThrow(ServiceUnavailableException);
   });
 
-  it('TC-022(Codex): DB障害時は503を返す（200を返して処理成功と偽らない）', async () => {
+  it('TC-EXT-02: DB障害時は503を返す（200を返して処理成功と偽らない）', async () => {
     const ctrl = makeCtrl({
       ...makeDbErrorMocks(),
       tenant: { findFirst: jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'Club A' }) },
@@ -1033,7 +1035,7 @@ describe('StripeWebhookController FONE webhook', () => {
       livemode: false,
       type: 'checkout.session.completed',
       data: {
-        object: { id: 'cs_fone', metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test_123' },
+        object: { id: 'cs_fone', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test_123' },
       },
     });
 
@@ -1067,6 +1069,9 @@ describe('StripeWebhookController FONE webhook', () => {
       data: {
         object: {
           id: 'cs_fone_only',
+          payment_status: 'paid',
+          currency: 'jpy',
+          amount_total: null,
           metadata: { reservationId: VALID_UUID },
           payment_intent: null,
         },
@@ -1097,6 +1102,9 @@ describe('StripeWebhookController FONE webhook', () => {
         object: {
           id: 'cs_fone_v2',
           metadata: { reservationId: VALID_UUID },
+          payment_status: 'paid',
+          currency: 'jpy',
+          amount_total: null,
           payment_intent: 'cs_should_not_go_to_pi',  // cs_ prefix
         },
       },
@@ -1167,8 +1175,9 @@ describe('StripeWebhookController FONE webhook', () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     // 1st call: $queryRaw returns claimed; 2nd call: returns [] then findUnique returns done
     const $queryRaw = jest.fn()
-      .mockResolvedValueOnce([{ owner_token: 'tok-fone-dup' }])  // 1st: claimed
-      .mockResolvedValueOnce([]);                                  // 2nd: not claimed
+      .mockResolvedValueOnce([{ owner_token: 'tok-fone-dup' }])  // 1st: UPSERT claimed
+      .mockResolvedValueOnce([])                                   // 2nd: UPSERT not claimed
+      .mockResolvedValueOnce([{ status: 'done' }]);               // 3rd: fallback status check
     const findUnique = jest.fn().mockResolvedValue({ status: 'done' });
     const prisma = {
       $queryRaw,
@@ -1187,7 +1196,7 @@ describe('StripeWebhookController FONE webhook', () => {
       id: 'evt_fone_dup',
       livemode: false,
       type: 'checkout.session.completed',
-      data: { object: { id: 'cs_fone_dup', metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+      data: { object: { id: 'cs_fone_dup', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
     };
 
     await ctrl.handleWebhook('tenant-fone', withEvent(event) as never, 'sig');
@@ -1215,7 +1224,7 @@ describe('StripeWebhookController FONE webhook', () => {
       id: 'evt_fone_guard',
       livemode: false,
       type: 'checkout.session.completed',
-      data: { object: { id: 'cs_guard', metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+      data: { object: { id: 'cs_guard', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
     };
 
     await ctrl.handleWebhook('tenant-fone', withEvent(event) as never, 'sig');
@@ -1244,7 +1253,7 @@ describe('StripeWebhookController FONE webhook', () => {
       id: 'evt_fone_cross',
       livemode: false,
       type: 'checkout.session.completed',
-      data: { object: { id: 'cs_cross', metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+      data: { object: { id: 'cs_cross', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
     });
 
     await ctrl.handleWebhook('tenant-b', req as never, 'sig');
@@ -1272,7 +1281,55 @@ describe('StripeWebhookController FONE webhook', () => {
     expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
   });
 
-  it('TC-022(Codex): DB障害時は503を返す（200を返して処理成功と偽らない）', async () => {
+  it('TC-012(Direct): records dispute and does NOT confirm when session ID mismatches stored value', async () => {
+    // DB に保存済みの stripeCheckoutSessionId と Webhook の session.id が不一致
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const $executeRaw = jest.fn().mockResolvedValue(1);
+    const reservationFindFirst = makeReservationFindFirst({
+      stripeCheckoutSessionId: 'cs_stored_session',  // 保存済みのSession ID
+      finalPrice: null,
+    });
+    const prisma = {
+      ...makeIdempotencyMocks(),
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-fone',
+          stripeWebhookSecret: 'whsec_fone_test',
+        }),
+      },
+      reservation: { updateMany, findFirst: reservationFindFirst },
+      $executeRaw,
+    };
+    const ctrl = makeFoneCtrl(prisma);
+    const req = withEvent({
+      id: 'evt_fone_tc012',
+      livemode: false,
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_different_session',  // 保存済みと異なる Session ID
+          payment_status: 'paid',
+          currency: 'jpy',
+          amount_total: 2000,
+          metadata: { reservationId: VALID_UUID },
+          payment_intent: null,
+        },
+      },
+    });
+
+    await ctrl.handleWebhook('tenant-fone', req as never, 'sig');
+
+    // 予約は確定しない
+    expect(updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: ReservationStatus.reserved }),
+      }),
+    );
+    // 監査レコードが作成される（recordPaymentDispute が呼ばれた）
+    expect($executeRaw).toHaveBeenCalled();
+  });
+
+  it('TC-EXT-02: DB障害時は503を返す（200を返して処理成功と偽らない）', async () => {
     const prisma = {
       ...makeDbErrorMocks(),
       tenant: {
