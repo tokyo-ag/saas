@@ -1,6 +1,14 @@
-﻿import { ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeWebhookController } from './stripe-webhook.controller';
+
+/** LEASE-01: randomUUID をモックしてownerTokenを固定値にする。
+ *  tx.$queryRaw の FOR UPDATE モックが返す owner_token と一致させるため必須。
+ *  jest.mock はホイストされるため定数参照不可 → リテラルで固定。 */
+jest.mock('crypto', () => ({
+  ...jest.requireActual('crypto'),
+  randomUUID: jest.fn().mockReturnValue('mock-owner-token'),
+}));
 
 const mockConstructEvent = jest.fn();
 jest.mock('stripe', () => ({
@@ -19,9 +27,8 @@ const mockStripeService = {
   cancelSubscription: jest.fn().mockResolvedValue(undefined),
 };
 
-/** Webhook冪等性テーブルのデフォルトモック（新規受信として扱う）
- * tryClaimWebhookEvent: $queryRaw が [{ owner_token }] を返す → claimed
- * markEventDone/Failed: $executeRaw が呼ばれる */
+/** Webhook冪等性テーブルのデフォルトモック（prisma側: tryClaimWebhookEvent / markEventFailed 用）
+ * tx側の FOR UPDATE / markEventDone は makeCtrl / makeFoneCtrl 内で別途設定する */
 function makeIdempotencyMocks() {
   return {
     $queryRaw: jest.fn().mockResolvedValue([{ owner_token: 'mock-owner-token' }]),
@@ -85,17 +92,35 @@ function makeReservationFindFirst(overrides: Record<string, unknown> = {}) {
   });
 }
 
-function makeCtrl(prisma: Record<string, unknown>) {
-  const baseReservation = { findFirst: makeReservationFindFirst() };
-  const mergedReservation = prisma.reservation
-    ? { ...baseReservation, ...(prisma.reservation as Record<string, unknown>) }
-    : baseReservation;
-  const base = {
-    ...makeIdempotencyMocks(),
-    ...prisma,
-    reservation: mergedReservation,
+function makeCtrl(extraMocks: Record<string, unknown>) {
+  // LEASE-01: $queryRaw は prisma（UPSERT claim）と tx（FOR UPDATE）で分離する
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { $queryRaw: extraQueryRaw, ...restExtraMocks } = extraMocks as any;
+
+  // tx: FOR UPDATE 所有権確認 + markEventDone + 業務系モック
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tx: any = {
+    $queryRaw: jest.fn().mockResolvedValue([{ owner_token: 'mock-owner-token' }]),
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    ...restExtraMocks,
   };
-  return new StripeWebhookController(mockStripeService as never, base as never, mockLineMessaging as never);
+  if (!tx.reservation?.findFirst) {
+    tx.reservation = { findFirst: makeReservationFindFirst(), ...tx.reservation };
+  }
+
+  // prisma: tryClaimWebhookEvent + $transaction + tx外の操作（sendPaymentNotifyIfEnabled等）
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const prisma: any = {
+    ...makeIdempotencyMocks(),
+    ...(extraQueryRaw ? { $queryRaw: extraQueryRaw } : {}),
+    $transaction: jest.fn().mockImplementation(async (callback: (t: unknown) => unknown, _opts?: unknown) => callback(tx)),
+    ...restExtraMocks,
+  };
+  if (!prisma.reservation?.findFirst) {
+    prisma.reservation = { findFirst: makeReservationFindFirst(), ...prisma.reservation };
+  }
+
+  return new StripeWebhookController(mockStripeService as never, prisma as never, mockLineMessaging as never);
 }
 
 function withEvent(event: Record<string, unknown>) {
@@ -991,18 +1016,36 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
 describe('StripeWebhookController FONE webhook', () => {
   const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
 
-  function makeFoneCtrl(prisma: Record<string, unknown>) {
+  function makeFoneCtrl(prismaMocks: Record<string, unknown>) {
     const stripeService = {
       constructEvent: mockConstructEvent,
       getPaymentIntentWithFees: mockStripeService.getPaymentIntentWithFees,
     };
-    // reservation を深マージ: prisma.reservation が findFirst を含まない場合にデフォルトを注入する
-    const baseReservation = { findFirst: makeReservationFindFirst() };
-    const mergedReservation = prisma.reservation
-      ? { ...baseReservation, ...(prisma.reservation as Record<string, unknown>) }
-      : baseReservation;
-    const base = { ...prisma, reservation: mergedReservation };
-    return new StripeWebhookController(stripeService as never, base as never, mockLineMessaging as never);
+    // LEASE-01: $queryRaw を prisma（UPSERT claim）と tx（FOR UPDATE）で分離する
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { $queryRaw: prismaQueryRaw, ...restPrismaMocks } = prismaMocks as any;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const tx: any = {
+      $queryRaw: jest.fn().mockResolvedValue([{ owner_token: 'mock-owner-token' }]),
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      ...restPrismaMocks,
+    };
+    if (!tx.reservation?.findFirst) {
+      tx.reservation = { findFirst: makeReservationFindFirst(), ...tx.reservation };
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const prisma: any = {
+      ...(prismaQueryRaw ? { $queryRaw: prismaQueryRaw } : {}),
+      $transaction: jest.fn().mockImplementation(async (callback: (t: unknown) => unknown, _opts?: unknown) => callback(tx)),
+      ...restPrismaMocks,
+    };
+    if (!prisma.reservation?.findFirst) {
+      prisma.reservation = { findFirst: makeReservationFindFirst(), ...prisma.reservation };
+    }
+
+    return new StripeWebhookController(stripeService as never, prisma as never, mockLineMessaging as never);
   }
 
   function makeFonePrisma(overrides: Partial<{ webhookSecret: string | null }> = {}) {
