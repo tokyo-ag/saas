@@ -1042,17 +1042,21 @@ model ProcessedWebhookEvent {
   @@map("processed_webhook_events")
 }
 
-// Stripe Webhook冪等性テーブル
+// Stripe Webhook冪等性テーブル（所有権リース方式）
 // (id, stripeAccount) の複合PKで、同一イベントの二重処理を防止する
+// owner_token: 処理権を持つプロセスのUUID。markEventDone/Failedの条件に使用する
+// lease_expires_at: リース有効期限。期限切れのprocessingは再取得可能
 model StripeWebhookEvent {
-  id            String    @db.VarChar(100)
-  stripeAccount String    @map("stripe_account") @db.VarChar(100)
-  livemode      Boolean
-  status        String    @default("processing") @db.VarChar(20)
-  eventType     String?   @map("event_type") @db.VarChar(100)
-  processedAt   DateTime? @map("processed_at") @db.Timestamptz
-  errorMessage  String?   @map("error_message") @db.Text
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  id              String    @db.VarChar(100)
+  stripeAccount   String    @map("stripe_account") @db.VarChar(100)
+  livemode        Boolean
+  status          String    @default("processing") @db.VarChar(20)
+  eventType       String?   @map("event_type") @db.VarChar(100)
+  ownerToken      String?   @map("owner_token") @db.Text
+  leaseExpiresAt  DateTime? @map("lease_expires_at") @db.Timestamptz
+  processedAt     DateTime? @map("processed_at") @db.Timestamptz
+  errorMessage    String?   @map("error_message") @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   @@id([id, stripeAccount])
   @@map("stripe_webhook_events")

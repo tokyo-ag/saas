@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeWebhookController } from './stripe-webhook.controller';
 
@@ -18,26 +19,55 @@ const mockStripeService = {
   cancelSubscription: jest.fn().mockResolvedValue(undefined),
 };
 
-/** Webhook冪等性テーブルのデフォルトモック（新規受信として扱う） */
+/** Webhook冪等性テーブルのデフォルトモック（新規受信として扱う）
+ * tryClaimWebhookEvent: $queryRaw が [{ owner_token }] を返す → claimed
+ * markEventDone/Failed: $executeRaw が呼ばれる */
 function makeIdempotencyMocks() {
   return {
+    $queryRaw: jest.fn().mockResolvedValue([{ owner_token: 'mock-owner-token' }]),
     $executeRaw: jest.fn().mockResolvedValue(1),
     stripeWebhookEvent: {
-      findUnique: jest.fn().mockResolvedValue({ status: 'processing' }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUnique: jest.fn().mockResolvedValue(null),
     },
   };
 }
 
-/** 既に処理済みのイベントをシミュレートするモック */
-function makeAlreadyProcessedMocks() {
+/** 既に処理済みのイベント: $queryRaw が [] を返し findUnique が done を返す */
+function makeAlreadyDoneMocks() {
   return {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     $executeRaw: jest.fn().mockResolvedValue(0),
     stripeWebhookEvent: {
       findUnique: jest.fn().mockResolvedValue({ status: 'done' }),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
   };
+}
+
+/** 他プロセスがアクティブ処理中: $queryRaw が [] を返し findUnique が processing を返す */
+function makeActiveProcessingMocks() {
+  return {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $executeRaw: jest.fn().mockResolvedValue(0),
+    stripeWebhookEvent: {
+      findUnique: jest.fn().mockResolvedValue({ status: 'processing' }),
+    },
+  };
+}
+
+/** DB障害モック: $queryRaw が例外をthrowする */
+function makeDbErrorMocks() {
+  return {
+    $queryRaw: jest.fn().mockRejectedValue(new Error('DB connection failed')),
+    $executeRaw: jest.fn(),
+    stripeWebhookEvent: {
+      findUnique: jest.fn(),
+    },
+  };
+}
+
+/** 既に処理済みのイベントをシミュレートするモック (後方互換エイリアス) */
+function makeAlreadyProcessedMocks() {
+  return makeAlreadyDoneMocks();
 }
 
 /** verifyCheckoutSessionで照合スキップ（stripeCheckoutSessionId/finalPriceがnull）となるデフォルト予約。
@@ -201,12 +231,15 @@ describe('StripeWebhookController billing webhook', () => {
 
     it('duplicate events: second call returns early due to idempotency guard', async () => {
       const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-      const findUnique = jest.fn()
-        .mockResolvedValueOnce({ status: 'processing' })  // 1st call: new event
-        .mockResolvedValueOnce({ status: 'done' });        // 2nd call: already processed
+      // 1st call: $queryRaw returns claimed; 2nd call: returns [] then findUnique returns done
+      const $queryRaw = jest.fn()
+        .mockResolvedValueOnce([{ owner_token: 'tok-billing-dup' }])  // 1st: claimed
+        .mockResolvedValueOnce([]);                                     // 2nd: not claimed
+      const findUnique = jest.fn().mockResolvedValue({ status: 'done' });
       const idempotencyPrisma = {
+        $queryRaw,
         $executeRaw: jest.fn().mockResolvedValue(1),
-        stripeWebhookEvent: { findUnique, updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        stripeWebhookEvent: { findUnique },
       };
       const ctrl = makeCtrl({ ...idempotencyPrisma, tenant: { updateMany } });
       const event = {
@@ -677,12 +710,15 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
 
   it('TC-019: second identical event is skipped by idempotency guard', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const findUnique = jest.fn()
-      .mockResolvedValueOnce({ status: 'processing' })  // 1st call: new event
-      .mockResolvedValueOnce({ status: 'done' });        // 2nd call: already processed
+    // 1st call: $queryRaw returns claimed; 2nd call: returns [] then findUnique returns done
+    const $queryRaw = jest.fn()
+      .mockResolvedValueOnce([{ owner_token: 'tok-connect-dup' }])  // 1st: claimed
+      .mockResolvedValueOnce([]);                                     // 2nd: not claimed
+    const findUnique = jest.fn().mockResolvedValue({ status: 'done' });
     const idempotencyPrisma = {
+      $queryRaw,
       $executeRaw: jest.fn().mockResolvedValue(1),
-      stripeWebhookEvent: { findUnique, updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      stripeWebhookEvent: { findUnique },
     };
     const ctrl = makeCtrl({
       ...idempotencyPrisma,
@@ -915,6 +951,37 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
     );
     expect(guardedCalls).toHaveLength(2);
   });
+  it('TC-019(Codex): active processing → 503 (他プロセスが処理中)', async () => {
+    const ctrl = makeCtrl({
+      ...makeActiveProcessingMocks(),
+      tenant: { findFirst: jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'Club A' }) },
+    });
+    const req = withEvent({
+      id: 'evt_active',
+      livemode: false,
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: { object: { id: 'cs_active', payment_status: 'paid', amount_total: 1000, metadata: {} } },
+    });
+    await expect(ctrl.handleConnectWebhook(req as never, 'sig'))
+      .rejects.toThrow(ServiceUnavailableException);
+  });
+
+  it('TC-022(Codex): DB障害時は503を返す（200を返して処理成功と偽らない）', async () => {
+    const ctrl = makeCtrl({
+      ...makeDbErrorMocks(),
+      tenant: { findFirst: jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'Club A' }) },
+    });
+    const req = withEvent({
+      id: 'evt_dberr',
+      livemode: false,
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: { object: { id: 'cs_dberr', payment_status: 'paid', amount_total: 1000, metadata: {} } },
+    });
+    await expect(ctrl.handleConnectWebhook(req as never, 'sig'))
+      .rejects.toThrow(ServiceUnavailableException);
+  });
 });
 
 // ─── FONE (Direct) Webhook ─────────────────────────────────────────────────
@@ -1098,12 +1165,15 @@ describe('StripeWebhookController FONE webhook', () => {
 
   it('TC-019: second identical Direct event is skipped by idempotency guard', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const findUnique = jest.fn()
-      .mockResolvedValueOnce({ status: 'processing' })  // 1st: new
-      .mockResolvedValueOnce({ status: 'done' });        // 2nd: already done
+    // 1st call: $queryRaw returns claimed; 2nd call: returns [] then findUnique returns done
+    const $queryRaw = jest.fn()
+      .mockResolvedValueOnce([{ owner_token: 'tok-fone-dup' }])  // 1st: claimed
+      .mockResolvedValueOnce([]);                                  // 2nd: not claimed
+    const findUnique = jest.fn().mockResolvedValue({ status: 'done' });
     const prisma = {
+      $queryRaw,
       $executeRaw: jest.fn().mockResolvedValue(1),
-      stripeWebhookEvent: { findUnique, updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      stripeWebhookEvent: { findUnique },
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'tenant-fone',
@@ -1200,5 +1270,27 @@ describe('StripeWebhookController FONE webhook', () => {
 
     expect(result).toEqual({ received: true });
     expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('TC-022(Codex): DB障害時は503を返す（200を返して処理成功と偽らない）', async () => {
+    const prisma = {
+      ...makeDbErrorMocks(),
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tenant-fone',
+          stripeWebhookSecret: 'whsec_fone_test',
+        }),
+      },
+      reservation: { updateMany: jest.fn() },
+    };
+    const ctrl = makeFoneCtrl(prisma);
+    const req = withEvent({
+      id: 'evt_fone_dberr2',
+      livemode: false,
+      type: 'checkout.session.completed',
+      data: { object: { id: 'cs_fone_dberr2', metadata: { reservationId: '550e8400-e29b-41d4-a716-446655440000' }, payment_intent: 'pi_test' } },
+    });
+    await expect(ctrl.handleWebhook('tenant-fone', req as never, 'sig'))
+      .rejects.toThrow(ServiceUnavailableException);
   });
 });

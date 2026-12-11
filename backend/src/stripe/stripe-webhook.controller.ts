@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { Request } from 'express';
+import { randomUUID } from 'crypto';
 import Stripe from 'stripe';
 import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeService } from './stripe.service';
@@ -23,11 +24,34 @@ type StripeEvent = ReturnType<StripeService['constructEvent']>;
 
 type WebhookAccountKey = string; // 'platform' | 'acct_...' | 'tenant:{tenantId}'
 
+/** Webhookのリース有効期間（秒）。この時間が経過したprocessingは再取得可能になる */
+const WEBHOOK_LEASE_SECONDS = 300;
+
 /**
- * Stripe Webhook Eventの重複処理防止。
- * INSERT … ON CONFLICT DO NOTHING で "先着1件" を確保する。
- * 戻り値 true → 新規受信（処理すべき）
- * 戻り値 false → 既に processing/done/failed 済み（スキップ）
+ * tryClaimWebhookEvent の戻り値。
+ * - claimed: このプロセスが処理権を取得した。ownerTokenを保持して処理を続行する
+ * - done: 既に他のプロセスが正常に完了している。200を返してよい
+ * - active: 他のプロセスがリース内で処理中。503を返してStripeに再送させる
+ * - db_error: DB障害で状態を確認できない。503を返してStripeに再送させる
+ */
+type ClaimResult =
+  | { status: 'claimed'; ownerToken: string }
+  | { status: 'done' }
+  | { status: 'active' }
+  | { status: 'db_error'; error: unknown };
+
+/**
+ * Stripe Webhook Eventの処理権を原子的に取得する（所有権トークン＋リース方式）。
+ *
+ * 以下の条件を原子的なUPSERTで実現する:
+ * - 新規イベント: INSERT → 処理権取得
+ * - failed状態: DO UPDATE WHERE status='failed' → 安全に再取得
+ * - 期限切れprocessing: DO UPDATE WHERE lease_expires_at < NOW() → 再取得して復旧
+ * - active processing: DO UPDATE WHERE条件が偽 → RETURNINGなし → 取得失敗
+ * - done: DO UPDATE WHERE条件が偽 → RETURNINGなし → 取得失敗
+ *
+ * ownerTokenはmarkEventDone/FailedのWHERE条件に含まれるため、
+ * リースを失ったプロセスは完了状態を書き込めない。
  */
 async function tryClaimWebhookEvent(
   prisma: PrismaService,
@@ -35,44 +59,91 @@ async function tryClaimWebhookEvent(
   accountKey: WebhookAccountKey,
   livemode: boolean,
   eventType: string,
-): Promise<boolean> {
+): Promise<ClaimResult> {
+  const ownerToken = randomUUID();
+
   try {
-    await prisma.$executeRaw`
-      INSERT INTO stripe_webhook_events (id, stripe_account, livemode, event_type, status, created_at)
-      VALUES (${eventId}, ${accountKey}, ${livemode}, ${eventType}, 'processing', NOW())
-      ON CONFLICT (id, stripe_account) DO NOTHING
+    const rows = await prisma.$queryRaw<{ owner_token: string }[]>`
+      INSERT INTO stripe_webhook_events
+        (id, stripe_account, livemode, event_type, status, owner_token, lease_expires_at, created_at)
+      VALUES
+        (${eventId}, ${accountKey}, ${livemode}, ${eventType},
+         'processing', ${ownerToken},
+         NOW() + (${WEBHOOK_LEASE_SECONDS}::text || ' seconds')::interval,
+         NOW())
+      ON CONFLICT (id, stripe_account) DO UPDATE
+        SET status           = 'processing',
+            owner_token      = EXCLUDED.owner_token,
+            lease_expires_at = EXCLUDED.lease_expires_at,
+            error_message    = NULL
+        WHERE stripe_webhook_events.status = 'failed'
+           OR (stripe_webhook_events.status = 'processing'
+               AND stripe_webhook_events.lease_expires_at < NOW())
+      RETURNING owner_token
     `;
-    const row = await prisma.stripeWebhookEvent.findUnique({
+
+    // RETURNINGに行が返ってきた = UPSERTが成功し、自分のownerTokenが書き込まれた
+    if (rows.length > 0) {
+      return { status: 'claimed', ownerToken };
+    }
+
+    // 取得失敗 — done か active かを判断する
+    const existing = await prisma.stripeWebhookEvent.findUnique({
       where: { id_stripeAccount: { id: eventId, stripeAccount: accountKey } },
       select: { status: true },
     });
-    return row?.status === 'processing';
-  } catch {
-    return false;
+    if (existing?.status === 'done') {
+      return { status: 'done' };
+    }
+    // 'processing'（リース内）または状態不明
+    return { status: 'active' };
+  } catch (err) {
+    // DB障害。状態を確認できないため db_error を返す。
+    // 呼び出し元は503を返してStripeに再送させること（200を返してはいけない）
+    return { status: 'db_error', error: err };
   }
 }
 
+/**
+ * 自分のownerTokenを条件に完了を記録する。
+ * 旧プロセスがリースを失った後に呼び出しても、WHERE owner_token不一致で何も更新しない（安全）。
+ * Prismaクライアントがowner_tokenカラムを認識するまでの間、$executeRawを使用する。
+ */
 async function markEventDone(
   prisma: PrismaService,
   eventId: string,
   accountKey: WebhookAccountKey,
+  ownerToken: string,
 ): Promise<void> {
-  await prisma.stripeWebhookEvent.updateMany({
-    where: { id: eventId, stripeAccount: accountKey, status: 'processing' },
-    data: { status: 'done', processedAt: new Date() },
-  });
+  await prisma.$executeRaw`
+    UPDATE stripe_webhook_events
+    SET status = 'done', processed_at = NOW(), owner_token = NULL
+    WHERE id = ${eventId}
+      AND stripe_account = ${accountKey}
+      AND owner_token = ${ownerToken}
+      AND status = 'processing'
+  `;
 }
 
+/**
+ * 自分のownerTokenを条件に失敗を記録する。
+ * failed状態のイベントはStripe再送時に再取得可能になる。
+ */
 async function markEventFailed(
   prisma: PrismaService,
   eventId: string,
   accountKey: WebhookAccountKey,
+  ownerToken: string,
   errorMessage: string,
 ): Promise<void> {
-  await prisma.stripeWebhookEvent.updateMany({
-    where: { id: eventId, stripeAccount: accountKey, status: 'processing' },
-    data: { status: 'failed', processedAt: new Date(), errorMessage },
-  });
+  await prisma.$executeRaw`
+    UPDATE stripe_webhook_events
+    SET status = 'failed', processed_at = NOW(), error_message = ${errorMessage}
+    WHERE id = ${eventId}
+      AND stripe_account = ${accountKey}
+      AND owner_token = ${ownerToken}
+      AND status = 'processing'
+  `;
 }
 
 // ─── Payment verification helper ─────────────────────────────────────────────
@@ -195,25 +266,35 @@ export class StripeWebhookController {
     }
 
     const accountKey: WebhookAccountKey = 'platform';
-    const claimed = await tryClaimWebhookEvent(
+    const claim = await tryClaimWebhookEvent(
       this.prisma,
       event.id,
       accountKey,
       event.livemode,
       event.type,
     );
-    if (!claimed) {
-      this.logger.log(`[Billing] Duplicate event skipped: ${event.id}`);
+
+    if (claim.status === 'db_error') {
+      this.logger.error('[Billing] DB error claiming webhook event', claim.error);
+      throw new ServiceUnavailableException('Webhook processing unavailable');
+    }
+    if (claim.status === 'done') {
+      this.logger.log(`[Billing] Already processed: ${event.id}`);
       return { received: true };
     }
+    if (claim.status === 'active') {
+      // 別プロセスがリース内で処理中。リース期限後にStripeが再送してくる
+      this.logger.log(`[Billing] Event being processed by another instance: ${event.id}`);
+      throw new ServiceUnavailableException('Webhook event is being processed');
+    }
 
+    const { ownerToken } = claim;
     try {
       await this.processBillingEvent(event);
-      await markEventDone(this.prisma, event.id, accountKey);
+      await markEventDone(this.prisma, event.id, accountKey, ownerToken);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      await markEventFailed(this.prisma, event.id, accountKey, msg);
-      // DB障害等の一時的なエラーはStripeに再送させるため 5xx で返す
+      await markEventFailed(this.prisma, event.id, accountKey, ownerToken, msg);
       throw new ServiceUnavailableException('Billing webhook processing failed');
     }
 
@@ -370,26 +451,36 @@ export class StripeWebhookController {
     }
 
     const accountKey: WebhookAccountKey = accountId;
-    const claimed = await tryClaimWebhookEvent(
+    const claim = await tryClaimWebhookEvent(
       this.prisma,
       event.id,
       accountKey,
       event.livemode,
       event.type,
     );
-    if (!claimed) {
-      this.logger.log(
-        `[Connect] Duplicate event skipped: ${event.id} account=${accountId}`,
-      );
+
+    if (claim.status === 'db_error') {
+      this.logger.error('[Connect] DB error claiming webhook event', claim.error);
+      throw new ServiceUnavailableException('Webhook processing unavailable');
+    }
+    if (claim.status === 'done') {
+      this.logger.log(`[Connect] Already processed: ${event.id} account=${accountId}`);
       return { received: true };
     }
+    if (claim.status === 'active') {
+      this.logger.log(
+        `[Connect] Event being processed by another instance: ${event.id} account=${accountId}`,
+      );
+      throw new ServiceUnavailableException('Webhook event is being processed');
+    }
 
+    const { ownerToken } = claim;
     try {
       await this.processConnectEvent(event, accountId);
-      await markEventDone(this.prisma, event.id, accountKey);
+      await markEventDone(this.prisma, event.id, accountKey, ownerToken);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      await markEventFailed(this.prisma, event.id, accountKey, msg);
+      await markEventFailed(this.prisma, event.id, accountKey, ownerToken, msg);
       throw new ServiceUnavailableException('Connect webhook processing failed');
     }
 
@@ -916,26 +1007,36 @@ export class StripeWebhookController {
     }
 
     const accountKey: WebhookAccountKey = `tenant:${tenantId}`;
-    const claimed = await tryClaimWebhookEvent(
+    const claim = await tryClaimWebhookEvent(
       this.prisma,
       event.id,
       accountKey,
       event.livemode,
       event.type,
     );
-    if (!claimed) {
-      this.logger.log(
-        `[Direct] Duplicate event skipped: ${event.id} tenant=${tenantId}`,
-      );
+
+    if (claim.status === 'db_error') {
+      this.logger.error('[Direct] DB error claiming webhook event', claim.error);
+      throw new ServiceUnavailableException('Webhook processing unavailable');
+    }
+    if (claim.status === 'done') {
+      this.logger.log(`[Direct] Already processed: ${event.id} tenant=${tenantId}`);
       return { received: true };
     }
+    if (claim.status === 'active') {
+      this.logger.log(
+        `[Direct] Event being processed by another instance: ${event.id} tenant=${tenantId}`,
+      );
+      throw new ServiceUnavailableException('Webhook event is being processed');
+    }
 
+    const { ownerToken } = claim;
     try {
       await this.processDirectEvent(event, tenantId);
-      await markEventDone(this.prisma, event.id, accountKey);
+      await markEventDone(this.prisma, event.id, accountKey, ownerToken);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      await markEventFailed(this.prisma, event.id, accountKey, msg);
+      await markEventFailed(this.prisma, event.id, accountKey, ownerToken, msg);
       throw new ServiceUnavailableException('Direct webhook processing failed');
     }
 
