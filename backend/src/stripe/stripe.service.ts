@@ -260,10 +260,14 @@ export class StripeService {
     );
   }
 
-  async cancelSubscription(accountId: string, subscriptionId: string) {
+  async cancelSubscription(accountId: string, subscriptionId: string, opts?: { idempotencyKey?: string }) {
     const stripe = this.getPlatformClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (stripe.subscriptions as any).cancel(subscriptionId, { stripeAccount: accountId });
+    return (stripe.subscriptions as any).cancel(
+      subscriptionId,
+      { stripeAccount: accountId },
+      opts?.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
+    );
   }
 
   async retrieveSubscription(accountId: string, subscriptionId: string) {

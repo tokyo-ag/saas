@@ -1101,6 +1101,8 @@ model StripeSubscriptionCancelJob {
   leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   completedAt    DateTime? @map("completed_at") @db.Timestamptz
+  skipReason     String?   @map("skip_reason") @db.Text
+  adminNote      String?   @map("admin_note") @db.Text
 
   @@unique([oldSubId, stripeAccount, livemode])
   @@index([status, nextAttemptAt])
