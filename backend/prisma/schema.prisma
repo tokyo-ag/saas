@@ -1082,3 +1082,27 @@ model StripePaymentDispute {
   @@index([createdAt(sort: Desc)])
   @@map("stripe_payment_disputes")
 }
+
+// Stripe旧サブスクリプション解約ジョブ（Transactional Outboxパターン）
+// Connect更新時にWebhookトランザクション内で作成し、非同期でStripe解約APIを呼ぶ
+// status: pending | processing | done | failed_permanent
+model StripeSubscriptionCancelJob {
+  id             String    @id @default(uuid())
+  stripeAccount  String    @map("stripe_account") @db.VarChar(100)
+  livemode       Boolean
+  tenantId       String    @map("tenant_id") @db.VarChar(100)
+  oldSubId       String    @map("old_sub_id") @db.VarChar(100)
+  newSubId       String    @map("new_sub_id") @db.VarChar(100)
+  status         String    @default("pending") @db.VarChar(20)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
+  lastError      String?   @map("last_error") @db.Text
+  ownerToken     String?   @map("owner_token") @db.VarChar(100)
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz
+
+  @@unique([oldSubId, stripeAccount, livemode])
+  @@index([status, nextAttemptAt])
+  @@map("stripe_subscription_cancel_jobs")
+}

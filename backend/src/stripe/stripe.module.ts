@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { StripeService } from './stripe.service';
+import { SubscriptionCancelJobService } from './subscription-cancel-job.service';
 import { StripeWebhookController } from './stripe-webhook.controller';
 import { StripeConnectController } from './stripe-connect.controller';
 import { RefundController } from './refund.controller';
@@ -11,7 +12,7 @@ import { PayTosModule } from '../pay-tos/pay-tos.module';
 @Module({
   imports: [PrismaModule, AppFeeModule, PayTosModule],
   controllers: [StripeWebhookController, StripeConnectController, RefundController],
-  providers: [StripeService, PaypayBackfillService],
+  providers: [StripeService, PaypayBackfillService, SubscriptionCancelJobService],
   exports: [StripeService],
 })
 export class StripeModule {}

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * stripe-webhook-concurrent.test.ts
  * 実PostgreSQLを使った並行処理権取得テスト
  * 実行: DATABASE_URL=postgresql://comiu_user:comiu_pass@localhost:5435/stripe_audit_db npx jest stripe-webhook-concurrent
@@ -456,4 +456,202 @@ describe('Webhook concurrent claim (real PostgreSQL)', () => {
 
     expect(res.rows[0].status).toBe('processing');
   }, 10000);
+});
+
+
+// ─── SUB-CANCEL: 解約ジョブ 実PostgreSQL試験 ─────────────────────────────────
+
+describe('SubscriptionCancelJob concurrent (real PostgreSQL)', () => {
+  let clients: Client[] = [];
+
+  afterEach(async () => {
+    for (const c of clients) {
+      try { await c.end(); } catch { /* ignore */ }
+    }
+    clients = [];
+  });
+
+  async function ensureCancelJobTable(client: Client) {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS stripe_subscription_cancel_jobs (
+        id               UUID         NOT NULL DEFAULT gen_random_uuid(),
+        stripe_account   VARCHAR(100) NOT NULL,
+        livemode         BOOLEAN      NOT NULL,
+        tenant_id        VARCHAR(100) NOT NULL,
+        old_sub_id       VARCHAR(100) NOT NULL,
+        new_sub_id       VARCHAR(100) NOT NULL,
+        status           VARCHAR(20)  NOT NULL DEFAULT 'pending',
+        attempts         INTEGER      NOT NULL DEFAULT 0,
+        next_attempt_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+        last_error       TEXT,
+        owner_token      VARCHAR(100),
+        lease_expires_at TIMESTAMPTZ,
+        created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+        completed_at     TIMESTAMPTZ,
+        PRIMARY KEY (id),
+        CONSTRAINT uq_sub_cancel_old_sub UNIQUE (old_sub_id, stripe_account, livemode)
+      )
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_sub_cancel_status_next
+        ON stripe_subscription_cancel_jobs (status, next_attempt_at)
+    `);
+  }
+
+  async function insertCancelJob(
+    client: Client,
+    opts: { stripeAccount: string; livemode: boolean; tenantId: string; oldSubId: string; newSubId: string },
+  ): Promise<string> {
+    const res = await client.query<{ id: string }>(
+      `INSERT INTO stripe_subscription_cancel_jobs
+         (stripe_account, livemode, tenant_id, old_sub_id, new_sub_id, status, next_attempt_at)
+       VALUES ($1, $2, $3, $4, $5, 'pending', NOW())
+       ON CONFLICT (old_sub_id, stripe_account, livemode) DO NOTHING
+       RETURNING id`,
+      [opts.stripeAccount, opts.livemode, opts.tenantId, opts.oldSubId, opts.newSubId],
+    );
+    return res.rows[0]?.id ?? '';
+  }
+
+  async function claimCancelJob(client: Client, jobId: string, ownerToken: string): Promise<boolean> {
+    const res = await client.query(
+      `UPDATE stripe_subscription_cancel_jobs
+       SET status = 'processing', owner_token = $2,
+           lease_expires_at = NOW() + INTERVAL '120 seconds'
+       WHERE id = $1::uuid AND status = 'pending' AND next_attempt_at <= NOW()`,
+      [jobId, ownerToken],
+    );
+    return res.rowCount === 1;
+  }
+
+  async function markCancelJobDone(client: Client, jobId: string, ownerToken: string): Promise<number> {
+    const res = await client.query(
+      `UPDATE stripe_subscription_cancel_jobs
+       SET status = 'done', completed_at = NOW(), owner_token = NULL, lease_expires_at = NULL
+       WHERE id = $1::uuid AND owner_token = $2`,
+      [jobId, ownerToken],
+    );
+    return res.rowCount ?? 0;
+  }
+
+  async function cleanupCancelJob(client: Client, jobId: string) {
+    if (jobId) await client.query('DELETE FROM stripe_subscription_cancel_jobs WHERE id = $1::uuid', [jobId]);
+  }
+
+  it('SUB-CANCEL-04: 並行2ワーカーによる同一ジョブのクレーム競合 - 1つのみ取得', async () => {
+    const c1 = makeClient(); await c1.connect(); clients.push(c1);
+    const c2 = makeClient(); await c2.connect(); clients.push(c2);
+
+    await ensureCancelJobTable(c1);
+
+    const opts = {
+      stripeAccount: `acct_cancel_${uuidv4()}`,
+      livemode: false,
+      tenantId: 'tenant-conc',
+      oldSubId: `sub_old_${uuidv4()}`,
+      newSubId: `sub_new_${uuidv4()}`,
+    };
+    const jobId = await insertCancelJob(c1, opts);
+    expect(jobId).toBeTruthy();
+
+    const token1 = uuidv4();
+    const token2 = uuidv4();
+
+    // 2並行でクレーム
+    const [r1, r2] = await Promise.all([
+      claimCancelJob(c1, jobId, token1),
+      claimCancelJob(c2, jobId, token2),
+    ]);
+
+    await cleanupCancelJob(c1, jobId);
+
+    // ちょうど1つのみ取得できる
+    const claimed = [r1, r2].filter(Boolean).length;
+    expect(claimed).toBe(1);
+  }, 15000);
+
+  it('SUB-CANCEL-11: サーバー再起動後(期限切れリース)の未完了ジョブ回収', async () => {
+    const c = makeClient(); await c.connect(); clients.push(c);
+    await ensureCancelJobTable(c);
+
+    const opts = {
+      stripeAccount: `acct_restart_${uuidv4()}`,
+      livemode: false,
+      tenantId: 'tenant-restart',
+      oldSubId: `sub_old_restart_${uuidv4()}`,
+      newSubId: `sub_new_restart_${uuidv4()}`,
+    };
+    const jobId = await insertCancelJob(c, opts);
+
+    // 再起動前に processing + 期限切れリースに設定（プロセス停止をシミュレート）
+    await c.query(
+      `UPDATE stripe_subscription_cancel_jobs
+       SET status = 'processing', owner_token = 'crashed_process',
+           lease_expires_at = NOW() - INTERVAL '1 second'
+       WHERE id = $1::uuid`,
+      [jobId],
+    );
+
+    // 再起動後の回収処理（onModuleInit の processReadyJobs が実行するリース期限切れリセット）
+    await c.query(`
+      UPDATE stripe_subscription_cancel_jobs
+      SET status = 'pending', owner_token = NULL, lease_expires_at = NULL
+      WHERE status = 'processing' AND lease_expires_at < NOW()
+    `);
+
+    // 回収後は pending に戻っているはず
+    const statusRes = await c.query<{ status: string; owner_token: string | null }>(
+      'SELECT status, owner_token FROM stripe_subscription_cancel_jobs WHERE id = $1::uuid',
+      [jobId],
+    );
+    expect(statusRes.rows[0].status).toBe('pending');
+    expect(statusRes.rows[0].owner_token).toBeNull();
+
+    // 新しいワーカーが取得できる
+    const newToken = uuidv4();
+    const claimed = await claimCancelJob(c, jobId, newToken);
+    expect(claimed).toBe(true);
+
+    await cleanupCancelJob(c, jobId);
+  }, 15000);
+
+  it('SUB-CANCEL-02: DB commit直後の異常終了と復旧 - lease期限切れで再取得', async () => {
+    const c = makeClient(); await c.connect(); clients.push(c);
+    await ensureCancelJobTable(c);
+
+    const opts = {
+      stripeAccount: `acct_crash_${uuidv4()}`,
+      livemode: false,
+      tenantId: 'tenant-crash',
+      oldSubId: `sub_old_crash_${uuidv4()}`,
+      newSubId: `sub_new_crash_${uuidv4()}`,
+    };
+    const jobId = await insertCancelJob(c, opts);
+
+    // プロセスがStripe解約成功後、markJobDone直前にクラッシュ（lease期限切れで）
+    await c.query(
+      `UPDATE stripe_subscription_cancel_jobs
+       SET status = 'processing', owner_token = 'crashed_after_cancel',
+           lease_expires_at = NOW() - INTERVAL '1 second'
+       WHERE id = $1::uuid`,
+      [jobId],
+    );
+
+    // onModuleInit の期限切れリセット
+    await c.query(`
+      UPDATE stripe_subscription_cancel_jobs
+      SET status = 'pending', owner_token = NULL, lease_expires_at = NULL
+      WHERE status = 'processing' AND lease_expires_at < NOW()
+    `);
+
+    // 新ワーカーが再取得して処理完了へ
+    const newToken = uuidv4();
+    const claimed = await claimCancelJob(c, jobId, newToken);
+    expect(claimed).toBe(true);
+
+    const doneRows = await markCancelJobDone(c, jobId, newToken);
+    expect(doneRows).toBe(1);
+
+    await cleanupCancelJob(c, jobId);
+  }, 15000);
 });

@@ -1,4 +1,4 @@
-﻿import {
+import {
   Controller,
   Post,
   Param,
@@ -15,6 +15,7 @@ import { randomUUID } from 'crypto';
 import Stripe from 'stripe';
 import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeService } from './stripe.service';
+import { SubscriptionCancelJobService } from './subscription-cancel-job.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
 
@@ -237,6 +238,9 @@ export class StripeWebhookController {
     private prisma: PrismaService,
     private lineMessaging: LineMessagingService,
   ) {}
+
+  // SubscriptionCancelJobService はモジュール外からDIされるが、
+  // コントローラーはstaticメソッドを直接呼ぶためフィールドは不要
 
   private planFromPriceId(priceId: string | null | undefined): Plan | null {
     if (!priceId) return null;
@@ -753,30 +757,28 @@ export class StripeWebhookController {
             const isFirstActivation =
               !existingSub || existingSub.joinNotifiedAt === null;
 
-            // 外部呼び出し（旧サブスクキャンセル + 加入通知）はコミット後に実行する
-            const capturedExistingSub = existingSub;
-            const capturedSubscriptionId = subscriptionId;
+            // SUB-CANCEL-01: 旧サブスクの解約をTransactional Outboxジョブとして
+            // 同一トランザクション内に永続化する。DB commit後にジョブ処理サービスが
+            // Stripe APIを呼ぶことで、プロセス停止による解約消失を防ぐ。
+            if (
+              existingSub?.stripeSubscriptionId &&
+              existingSub.stripeSubscriptionId !== subscriptionId
+            ) {
+              await SubscriptionCancelJobService.createJobInTx(tx, {
+                stripeAccount: accountId,
+                livemode: event.livemode,
+                tenantId,
+                oldSubId: existingSub.stripeSubscriptionId,
+                newSubId: subscriptionId,
+              });
+              this.logger.log(
+                `[Connect] Sub-cancel job created: old=${existingSub.stripeSubscriptionId} new=${subscriptionId}`,
+              );
+            }
+
+            // 外部呼び出し（加入通知のみ）はコミット後に実行する
             return async () => {
-              // 旧サブスクを非同期でキャンセル
-              if (
-                capturedExistingSub?.stripeSubscriptionId &&
-                capturedExistingSub.stripeSubscriptionId !== capturedSubscriptionId
-              ) {
-                try {
-                  await this.stripe.cancelSubscription(
-                    accountId,
-                    capturedExistingSub.stripeSubscriptionId,
-                  );
-                  this.logger.warn(
-                    `[Connect] Cancelled duplicate subscription: old=${capturedExistingSub.stripeSubscriptionId} new=${capturedSubscriptionId}`,
-                  );
-                } catch (err: unknown) {
-                  this.logger.error(
-                    `[Connect] Failed to cancel old subscription ${capturedExistingSub.stripeSubscriptionId}`,
-                    err,
-                  );
-                }
-              }
+              // （解約はジョブサービスが非同期処理するため、ここでは実施しない）
 
               if (
                 isFirstActivation &&
