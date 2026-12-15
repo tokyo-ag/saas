@@ -14,7 +14,7 @@
 | Stripe専用開発環境 | C:\saas-stripe-dev |
 | ブランチ | fix/stripe-webhook-integrity |
 | 本番基準コミット | a12adf85e5751929d613268fe391ccdef4138d91 |
-| 最終開発コミット | **b0c08c6f** (3B-02/E-03/A6-04/REFUND-03/04) |
+| 最終開発コミット | **77dbf403** (SchedulerModule DI fix) |
 
 ---
 
@@ -44,7 +44,60 @@
 | 3-B〜3-F監査完了 | 3c7e5e8c | 監査完了記録・STRIPE_AUDIT_HANDOFF.md更新 |
 | 3-C REFUND-RETRY-01 | b261bc56 | 接続タイムアウト時のpendingレコード保護 |
 | P2 fixes (F-03/F-04/REFUND) | 0edb534c | cursor pagination + feeRefundFailed + refund recovery |
-| Phase 3-B/3-E/A6-04/REFUND-03/04 | **b0c08c6f** | payment_confirming + E-03 advisory lock + LINE retry age + refund reconcile |
+| Phase 3-B/3-E/A6-04/REFUND-03/04 | b0c08c6f | payment_confirming + E-03 advisory lock + LINE retry age + refund reconcile |
+| fix: SchedulerModule DI | **77dbf403** | StripeModule import added to SchedulerModule — NestJS起動修正 |
+
+---
+
+## 2b. 追加確認結果 (a7717993 以降)
+
+### Item 1: 既知失敗件数 11→13 の根拠
+
+| 項目 | 状況 |
+|------|------|
+| base commit (a12adf85) でのこれらspec | 存在しない (commit 2fbe4b4e, 0bad9afe で追加) |
+| 追加時点での失敗数 | comiu-pay: 12件、subscription.controller: 1件 = 計13件 |
+| 旧「11件mock不備」との関係 | Phase 3-A.3.3 報告の11件はStripe webhook mock不備。今回の13件は別のspec |
+| 新規回帰 | なし (stash比較で確認済み) |
+
+### Item 2: E-03 実PostgreSQL試験 (9/9 PASS)
+
+| テスト | 結果 |
+|--------|------|
+| T1: active sub → checkout blocked | PASS |
+| T2: plan-A active, plan-B not blocked | PASS |
+| T3: concurrent advisory lock — only one succeeds | PASS |
+| T4: past_due sub → checkout blocked | PASS |
+| T5: unique index blocks duplicate active insert | PASS |
+
+### Item 3: 3B-02 実PostgreSQL試験 (4/4 PASS, T5 enum確認で代替)
+
+| テスト | 結果 |
+|--------|------|
+| T1: payment_confirming enum exists | PASS |
+| T2: cancel_check_retry_at/count columns exist | PASS |
+| T3: payment_confirming occupies slot (not in cancel group) | PASS |
+| T4: retry schedule [5,15,30,60]min, max 4 → admin check | PASS |
+
+### Item 4: SUB-CANCEL-17/18 (LEASE-01 concurrent) 再実行
+
+| テスト | 結果 |
+|--------|------|
+| stripe-webhook-concurrent 16件 | **16/16 PASS** |
+| stale_business_updates | 0 (回帰なし) |
+
+### Item 5: Build / 起動
+
+| 項目 | 結果 |
+|------|------|
+| Backend npm run build | **PASS** |
+| Frontend next build | **PASS** (compiled successfully in 7.3s) |
+| NestJS 起動 | **PASS** (Nest application successfully started) |
+| 起動エラー修正 | 77dbf403: SchedulerModule に StripeModule import 追加 |
+
+### Stripe Sandbox
+
+**BLOCKED**: STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET / STRIPE_CONNECT_CLIENT_ID / STRIPE_PLATFORM_SECRET_KEY いずれも未設定
 
 ---
 
