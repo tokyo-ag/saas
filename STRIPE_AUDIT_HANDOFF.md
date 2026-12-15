@@ -193,6 +193,42 @@ backend/prisma/migrations/20261215040000_cancel_lock_trigger_insert_guard/migrat
 | ADD COLUMN IF NOT EXISTS | 修正済 |
 | DO block idempotency guard | 修正済 |
 
+### Phase 3-B: 予約・決済ライフサイクル整合性 (f1d5694e)
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| 3B-01 | cancelled予約へのcheckout.session.completed → 決済不整合 | 修正済: reservation_cancelled mismatch → dispute記録 |
+| 3B-02 | waiting_payment以外の状態でのupdateManyサイレント失敗 | 修正済: reservation_cancelledを明示的に検出 |
+
+### Phase 3-C: 返金処理安全性 (f1d5694e)
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| REFUND-01 | 並行返金TOCTOU: 異なる金額で同時にmaxRefundableチェックを通過 → 過返金 | 修正済: FOR UPDATE + pre-insert pending record |
+| REFUND-02 | 冪等性キーがamount依存 → 再試行時に不一致の可能性 | 修正済: UUID(pending record ID)ベースに変更 |
+
+### Phase 3-D: 秘密鍵管理・test/live分離
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| D-01 | stripeWebhookSecret/stripeSecretKeyのDB保存 | 設計上の判断 (マルチテナント構成): P2として記録 |
+| D-02 | constructEvent内のdummyキー使用 | 安全: webhooks.constructEventはAPIキーを使用しない |
+| D-03 | livemode分離 | Webhook: event.livedmodeで分離済み。返金: Stripe側でモード不一致を拒否 |
+
+### Phase 3-E: サブスクリプション・PRO権限
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| E-01 | assertPro: tenant.plan確認 | 正常: 'free'/nullをブロック |
+| E-02 | Stripe Product/Price作成前のstripeAccountId確認 | 正常: 143行目でガード済み |
+
+### Phase 3-F: Connect・COMIUPAY
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| F-01 | OAuth既存stripeAccountId上書き防止 | 正常: updateMany WHERE stripeAccountId=null |
+| F-02 | 別テナントへの重複紐付け防止 | 正常: findFirst + conflict check |
+
 ---
 
 ## 5. テスト結果
