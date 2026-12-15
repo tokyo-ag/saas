@@ -16,6 +16,7 @@ enum EventStatus {
 enum ReservationStatus {
   pending_approval
   waiting_payment
+  payment_confirming
   reserved
   waitlisted
   attended
@@ -523,7 +524,11 @@ model Reservation {
   paymentNotifyRetryCount Int               @default(0) @map("payment_notify_retry_count")
   paymentNotifyRetryAt        DateTime?         @map("payment_notify_retry_at")
   paymentNotifyFailedAt       DateTime?         @map("payment_notify_failed_at")
-  paymentNotifyRetryKey  String?           @map("payment_notify_retry_key") @db.VarChar(36)
+  paymentNotifyRetryKey            String?   @map("payment_notify_retry_key") @db.VarChar(36)
+  paymentNotifyRetryKeyCreatedAt  DateTime? @map("payment_notify_retry_key_created_at")
+  paymentNotifyNeedsCheck         Boolean   @default(false) @map("payment_notify_needs_check")
+  cancelCheckRetryAt              DateTime? @map("cancel_check_retry_at")
+  cancelCheckRetryCount           Int       @default(0) @map("cancel_check_retry_count")
   applicationFeeAmount        Int?              @map("application_fee_amount")
   applicationFeeRate          Decimal?          @map("application_fee_rate") @db.Decimal(5, 4)
   stripeFeeAmount             Int?              @map("stripe_fee_amount")

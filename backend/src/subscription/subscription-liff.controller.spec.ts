@@ -6,7 +6,16 @@ const mockAppFee = {
 };
 
 function makeCtrl(prisma: Record<string, unknown>, stripe: Record<string, unknown> = {}, appFee = mockAppFee) {
-  return new SubscriptionLiffController(stripe as never, prisma as never, appFee as never);
+  // E-03: inject $transaction and $executeRaw so unit tests work without a real DB connection
+  const withTx = {
+    ...prisma,
+    $executeRaw: jest.fn().mockResolvedValue(0),
+    $transaction: jest.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+      const tx = { ...prisma, $executeRaw: jest.fn().mockResolvedValue(0) };
+      return fn(tx);
+    }),
+  };
+  return new SubscriptionLiffController(stripe as never, withTx as never, appFee as never);
 }
 
 const baseMember = { id: 'member-1', lineDisplayName: 'テスト太郎' };

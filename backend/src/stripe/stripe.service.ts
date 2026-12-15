@@ -175,6 +175,16 @@ export class StripeService {
     return all;
   }
 
+  async retrieveCheckoutSessionDirect(secretKey: string, sessionId: string) {
+    const stripe = this.getClient(secretKey);
+    return stripe.checkout.sessions.retrieve(sessionId);
+  }
+
+  async retrieveCheckoutSessionConnect(accountId: string, sessionId: string) {
+    const stripe = this.getPlatformClient();
+    return stripe.checkout.sessions.retrieve(sessionId, {}, { stripeAccount: accountId });
+  }
+
   constructEvent(webhookSecret: string, payload: Buffer, signature: string) {
     const stripe = new Stripe('dummy', { apiVersion: '2026-04-22.dahlia' });
     return stripe.webhooks.constructEvent(payload, signature, webhookSecret);
@@ -380,5 +390,22 @@ export class StripeService {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       capabilities: { paypay_payments: { requested: true } } as any,
     });
+  }
+
+  // REFUND-03/04: Retrieve a refund by ID from Stripe to sync status
+  async retrieveRefund(
+    secretKey: string | null,
+    accountId: string | null,
+    stripeRefundId: string,
+  ) {
+    if (accountId) {
+      const platform = this.getPlatformClient();
+      return platform.refunds.retrieve(stripeRefundId, undefined, { stripeAccount: accountId });
+    }
+    if (secretKey) {
+      const client = new Stripe(secretKey, { apiVersion: '2026-04-22.dahlia' });
+      return client.refunds.retrieve(stripeRefundId);
+    }
+    return null;
   }
 }

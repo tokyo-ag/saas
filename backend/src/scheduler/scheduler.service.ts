@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+﻿import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
+import { StripeService } from '../stripe/stripe.service';
 
 // Stripeのチェックアウトセッションは既定で24時間後に失効する。
 // checkout.session.expired Webhookで即時解放するのが基本だが、各団体が
@@ -18,26 +19,126 @@ export class SchedulerService {
   constructor(
     private prisma: PrismaService,
     private lineMessaging: LineMessagingService,
+    private stripe: StripeService,
   ) {}
 
+  // CANCEL_CHECK_RETRY_DELAYS[i] = minutes to wait before i-th retry (3B-02)
+  private readonly CANCEL_CHECK_DELAYS = [5, 15, 30, 60];
+  private readonly CANCEL_CHECK_MAX_RETRIES = 4;
+  // 23h: conservative LINE Retry Key validity window (A6-04)
+  private readonly LINE_RETRY_KEY_TTL_MS = 23 * 60 * 60 * 1000;
+
   // 1時間おきに実行：決済未完了のまま放置された予約を解放し、枠を空ける。
+  // 3B-02: Stripe決済状態を確認してから取消判定する。
   @Cron(CronExpression.EVERY_HOUR)
   async releaseAbandonedPayments() {
-    const cutoff = new Date(
-      Date.now() - ABANDONED_PAYMENT_HOURS * 60 * 60 * 1000,
-    );
-    const result = await this.prisma.reservation.updateMany({
-      where: {
-        status: ReservationStatus.waiting_payment,
-        reservedAt: { lt: cutoff },
-      },
-      data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
+    const cutoff = new Date(Date.now() - ABANDONED_PAYMENT_HOURS * 60 * 60 * 1000);
+    const expired = await this.prisma.reservation.findMany({
+      where: { status: ReservationStatus.waiting_payment, reservedAt: { lt: cutoff } },
+      select: { id: true, tenantId: true, stripeCheckoutSessionId: true },
     });
-    if (result.count > 0) {
-      this.logger.log(
-        `Released ${result.count} abandoned waiting_payment reservation(s)`,
-      );
+    for (const r of expired) {
+      await this.processExpiredReservation(r.id, r.tenantId, r.stripeCheckoutSessionId);
     }
+  }
+
+  // 毎5分実行：payment_confirming 保留予約の再試行 (3B-02)
+  @Cron('*/5 * * * *')
+  async retryPaymentConfirming() {
+    const now = new Date();
+    const pending = await this.prisma.reservation.findMany({
+      where: {
+        status: ReservationStatus.payment_confirming,
+        cancelCheckRetryAt: { lte: now },
+        cancelCheckRetryCount: { lt: this.CANCEL_CHECK_MAX_RETRIES },
+      },
+      select: { id: true, tenantId: true, stripeCheckoutSessionId: true },
+    });
+    for (const r of pending) {
+      await this.processExpiredReservation(r.id, r.tenantId, r.stripeCheckoutSessionId, true);
+    }
+  }
+
+  private async processExpiredReservation(
+    reservationId: string,
+    tenantId: string,
+    sessionId: string | null,
+    isRetry = false,
+  ) {
+    const now = new Date();
+    const confirmingStatuses = [ReservationStatus.waiting_payment, ReservationStatus.payment_confirming];
+
+    if (!sessionId) {
+      await this.prisma.reservation.updateMany({
+        where: { id: reservationId, status: { in: confirmingStatuses } },
+        data: { status: ReservationStatus.cancelled, paymentStatus: 'expired' },
+      });
+      this.logger.log(`[3B-02] Cancelled (no session) res=${reservationId}`);
+      return;
+    }
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { stripeSecretKey: true, stripeAccountId: true },
+    });
+
+    let session: { payment_status: string; status: string | null } | null = null;
+    try {
+      if (tenant?.stripeAccountId) {
+        session = await this.stripe.retrieveCheckoutSessionConnect(tenant.stripeAccountId, sessionId);
+      } else if (tenant?.stripeSecretKey) {
+        session = await this.stripe.retrieveCheckoutSessionDirect(tenant.stripeSecretKey, sessionId);
+      }
+    } catch (err) {
+      this.logger.warn(`[3B-02] Stripe retrieve failed res=${reservationId}: ${err}`);
+    }
+
+    if (!session) {
+      await this.setPaymentConfirming(reservationId, now, isRetry);
+      return;
+    }
+
+    if (session.payment_status === 'paid') {
+      await this.prisma.reservation.updateMany({
+        where: { id: reservationId, status: { in: confirmingStatuses } },
+        data: { status: ReservationStatus.reserved, paymentStatus: 'paid', cancelCheckRetryAt: null },
+      });
+      this.logger.log(`[3B-02] Confirmed (session paid) res=${reservationId}`);
+      return;
+    }
+
+    if (session.payment_status === 'unpaid' && (session.status === 'expired' || session.status === null)) {
+      await this.prisma.reservation.updateMany({
+        where: { id: reservationId, status: { in: confirmingStatuses } },
+        data: { status: ReservationStatus.cancelled, paymentStatus: 'expired', cancelCheckRetryAt: null },
+      });
+      this.logger.log(`[3B-02] Cancelled (session expired) res=${reservationId}`);
+      return;
+    }
+
+    await this.setPaymentConfirming(reservationId, now, isRetry);
+  }
+
+  private async setPaymentConfirming(reservationId: string, now: Date, isRetry: boolean) {
+    const current = await this.prisma.reservation.findUnique({
+      where: { id: reservationId },
+      select: { cancelCheckRetryCount: true },
+    });
+    const retryCount = current?.cancelCheckRetryCount ?? 0;
+    if (retryCount >= this.CANCEL_CHECK_MAX_RETRIES) {
+      this.logger.warn(`[3B-02] Max retries — admin check required res=${reservationId}`);
+      return;
+    }
+    const delayMin = this.CANCEL_CHECK_DELAYS[retryCount] ?? 60;
+    await this.prisma.reservation.update({
+      where: { id: reservationId },
+      data: {
+        status: ReservationStatus.payment_confirming,
+        cancelCheckRetryAt: new Date(now.getTime() + delayMin * 60 * 1000),
+        cancelCheckRetryCount: isRetry ? retryCount + 1 : retryCount,
+      },
+    });
+    this.logger.log(`[3B-02] payment_confirming retry #${isRetry ? retryCount + 1 : retryCount} res=${reservationId}`);
   }
 
   // 毎分実行：リマインド送信が必要なイベントを探して送信
@@ -294,6 +395,7 @@ export class SchedulerService {
         paymentNotifyRetryAt: { lte: now },
         paymentNotifyRetryCount: { lt: MAX_RETRY },
         paymentNotifyFailedAt: null,
+        paymentNotifyNeedsCheck: false,
       },
       include: {
         event: {
@@ -335,6 +437,22 @@ export class SchedulerService {
         continue;
       }
 
+      // A6-04: Retry Key が23h超の場合は結果不明として管理者確認対象にする
+      if (r.paymentNotifyRetryKeyCreatedAt) {
+        const age = now.getTime() - r.paymentNotifyRetryKeyCreatedAt.getTime();
+        if (age > this.LINE_RETRY_KEY_TTL_MS) {
+          await this.prisma.reservation.update({
+            where: { id: r.id },
+            data: {
+              paymentNotifyNeedsCheck: true,
+              paymentNotifyRetryAt: null,
+            },
+          });
+          this.logger.warn(`[A6-04] Retry Key 期限超過 — 管理者確認対象 res=${r.id}`);
+          continue;
+        }
+      }
+
       try {
         await this.lineMessaging.sendPaymentComplete(
           tenant.lineChannelAccessToken,
@@ -345,7 +463,7 @@ export class SchedulerService {
         );
         await this.prisma.reservation.update({
           where: { id: r.id },
-          data: { paymentNotifiedAt: now, paymentNotifyRetryAt: null },
+          data: { paymentNotifiedAt: now, paymentNotifyRetryAt: null, paymentNotifyNeedsCheck: false },
         });
         this.logger.log(`[RetryNotify] 送信成功 res=${r.id}`);
       } catch (err) {
@@ -364,6 +482,67 @@ export class SchedulerService {
           });
           this.logger.warn(`[RetryNotify] リトライ${nextCount}回目失敗 res=${r.id}`, err);
         }
+      }
+    }
+  }
+
+  // REFUND-03/04: 毎時実行 — pending返金をStripeと照合して状態同期する
+  // 24時間以上前のpendingで stripeRefundId が未確定のものを管理者確認対象にする
+  @Cron(CronExpression.EVERY_HOUR)
+  async reconcilePendingRefunds() {
+    const now = new Date();
+    const staleThreshold = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+    const pending = await this.prisma.refund.findMany({
+      where: { status: 'pending', stripeRefundId: null, createdAt: { lt: staleThreshold } },
+      select: { id: true, tenantId: true, reservationId: true, amount: true },
+    });
+
+    for (const ref of pending) {
+      this.logger.warn(
+        `[REFUND-03] 24h超pending返金 — 管理者確認が必要 refundId=${ref.id} resId=${ref.reservationId}`,
+      );
+    }
+
+    // stripeRefundId あり・status=pending → Stripe Retrieve で確認
+    const unsynced = await this.prisma.refund.findMany({
+      where: { status: 'pending', stripeRefundId: { not: null } },
+      select: {
+        id: true,
+        tenantId: true,
+        stripeRefundId: true,
+        reservation: { select: { stripeCheckoutSessionId: true } },
+      },
+    });
+
+    for (const ref of unsynced) {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: ref.tenantId },
+        select: { stripeSecretKey: true, stripeAccountId: true },
+      });
+      if (!tenant) continue;
+
+      try {
+        const stripeRefund = await this.stripe.retrieveRefund(
+          tenant.stripeSecretKey ?? null,
+          tenant.stripeAccountId ?? null,
+          ref.stripeRefundId!,
+        );
+        if (stripeRefund?.status === 'succeeded') {
+          await this.prisma.refund.update({
+            where: { id: ref.id },
+            data: { status: 'succeeded', refundedAt: now },
+          });
+          this.logger.log(`[REFUND-04] Stripe返金確認 → succeeded refundId=${ref.id}`);
+        } else if (stripeRefund?.status === 'failed') {
+          await this.prisma.refund.update({
+            where: { id: ref.id },
+            data: { status: 'failed' },
+          });
+          this.logger.warn(`[REFUND-04] Stripe返金失敗 refundId=${ref.id}`);
+        }
+      } catch (err) {
+        this.logger.warn(`[REFUND-04] Stripe retrieve失敗 refundId=${ref.id}: ${err}`);
       }
     }
   }

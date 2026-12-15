@@ -125,34 +125,40 @@ export class SubscriptionLiffController {
     if (!selectedPriceId)
       throw new BadRequestException('このプランはまだ準備中です。');
 
-    // ② active / past_due / incomplete のいずれかが存在する場合は二重課金防止でブロック
-    const existing = await this.prisma.memberSubscription.findFirst({
-      where: { memberId: member.id, planId, status: { in: ['active', 'past_due', 'incomplete'] } },
+    // E-03: SELECT FOR UPDATE で並行Checkout生成による二重契約を防止する
+    // $transaction 内でロック取得後に再確認し、問題なければ Stripe Checkout を生成する
+    let sessionUrl: string;
+    await this.prisma.$transaction(async (tx) => {
+      // advisory lock: member × plan の組み合わせをロック
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${member.id}:${planId}`}))`;
+
+      const existing = await tx.memberSubscription.findFirst({
+        where: { memberId: member.id, planId, status: { in: ['active', 'past_due', 'incomplete'] } },
+      });
+      if (existing) throw new BadRequestException('既にこのプランに加入しています。');
+
+      const feeConfig = await this.appFee.getEffectiveFeeConfig(tenantId, 'subscription');
+      const applicationFeePercent = feeConfig.enabled ? feeConfig.feeRate : undefined;
+
+      const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+      const sess = await this.stripe.createSubscriptionCheckoutSession(
+        tenant.stripeAccountId!,
+        {
+          priceId: selectedPriceId!,
+          memberId: member.id,
+          planId: plan.id,
+          tenantId,
+          successUrl: `${frontendUrl}/liff/${tenantId}/subscriptions?success=1`,
+          cancelUrl: `${frontendUrl}/liff/${tenantId}/subscriptions`,
+          applicationFeePercent,
+        },
+      );
+      if (!sess.url) throw new BadRequestException('Checkoutセッションの作成に失敗しました。');
+      sessionUrl = sess.url;
     });
-    if (existing) throw new BadRequestException('既にこのプランに加入しています。');
-
-    // Application Fee設定を取得（subscriptionタイプ）
-    const feeConfig = await this.appFee.getEffectiveFeeConfig(tenantId, 'subscription');
-    const applicationFeePercent = feeConfig.enabled ? feeConfig.feeRate : undefined;
-
-    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
-    const session = await this.stripe.createSubscriptionCheckoutSession(
-      tenant.stripeAccountId,
-      {
-        priceId: selectedPriceId,
-        memberId: member.id,
-        planId: plan.id,
-        tenantId,
-        successUrl: `${frontendUrl}/liff/${tenantId}/subscriptions?success=1`,
-        cancelUrl: `${frontendUrl}/liff/${tenantId}/subscriptions`,
-        applicationFeePercent,
-      },
-    );
-
-    if (!session.url) throw new BadRequestException('Checkoutセッションの作成に失敗しました。');
 
     this.logger.log(`Subscription checkout: tenant=${tenantId} member=${member.id} plan=${planId}`);
-    return { url: session.url };
+    return { url: sessionUrl! };
   }
 
   // ─── 解約 ─────────────────────────────────────────────────────────────────
