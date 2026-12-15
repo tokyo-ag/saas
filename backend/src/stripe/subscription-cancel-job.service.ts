@@ -556,14 +556,23 @@ export class SubscriptionCancelJobService implements OnModuleInit {
     return 'blocked';
   }
 
-  /** 解約ロックを解除する。ownerToken=null の場合は無条件で解除（管理者リセット/タイムアウト用）。 */
+  /**
+   * 解約ロックを解除する。
+   * ownerToken != null: EXISTS サブクエリで所有権確認付き解除。
+   *   リース切れ後に Worker A が Worker B のロックを誤解除するのを防ぐ。
+   *   stripe_subscription_cancel_jobs.owner_token が一致しない場合は UPDATE 0 rows。
+   * ownerToken = null: 無条件解除（管理者リセット / タイムアウト復旧用）。
+   */
   private async releaseSubLock(jobId: string, ownerToken: string | null): Promise<void> {
     if (ownerToken !== null) {
-      // 所有権確認付き解除
       await this.prisma.$executeRaw`
         UPDATE member_subscriptions
         SET pending_cancel_job_id = NULL
         WHERE pending_cancel_job_id = ${jobId}
+          AND EXISTS (
+            SELECT 1 FROM stripe_subscription_cancel_jobs
+            WHERE id = ${jobId}::uuid AND owner_token = ${ownerToken}
+          )
       `;
     } else {
       await this.prisma.$executeRaw`
