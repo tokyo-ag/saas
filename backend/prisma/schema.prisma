@@ -669,6 +669,8 @@ model MemberSubscription {
   joinNotifiedAt        DateTime? @map("join_notified_at")
   joinNotifyRetryCount  Int       @default(0) @map("join_notify_retry_count")
   joinNotifyFailedAt    DateTime? @map("join_notify_failed_at")
+  // SUB-CANCEL-18 TOCTOU対策: 解約ジョブ実行中は再有効化を阻止 (値=ジョブID, NULL=なし)
+  pendingCancelJobId    String?   @map("pending_cancel_job_id") @db.Text
 
   tenant Tenant           @relation(fields: [tenantId], references: [id])
   member Member           @relation(fields: [memberId], references: [id])
@@ -1103,6 +1105,8 @@ model StripeSubscriptionCancelJob {
   completedAt    DateTime? @map("completed_at") @db.Timestamptz
   skipReason     String?   @map("skip_reason") @db.Text
   adminNote      String?   @map("admin_note") @db.Text
+  // SUB-CANCEL-15/19: 契約帰属確認用 (Webhook作成時に記録)
+  memberId       String?   @map("member_id") @db.Text
 
   @@unique([oldSubId, stripeAccount, livemode])
   @@index([status, nextAttemptAt])

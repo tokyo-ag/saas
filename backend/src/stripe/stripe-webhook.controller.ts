@@ -768,6 +768,7 @@ export class StripeWebhookController {
                 stripeAccount: accountId,
                 livemode: event.livemode,
                 tenantId,
+                memberId,
                 oldSubId: existingSub.stripeSubscriptionId,
                 newSubId: subscriptionId,
               });
@@ -1012,8 +1013,14 @@ export class StripeWebhookController {
           trialing: 'active',
         };
         const newStatus = statusMap[sub.status] ?? sub.status;
+        // SUB-CANCEL-18 TOCTOU対策: 解約ジョブが処理中の場合、active/past_due/incomplete への復元を阻止
+        const isProtectedStatus = ['active', 'past_due', 'incomplete'].includes(newStatus);
         await tx.memberSubscription.updateMany({
-          where: { stripeSubscriptionId: sub.id },
+          where: {
+            stripeSubscriptionId: sub.id,
+            // 解約ジョブが処理中でない場合のみ更新（保護対象ステータスへの復元を防ぐ）
+            ...(isProtectedStatus ? { pendingCancelJobId: null } : {}),
+          },
           data: {
             status: newStatus,
             currentPeriodEnd: new Date(sub.current_period_end * 1000),
@@ -1062,10 +1069,12 @@ export class StripeWebhookController {
         billing_reason?: string | null;
       };
       if (invoice.subscription) {
+        // SUB-CANCEL-18 TOCTOU対策: 解約ジョブが処理中の場合、active への復元を阻止
         await tx.memberSubscription.updateMany({
           where: {
             stripeSubscriptionId: invoice.subscription,
             status: { in: ['past_due', 'incomplete'] },
+            pendingCancelJobId: null,
           },
           data: { status: 'active' },
         });

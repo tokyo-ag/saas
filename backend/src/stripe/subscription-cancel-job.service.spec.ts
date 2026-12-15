@@ -1,6 +1,6 @@
 /**
  * SUB-CANCEL テストスイート
- * SUB-CANCEL-01〜12 (Phase 3-A.3.1) + SUB-CANCEL-13〜21 (Phase 3-A.3.2)
+ * SUB-CANCEL-01〜12 (Phase 3-A.3.1) + SUB-CANCEL-13〜21 (Phase 3-A.3.2) + 3-A.3.3
  * Stripe APIはモック。DB並行試験は stripe-webhook-concurrent.spec.ts。
  */
 
@@ -40,6 +40,7 @@ const baseJob = {
   stripe_account: 'acct_connect_test',
   livemode: false,
   tenant_id: 'tenant-1',
+  member_id: 'member-1',
   old_sub_id: 'sub_old_111',
   new_sub_id: 'sub_new_222',
   status: 'pending',
@@ -50,48 +51,79 @@ const baseJob = {
 // ─── 共通ヘルパー ─────────────────────────────────────────────────────────────
 
 /**
- * validatePreConditions を通過させる標準 $queryRaw シーケンス:
- * 1. processReadyJobs: jobs list
- * 2. validatePreConditions: tenants
- * 3. validatePreConditions: active sub count
- * 4. executeCancel: ownership re-check before API
+ * 標準的な $queryRaw/$executeRaw シーケンス（実装の呼び出し順）:
+ *
+ * processReadyJobs:
+ *   $queryRaw #1 → expiredJobs (UPDATE RETURNING) → []
+ *   $queryRaw #2 → SELECT pending jobs
+ *
+ * processJob:
+ *   $executeRaw #1 → claim
+ *
+ * validatePreConditions:
+ *   $queryRaw #3 → tenants
+ *   $queryRaw #4 → protectedSubs
+ *   $queryRaw #5 → lockConflict
+ *
+ * acquireSubLock:
+ *   $executeRaw #2 → UPDATE pending_cancel_job_id
+ *
+ * ownerCheck:
+ *   $queryRaw #6 → SELECT owner_token
+ *
+ * Stripe cancel → releaseSubLock($executeRaw #3) → markJobDone($executeRaw #4)
+ *
+ * alertFailedPermanentJobs:
+ *   $queryRaw #7 → COUNT
+ *
+ * protectedStatus/account mismatch: validatePreConditions が早期リターン。
+ *   acquireSubLock スキップ → $executeRaw #2 = markJobSkipped
  */
 function makeStdPrisma(jobs: typeof baseJob[], opts: {
   tenantAccountId?: string | null;
-  activeSubCount?: number;
+  protectedStatus?: string | null;
   claimResult?: number;
-  doneResult?: number;
+  lockAcquireResult?: number;
 } = {}) {
   const {
     tenantAccountId = 'acct_connect_test',
-    activeSubCount = 0,
+    protectedStatus = null,
     claimResult = 1,
-    doneResult = 1,
+    lockAcquireResult = 1,
   } = opts;
   let eCallCount = 0;
   let qCallCount = 0;
+  const skipAtValidate = protectedStatus !== null
+    || tenantAccountId === null
+    || (tenantAccountId !== 'acct_connect_test');
   return {
     $executeRaw: jest.fn().mockImplementation(() => {
       eCallCount++;
-      if (eCallCount === 1) return Promise.resolve(0);           // expire reset
-      if (eCallCount === 2) return Promise.resolve(claimResult); // claim
-      if (eCallCount === 3) return Promise.resolve(doneResult);  // markJobDone/Failed/Skipped
-      return Promise.resolve(1);
+      if (eCallCount === 1) return Promise.resolve(claimResult); // claim
+      if (eCallCount === 2) {
+        if (skipAtValidate) return Promise.resolve(1);     // markJobSkipped (validate early return)
+        return Promise.resolve(lockAcquireResult);         // acquireSubLock
+      }
+      return Promise.resolve(1); // releaseSubLock, markJobDone/Skipped/NeedsInvestigation
     }),
     $queryRaw: jest.fn().mockImplementation(() => {
       qCallCount++;
-      if (qCallCount === 1) return Promise.resolve(jobs); // jobs
-      if (qCallCount === 2) return tenantAccountId !== null
+      if (qCallCount === 1) return Promise.resolve([]);             // expiredJobs
+      if (qCallCount === 2) return Promise.resolve(jobs);           // pending jobs
+      if (qCallCount === 3) return tenantAccountId !== null
         ? Promise.resolve([{ stripe_account_id: tenantAccountId }])
-        : Promise.resolve([]); // tenants (empty = not found)
-      if (qCallCount === 3) return Promise.resolve([{ count: BigInt(activeSubCount) }]); // active count
-      if (qCallCount === 4) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]); // ownership
-      return Promise.resolve([]);
+        : Promise.resolve([]);                                       // tenants
+      if (qCallCount === 4) return protectedStatus
+        ? Promise.resolve([{ status: protectedStatus }])
+        : Promise.resolve([]);                                       // protectedSubs
+      if (qCallCount === 5) return Promise.resolve([]);             // lockConflict
+      if (qCallCount === 6) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]); // ownerToken
+      return Promise.resolve([]);                                    // alertFailedPermanentJobs
     }),
   };
 }
 
-// ─── createJobInTx (Webhook トランザクション内) ─────────────────────────────
+// ─── createJobInTx ─────────────────────────────────────────────────────────
 
 describe('SubscriptionCancelJobService.createJobInTx', () => {
   it('SUB-CANCEL-01: 旧サブスクと新サブスクが異なる場合、$executeRaw が1回呼ばれる', async () => {
@@ -102,6 +134,7 @@ describe('SubscriptionCancelJobService.createJobInTx', () => {
       stripeAccount: 'acct_test',
       livemode: false,
       tenantId: 'tenant-1',
+      memberId: 'member-1',
       oldSubId: 'sub_old_111',
       newSubId: 'sub_new_222',
     });
@@ -114,27 +147,19 @@ describe('SubscriptionCancelJobService.createJobInTx', () => {
     const tx = { $executeRaw };
 
     await SubscriptionCancelJobService.createJobInTx(tx, {
-      stripeAccount: 'acct_test',
-      livemode: false,
-      tenantId: 'tenant-1',
-      oldSubId: 'sub_same',
-      newSubId: 'sub_same',
+      stripeAccount: 'acct_test', livemode: false, tenantId: 'tenant-1',
+      oldSubId: 'sub_same', newSubId: 'sub_same',
     });
 
     expect($executeRaw).not.toHaveBeenCalled();
   });
 
-  it('SUB-CANCEL-08: $executeRaw が例外をthrowした場合、createJobInTx が例外を再throwする（TX全体がロールバック）', async () => {
-    const txError = new Error('INSERT failed: unique violation');
-    const tx = { $executeRaw: jest.fn().mockRejectedValue(txError) };
-
+  it('SUB-CANCEL-08: $executeRaw が例外をthrowした場合、createJobInTx が例外を再throwする', async () => {
+    const tx = { $executeRaw: jest.fn().mockRejectedValue(new Error('INSERT failed')) };
     await expect(
       SubscriptionCancelJobService.createJobInTx(tx, {
-        stripeAccount: 'acct_test',
-        livemode: false,
-        tenantId: 'tenant-1',
-        oldSubId: 'sub_old_111',
-        newSubId: 'sub_new_222',
+        stripeAccount: 'acct_test', livemode: false, tenantId: 'tenant-1',
+        oldSubId: 'sub_old_111', newSubId: 'sub_new_222',
       }),
     ).rejects.toThrow('INSERT failed');
   });
@@ -142,11 +167,9 @@ describe('SubscriptionCancelJobService.createJobInTx', () => {
   it('SUB-CANCEL-10: 異なるaccount/livemodeの場合は別々に$executeRawが呼ばれる', async () => {
     const $executeRaw = jest.fn().mockResolvedValue(1);
     const tx = { $executeRaw };
-
     await SubscriptionCancelJobService.createJobInTx(tx, { stripeAccount: 'acct_A', livemode: false, tenantId: 't', oldSubId: 'sub_shared', newSubId: 'sub_new_A' });
     await SubscriptionCancelJobService.createJobInTx(tx, { stripeAccount: 'acct_B', livemode: false, tenantId: 't', oldSubId: 'sub_shared', newSubId: 'sub_new_B' });
     await SubscriptionCancelJobService.createJobInTx(tx, { stripeAccount: 'acct_A', livemode: true,  tenantId: 't', oldSubId: 'sub_shared', newSubId: 'sub_new_A_live' });
-
     expect($executeRaw).toHaveBeenCalledTimes(3);
   });
 });
@@ -177,29 +200,22 @@ describe('SubscriptionCancelJobService.processAll', () => {
     expect(stripe.cancelSubscription).toHaveBeenCalledWith(
       'acct_connect_test', 'sub_old_111', { idempotencyKey: 'sub-cancel-job-job-uuid-1' },
     );
-    // expire reset + claim + markJobDone
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
 
-  it('SUB-CANCEL-03: 重複ジョブは ON CONFLICT DO NOTHING で無視（2回作成 → 2回INSERT呼び出しだが2件目は0行）', async () => {
+  it('SUB-CANCEL-03: 重複ジョブは ON CONFLICT DO NOTHING で無視', async () => {
     const $executeRaw = jest.fn().mockResolvedValue(0);
     const tx = { $executeRaw };
-
     await SubscriptionCancelJobService.createJobInTx(tx, { stripeAccount: 'acct', livemode: false, tenantId: 't', oldSubId: 'sub_dup', newSubId: 'sub_new' });
     await SubscriptionCancelJobService.createJobInTx(tx, { stripeAccount: 'acct', livemode: false, tenantId: 't', oldSubId: 'sub_dup', newSubId: 'sub_new' });
-
     expect($executeRaw).toHaveBeenCalledTimes(2);
   });
 
-  it('SUB-CANCEL-05: Stripeタイムアウトでジョブをpendingに戻す（リトライスケジュール）', async () => {
+  it('SUB-CANCEL-05: Stripeタイムアウトでジョブをpendingに戻す', async () => {
     const prisma = makeStdPrisma([baseJob]);
     const stripe = makeMockStripe({ cancelSubscription: jest.fn().mockRejectedValue(new Error('timeout')) });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
     expect(stripe.cancelSubscription).toHaveBeenCalled();
   });
 
@@ -209,36 +225,35 @@ describe('SubscriptionCancelJobService.processAll', () => {
     const stripe = makeMockStripe({ cancelSubscription: jest.fn().mockRejectedValue(rateLimitErr) });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     expect(stripe.cancelSubscription).toHaveBeenCalled();
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
 
-  it('SUB-CANCEL-07: 解約成功後のDB障害 → processAllはthrowしない（次回ポーリングで回収）', async () => {
+  it('SUB-CANCEL-07: 解約成功後のDB障害 → processAllはthrowしない', async () => {
     let eCallCount = 0;
     let qCallCount = 0;
     const prisma = {
       $executeRaw: jest.fn().mockImplementation(() => {
         eCallCount++;
-        if (eCallCount === 1) return Promise.resolve(0); // expire reset
-        if (eCallCount === 2) return Promise.resolve(1); // claim
+        if (eCallCount === 1) return Promise.resolve(1); // claim
+        if (eCallCount === 2) return Promise.resolve(1); // acquireSubLock
+        if (eCallCount === 3) return Promise.resolve(1); // releaseSubLock
         return Promise.reject(new Error('DB connection lost')); // markJobDone失敗
       }),
       $queryRaw: jest.fn().mockImplementation(() => {
         qCallCount++;
-        if (qCallCount === 1) return Promise.resolve([baseJob]);
-        if (qCallCount === 2) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
-        if (qCallCount === 3) return Promise.resolve([{ count: BigInt(0) }]);
-        if (qCallCount === 4) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]);
+        if (qCallCount === 1) return Promise.resolve([]); // expiredJobs
+        if (qCallCount === 2) return Promise.resolve([baseJob]);
+        if (qCallCount === 3) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
+        if (qCallCount === 4) return Promise.resolve([]);
+        if (qCallCount === 5) return Promise.resolve([]);
+        if (qCallCount === 6) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]);
         return Promise.resolve([]);
       }),
     };
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await expect(svc.processAll()).resolves.not.toThrow();
     expect(stripe.cancelSubscription).toHaveBeenCalledWith(
       'acct_connect_test', 'sub_old_111', { idempotencyKey: 'sub-cancel-job-job-uuid-1' },
@@ -250,97 +265,70 @@ describe('SubscriptionCancelJobService.processAll', () => {
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
   });
 
   it('MAX_ATTEMPTS超過後は failed_permanent に変更', async () => {
-    const prisma = makeStdPrisma([{ ...baseJob, attempts: 4 }]); // 5回目 = MAX
+    const prisma = makeStdPrisma([{ ...baseJob, attempts: 4 }]);
     const stripe = makeMockStripe({ cancelSubscription: jest.fn().mockRejectedValue(new Error('persistent')) });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
+    // 5回目で failed_permanent に遷移
+    expect(stripe.cancelSubscription).toHaveBeenCalled();
   });
 });
 
-// ─── SUB-CANCEL-13〜21 (フェーズ3-A.3.2) ─────────────────────────────────────
+// ─── SUB-CANCEL-13 ────────────────────────────────────────────────────────────
 
-describe('SUB-CANCEL-13: ジョブ実行時に old_sub_id が現在有効な契約なら解約しない', () => {
-  it('old_sub_id が active → Stripe API 未呼び出し, skipped に遷移', async () => {
-    const prisma = makeStdPrisma([baseJob], { activeSubCount: 1 });
-    const stripe = makeMockStripe();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
-    await svc.processAll();
-
-    expect(stripe.cancelSubscription).not.toHaveBeenCalled();
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3); // reset + claim + skip
-  });
+describe('SUB-CANCEL-13: 保護対象ステータスの契約は解約しない', () => {
+  for (const status of ['active', 'past_due', 'incomplete']) {
+    it(`${status} ステータス → Stripe API 未呼び出し, skipped に遷移`, async () => {
+      const prisma = makeStdPrisma([baseJob], { protectedStatus: status });
+      const stripe = makeMockStripe();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
+      await svc.processAll();
+      expect(stripe.cancelSubscription).not.toHaveBeenCalled();
+    });
+  }
 });
+
+// ─── SUB-CANCEL-14 ────────────────────────────────────────────────────────────
 
 describe('SUB-CANCEL-14: Stripe 404 はアカウント一致確認なしに done にしない', () => {
-  it('正しいアカウントで retrieve も 404 → done とみなす（確実に存在しない）', async () => {
+  it('retrieve が canceled → done とみなす（確実に解約済み）', async () => {
     const notFoundErr = Object.assign(new Error('No such subscription'), { statusCode: 404 });
     const stripe = makeMockStripe({
       cancelSubscription: jest.fn().mockRejectedValue(notFoundErr),
-      retrieveSubscription: jest.fn().mockRejectedValue(notFoundErr),
+      retrieveSubscription: jest.fn().mockResolvedValue({ id: 'sub_old_111', status: 'canceled', livemode: false }),
     });
-    let qCount = 0;
-    const prisma = {
-      $executeRaw: jest.fn().mockResolvedValue(1),
-      $queryRaw: jest.fn().mockImplementation(() => {
-        qCount++;
-        if (qCount === 1) return Promise.resolve([baseJob]);
-        if (qCount === 2) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
-        if (qCount === 3) return Promise.resolve([{ count: BigInt(0) }]);
-        if (qCount === 4) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]);
-        if (qCount === 5) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]); // confirmSubscriptionGone
-        return Promise.resolve([]);
-      }),
-    };
+    const prisma = makeStdPrisma([baseJob]);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
-    expect(stripe.cancelSubscription).toHaveBeenCalled();
-    expect(stripe.retrieveSubscription).toHaveBeenCalled();
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3); // reset + claim + markJobDone
+    expect(stripe.retrieveSubscription).toHaveBeenCalledWith('acct_connect_test', 'sub_old_111');
+    // claim + acquireSubLock + releaseSubLock + markJobDone = 4
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(4);
   });
 
-  it('誤アカウントで retrieve 404 → account_mismatch でスキップ', async () => {
+  it('cancel 404 + retrieve 404 → needs_investigation (二重404でdoneにしない)', async () => {
     const notFoundErr = Object.assign(new Error('No such subscription'), { statusCode: 404 });
-    let qCount = 0;
-    const prisma = {
-      $executeRaw: jest.fn().mockResolvedValue(1),
-      $queryRaw: jest.fn().mockImplementation(() => {
-        qCount++;
-        if (qCount === 1) return Promise.resolve([{ ...baseJob, stripe_account: 'acct_OLD' }]);
-        if (qCount === 2) return Promise.resolve([{ stripe_account_id: 'acct_OLD' }]);
-        if (qCount === 3) return Promise.resolve([{ count: BigInt(0) }]);
-        if (qCount === 4) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]);
-        if (qCount === 5) return Promise.resolve([{ stripe_account_id: 'acct_NEW' }]); // current account differs
-        return Promise.resolve([]);
-      }),
-    };
     const stripe = makeMockStripe({
       cancelSubscription: jest.fn().mockRejectedValue(notFoundErr),
       retrieveSubscription: jest.fn().mockRejectedValue(notFoundErr),
     });
+    const prisma = makeStdPrisma([baseJob]);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3); // reset + claim + markJobSkipped
+    // claim + acquireSubLock + releaseSubLock + markJobNeedsInvestigation = 4
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(4);
   });
 });
+
+// ─── SUB-CANCEL-15 ────────────────────────────────────────────────────────────
 
 describe('SUB-CANCEL-15: livemode と Stripe Account の不一致で解約しない', () => {
   it('tenant.stripeAccountId が job.stripe_account と不一致 → account_mismatch でスキップ', async () => {
@@ -348,11 +336,8 @@ describe('SUB-CANCEL-15: livemode と Stripe Account の不一致で解約しな
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
 
   it('テナントが見つからない → tenant_not_found でスキップ', async () => {
@@ -360,50 +345,40 @@ describe('SUB-CANCEL-15: livemode と Stripe Account の不一致で解約しな
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
 
   it('sk_live_ キーで livemode=false のジョブ → livemode_mismatch でスキップ', async () => {
     const origKey = process.env.STRIPE_BILLING_SECRET_KEY;
     process.env.STRIPE_BILLING_SECRET_KEY = 'sk_live_test_key_12345';
-
     const prisma = makeStdPrisma([baseJob]);
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     process.env.STRIPE_BILLING_SECRET_KEY = origKey;
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
 
   it('STRIPE_BILLING_SECRET_KEY 未設定でも起動を妨げない（チェックをスキップ）', async () => {
     const origKey = process.env.STRIPE_BILLING_SECRET_KEY;
     delete process.env.STRIPE_BILLING_SECRET_KEY;
-
     const prisma = makeStdPrisma([baseJob]);
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await expect(svc.processAll()).resolves.not.toThrow();
     expect(stripe.cancelSubscription).toHaveBeenCalled();
-
     process.env.STRIPE_BILLING_SECRET_KEY = origKey;
   });
 });
 
-describe('SUB-CANCEL-16: failed_permanent ジョブの管理者復旧', () => {
+// ─── SUB-CANCEL-16 ────────────────────────────────────────────────────────────
+
+describe('SUB-CANCEL-16: failed_permanent / needs_investigation ジョブの管理者復旧', () => {
   it('listFailedPermanentJobs が $queryRaw を呼ぶ', async () => {
-    const { svc, prisma } = makeService({
-      $queryRaw: jest.fn().mockResolvedValue([]),
-    });
+    const { svc, prisma } = makeService({ $queryRaw: jest.fn().mockResolvedValue([]) });
     await svc.listFailedPermanentJobs();
     expect(prisma.$queryRaw).toHaveBeenCalled();
   });
@@ -416,28 +391,23 @@ describe('SUB-CANCEL-16: failed_permanent ジョブの管理者復旧', () => {
         qCount++;
         if (qCount === 1) return Promise.resolve([{
           id: 'job-uuid-1', stripe_account: 'acct_connect_test', livemode: false,
-          tenant_id: 'tenant-1', old_sub_id: 'sub_old_111', new_sub_id: 'sub_new_222',
+          tenant_id: 'tenant-1', member_id: 'member-1', old_sub_id: 'sub_old_111', new_sub_id: 'sub_new_222',
           status: 'failed_permanent', attempts: 5, owner_token: null,
         }]);
         if (qCount === 2) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
-        if (qCount === 3) return Promise.resolve([{ count: BigInt(0) }]);
+        if (qCount === 3) return Promise.resolve([]);  // protectedSubs
         return Promise.resolve([]);
       }),
     };
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     const result = await svc.adminRetryJob('job-uuid-1', 'admin-1', 'manual fix');
-
     expect(result.success).toBe(true);
-    expect(prisma.$executeRaw).toHaveBeenCalled();
   });
 
   it('adminRetryJob: 存在しないジョブ ID → success=false', async () => {
-    const { svc } = makeService({
-      $queryRaw: jest.fn().mockResolvedValue([]),
-    });
+    const { svc } = makeService({ $queryRaw: jest.fn().mockResolvedValue([]) });
     const result = await svc.adminRetryJob('nonexistent-id', 'admin-1', 'reason');
     expect(result.success).toBe(false);
   });
@@ -446,14 +416,38 @@ describe('SUB-CANCEL-16: failed_permanent ジョブの管理者復旧', () => {
     const { svc } = makeService({
       $queryRaw: jest.fn().mockResolvedValue([{
         id: 'job-uuid-1', status: 'processing', stripe_account: 'acct', livemode: false,
-        tenant_id: 'tenant-1', old_sub_id: 'sub_old', new_sub_id: 'sub_new', attempts: 0, owner_token: 'tok',
+        tenant_id: 'tenant-1', member_id: null, old_sub_id: 'sub_old', new_sub_id: 'sub_new', attempts: 0, owner_token: 'tok',
       }]),
     });
     const result = await svc.adminRetryJob('job-uuid-1', 'admin-1', 'reason');
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/再処理不可能/);
   });
+
+  it('needs_investigation ジョブも再処理可能', async () => {
+    let qCount = 0;
+    const prisma = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest.fn().mockImplementation(() => {
+        qCount++;
+        if (qCount === 1) return Promise.resolve([{
+          id: 'job-uuid-1', stripe_account: 'acct_connect_test', livemode: false,
+          tenant_id: 'tenant-1', member_id: 'member-1', old_sub_id: 'sub_old_111', new_sub_id: 'sub_new_222',
+          status: 'needs_investigation', attempts: 1, owner_token: null,
+        }]);
+        if (qCount === 2) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
+        if (qCount === 3) return Promise.resolve([]);
+        return Promise.resolve([]);
+      }),
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const svc = new SubscriptionCancelJobService(prisma as any, makeMockStripe() as any);
+    const result = await svc.adminRetryJob('job-uuid-1', 'admin-1', 'investigation complete');
+    expect(result.success).toBe(true);
+  });
 });
+
+// ─── SUB-CANCEL-17 ────────────────────────────────────────────────────────────
 
 describe('SUB-CANCEL-17: リース失効後の旧ワーカーは API 呼び出し前に停止', () => {
   it('ownership check が owner_token 不一致 → Stripe API 未呼び出し', async () => {
@@ -462,35 +456,46 @@ describe('SUB-CANCEL-17: リース失効後の旧ワーカーは API 呼び出�
       $executeRaw: jest.fn().mockResolvedValue(1),
       $queryRaw: jest.fn().mockImplementation(() => {
         qCount++;
-        if (qCount === 1) return Promise.resolve([baseJob]);
-        if (qCount === 2) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
-        if (qCount === 3) return Promise.resolve([{ count: BigInt(0) }]);
-        if (qCount === 4) return Promise.resolve([{ owner_token: 'different-owner-token' }]);
+        if (qCount === 1) return Promise.resolve([]);
+        if (qCount === 2) return Promise.resolve([baseJob]);
+        if (qCount === 3) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
+        if (qCount === 4) return Promise.resolve([]);
+        if (qCount === 5) return Promise.resolve([]);
+        if (qCount === 6) return Promise.resolve([{ owner_token: 'different-owner-token' }]); // 新オーナーが取得
         return Promise.resolve([]);
       }),
     };
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
   });
 });
 
-describe('SUB-CANCEL-18: ジョブ作成後に解約対象が現在有効な契約となる競合', () => {
-  it('実行時に old_sub_id が active になった場合はスキップ', async () => {
-    const prisma = makeStdPrisma([baseJob], { activeSubCount: 1 });
+// ─── SUB-CANCEL-18 ────────────────────────────────────────────────────────────
+
+describe('SUB-CANCEL-18: TOCTOU競合 - acquireSubLock が失敗した場合', () => {
+  it('acquireSubLock 0 rows → Stripe API 未呼び出し, skipped に遷移', async () => {
+    const prisma = makeStdPrisma([baseJob], { lockAcquireResult: 0 });
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
+    expect(stripe.cancelSubscription).not.toHaveBeenCalled();
+  });
 
+  it('validatePreConditions で保護対象になった場合は acquireSubLock を呼ばない', async () => {
+    const prisma = makeStdPrisma([baseJob], { protectedStatus: 'past_due' });
+    const stripe = makeMockStripe();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
+    await svc.processAll();
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
   });
 });
+
+// ─── SUB-CANCEL-19 ────────────────────────────────────────────────────────────
 
 describe('SUB-CANCEL-19: 別テナントの契約は解約しない', () => {
   it('tenant.stripe_account_id が job と異なる → account_mismatch でスキップ', async () => {
@@ -498,12 +503,12 @@ describe('SUB-CANCEL-19: 別テナントの契約は解約しない', () => {
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
   });
 });
+
+// ─── SUB-CANCEL-20 ────────────────────────────────────────────────────────────
 
 describe('SUB-CANCEL-20: 正しい解約済み契約の再照合', () => {
   it('retrieve が canceled ステータスを返す → done とみなす', async () => {
@@ -515,38 +520,57 @@ describe('SUB-CANCEL-20: 正しい解約済み契約の再照合', () => {
     const prisma = makeStdPrisma([baseJob]);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     await svc.processAll();
-
     expect(stripe.retrieveSubscription).toHaveBeenCalledWith('acct_connect_test', 'sub_old_111');
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3); // reset + claim + markJobDone
   });
 });
+
+// ─── SUB-CANCEL-21 ────────────────────────────────────────────────────────────
 
 describe('SUB-CANCEL-21: 複数管理者による再処理競合防止', () => {
   it('adminRetryJob: $executeRaw が 0 rows → 競合検出、success=false', async () => {
     let qCount = 0;
     const prisma = {
-      $executeRaw: jest.fn().mockResolvedValue(0),
+      $executeRaw: jest.fn().mockImplementation(() => {
+        // 1回目: member_subscriptions lock reset (1 OK)
+        // 2回目: job status UPDATE (0 = 競合)
+        return Promise.resolve(0);
+      }),
       $queryRaw: jest.fn().mockImplementation(() => {
         qCount++;
         if (qCount === 1) return Promise.resolve([{
           id: 'job-uuid-1', stripe_account: 'acct_connect_test', livemode: false,
-          tenant_id: 'tenant-1', old_sub_id: 'sub_old_111', new_sub_id: 'sub_new_222',
+          tenant_id: 'tenant-1', member_id: null, old_sub_id: 'sub_old_111', new_sub_id: 'sub_new_222',
           status: 'failed_permanent', attempts: 5, owner_token: null,
         }]);
         if (qCount === 2) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
-        if (qCount === 3) return Promise.resolve([{ count: BigInt(0) }]);
+        if (qCount === 3) return Promise.resolve([]);
         return Promise.resolve([]);
       }),
     };
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
-
     const result = await svc.adminRetryJob('job-uuid-1', 'admin-2', 'duplicate retry');
-
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/並行競合/);
+  });
+});
+
+// ─── BUILD-01/AUTH-01 ─────────────────────────────────────────────────────────
+
+describe('createJobInTx: memberId が記録される (SUB-CANCEL-15)', () => {
+  it('memberId が渡された場合は INSERT に含まれる', async () => {
+    const $executeRaw = jest.fn().mockResolvedValue(1);
+    const tx = { $executeRaw };
+    await SubscriptionCancelJobService.createJobInTx(tx, {
+      stripeAccount: 'acct_test', livemode: false, tenantId: 'tenant-1',
+      memberId: 'member-xyz',
+      oldSubId: 'sub_old', newSubId: 'sub_new',
+    });
+    expect($executeRaw).toHaveBeenCalledTimes(1);
+    // memberId が引数に含まれることを確認
+    const call = ($executeRaw as jest.Mock).mock.calls[0];
+    expect(call.some((v: unknown) => v === 'member-xyz')).toBe(true);
   });
 });

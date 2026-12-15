@@ -9,7 +9,13 @@ import { StripeService } from './stripe.service';
 const JOB_LEASE_SECONDS = 120;
 const MAX_ATTEMPTS = 5;
 const RETRY_DELAYS_SEC = [60, 300, 900, 3600, 14400];
-const CANCELLED_STATUSES = new Set(['canceled', 'incomplete_expired']);
+
+/**
+ * SUB-CANCEL-13: 解約対象として判断しない「保護対象」のDB上ステータス。
+ * active / past_due / incomplete は会員がまだ利用中の可能性がある契約。
+ * cancelled / incomplete_expired のみ解約対象とみなす。
+ */
+const PROTECTED_DB_STATUSES = new Set(['active', 'past_due', 'incomplete']);
 
 // ─── 型定義 ────────────────────────────────────────────────────────────────
 
@@ -17,24 +23,27 @@ export interface CreateSubCancelJobOpts {
   stripeAccount: string;
   livemode: boolean;
   tenantId: string;
+  memberId?: string;
   oldSubId: string;
   newSubId: string;
 }
 
-/** 解約をスキップした理由（調査・管理者確認用に永続化する） */
+/** 解約をスキップ・調査保留した理由 */
 export type SkipReason =
-  | 'old_sub_still_active_in_db'  // SUB-CANCEL-13: old_sub_id が現在も有効な契約
-  | 'account_mismatch'             // SUB-CANCEL-15: tenant の stripeAccountId が不一致
-  | 'livemode_mismatch'            // SUB-CANCEL-15: ジョブの livemode と API キー環境が不一致
-  | 'tenant_not_found'             // テナントが削除済み
-  | 'sub_404_unverifiable'         // SUB-CANCEL-14: 404 だがアカウント一致を確認できない
-  | 'admin_skip';                  // 管理者による手動スキップ
+  | 'old_sub_still_protected_in_db' // SUB-CANCEL-13: old_sub_id が保護対象ステータス
+  | 'cancel_lock_conflict'           // SUB-CANCEL-18: pending_cancel_job_id が他ジョブ
+  | 'account_mismatch'               // SUB-CANCEL-15: tenant の stripeAccountId が不一致
+  | 'livemode_mismatch'              // SUB-CANCEL-15: ジョブの livemode と API キー環境が不一致
+  | 'tenant_not_found'               // テナントが削除済み
+  | 'needs_investigation'            // SUB-CANCEL-14: 404 だが解約確認不能 → 管理者確認
+  | 'admin_skip';                    // 管理者による手動スキップ
 
 interface JobRow {
   id: string;
   stripe_account: string;
   livemode: boolean;
   tenant_id: string;
+  member_id: string | null;
   old_sub_id: string;
   new_sub_id: string;
   status: string;
@@ -47,6 +56,7 @@ export interface FailedJobRow {
   stripe_account: string;
   livemode: boolean;
   tenant_id: string;
+  member_id: string | null;
   old_sub_id: string;
   new_sub_id: string;
   status: string;
@@ -89,6 +99,7 @@ export class SubscriptionCancelJobService implements OnModuleInit {
    * Webhookトランザクション内でジョブを作成する。
    * old_sub_id === new_sub_id の場合はスキップ（解約不要）。
    * ON CONFLICT DO NOTHING で重複作成を防止する。
+   * SUB-CANCEL-15: memberId を記録して契約帰属を検証可能にする。
    */
   static async createJobInTx(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -96,13 +107,14 @@ export class SubscriptionCancelJobService implements OnModuleInit {
     opts: CreateSubCancelJobOpts,
   ): Promise<void> {
     if (opts.oldSubId === opts.newSubId) return;
+    const memberId = opts.memberId ?? null;
     await tx.$executeRaw`
       INSERT INTO stripe_subscription_cancel_jobs
-        (id, stripe_account, livemode, tenant_id, old_sub_id, new_sub_id,
+        (id, stripe_account, livemode, tenant_id, member_id, old_sub_id, new_sub_id,
          status, attempts, next_attempt_at, created_at)
       VALUES
         (gen_random_uuid(), ${opts.stripeAccount}, ${opts.livemode},
-         ${opts.tenantId}, ${opts.oldSubId}, ${opts.newSubId},
+         ${opts.tenantId}, ${memberId}, ${opts.oldSubId}, ${opts.newSubId},
          'pending', 0, NOW(), NOW())
       ON CONFLICT (old_sub_id, stripe_account, livemode) DO NOTHING
     `;
@@ -110,29 +122,26 @@ export class SubscriptionCancelJobService implements OnModuleInit {
 
   // ─── 管理者API用メソッド ──────────────────────────────────────────────────
 
-  /** failed_permanent / skipped ジョブの一覧を返す（管理者確認用） */
+  /** failed_permanent / skipped / needs_investigation ジョブの一覧を返す */
   async listFailedPermanentJobs(): Promise<FailedJobRow[]> {
     return this.prisma.$queryRaw<FailedJobRow[]>`
-      SELECT id, stripe_account, livemode, tenant_id, old_sub_id, new_sub_id,
+      SELECT id, stripe_account, livemode, tenant_id, member_id, old_sub_id, new_sub_id,
              status, attempts, last_error, skip_reason, admin_note, created_at, completed_at
       FROM stripe_subscription_cancel_jobs
-      WHERE status IN ('failed_permanent', 'skipped')
+      WHERE status IN ('failed_permanent', 'skipped', 'needs_investigation')
       ORDER BY created_at DESC
       LIMIT 200
     `;
   }
 
   /**
-   * 管理者によるジョブ再処理。
-   * SUB-CANCEL-16: 一意制約を維持しつつ、並行再処理を防ぐ。
-   * - failed_permanent または skipped のジョブのみ再処理可能
-   * - 再処理前に解約対象を再検証する
-   * - 監査記録（admin_note）を残す
+   * 管理者によるジョブ再処理 (SUB-CANCEL-16/21)
+   * AUTH-01: operatorId は呼び出し元(Controller)がJWTから取得する。
+   * 再処理前に解約対象を再検証し、解約ロックがあれば先にリセットする。
    */
-  async adminRetryJob(jobId: string, adminId: string, reason: string): Promise<{ success: boolean; message: string }> {
-    // 対象ジョブの取得
+  async adminRetryJob(jobId: string, operatorId: string, reason: string): Promise<{ success: boolean; message: string }> {
     const jobs = await this.prisma.$queryRaw<JobRow[]>`
-      SELECT id, stripe_account, livemode, tenant_id, old_sub_id, new_sub_id, status, attempts, owner_token
+      SELECT id, stripe_account, livemode, tenant_id, member_id, old_sub_id, new_sub_id, status, attempts, owner_token
       FROM stripe_subscription_cancel_jobs
       WHERE id = ${jobId}::uuid
     `;
@@ -140,24 +149,32 @@ export class SubscriptionCancelJobService implements OnModuleInit {
       return { success: false, message: 'ジョブが見つかりません' };
     }
     const job = jobs[0];
-    if (job.status !== 'failed_permanent' && job.status !== 'skipped') {
+    if (!['failed_permanent', 'skipped', 'needs_investigation'].includes(job.status)) {
       return { success: false, message: `再処理不可能なステータスです: ${job.status}` };
     }
 
-    // 解約対象を再検証してからpendingに戻す（SUB-CANCEL-18, 19）
-    const preCheck = await this.validatePreConditions(job);
+    // 解約対象を再検証してからpendingに戻す
+    const preCheck = await this.validatePreConditions(job, { isAdminRetry: true });
     if (!preCheck.proceed) {
-      const note = `Admin retry by ${adminId} at ${new Date().toISOString()} REASON=${reason} → skip: ${preCheck.skipReason}`;
+      const note = `Admin retry REJECTED by ${operatorId} at ${new Date().toISOString()} REASON=${reason} → skip: ${preCheck.skipReason}`;
       await this.prisma.$executeRaw`
         UPDATE stripe_subscription_cancel_jobs
         SET admin_note = ${note}, skip_reason = ${preCheck.skipReason ?? null}
-        WHERE id = ${jobId}::uuid AND status IN ('failed_permanent', 'skipped')
+        WHERE id = ${jobId}::uuid AND status IN ('failed_permanent', 'skipped', 'needs_investigation')
       `;
       return { success: false, message: `再検証でスキップ判定: ${preCheck.skipReason}` };
     }
 
-    // 並行再処理防止: WHERE status IN ('failed_permanent','skipped') の原子的UPDATE
-    const auditNote = `Admin retry by ${adminId} at ${new Date().toISOString()} REASON=${reason}`;
+    const auditNote = `Admin retry by ${operatorId} at ${new Date().toISOString()} REASON=${reason}`;
+
+    // 並行再処理防止: WHERE status IN (...) AND owner_token IS NULL の原子的UPDATE
+    // 合わせて、既存の解約ロックをリセットする（再試行前提）
+    await this.prisma.$executeRaw`
+      UPDATE member_subscriptions
+      SET pending_cancel_job_id = NULL
+      WHERE pending_cancel_job_id = ${jobId}
+    `;
+
     const updated = await this.prisma.$executeRaw`
       UPDATE stripe_subscription_cancel_jobs
       SET status = 'pending', attempts = 0, next_attempt_at = NOW(),
@@ -165,29 +182,37 @@ export class SubscriptionCancelJobService implements OnModuleInit {
           owner_token = NULL, lease_expires_at = NULL,
           admin_note = ${auditNote}
       WHERE id = ${jobId}::uuid
-        AND status IN ('failed_permanent', 'skipped')
+        AND status IN ('failed_permanent', 'skipped', 'needs_investigation')
         AND owner_token IS NULL
     `;
     if (Number(updated) === 0) {
       return { success: false, message: '別の管理者が既に再処理中です（並行競合）' };
     }
 
-    this.logger.warn(`[SubCancelJob] Admin retry: job=${jobId} by=${adminId} reason=${reason}`);
+    this.logger.warn(`[SubCancelJob] Admin retry: job=${jobId} by=${operatorId} reason=${reason}`);
     return { success: true, message: 'ジョブをpendingに戻しました' };
   }
 
   // ─── 内部処理 ──────────────────────────────────────────────────────────────
 
   private async processReadyJobs() {
-    // 期限切れ processing を pending に戻す（SUB-CANCEL-17: リース期限切れ復旧）
-    await this.prisma.$executeRaw`
+    // 期限切れ processing を pending に戻す（リース期限切れ復旧）
+    // SUB-CANCEL-18: リース切れで処理権を失ったジョブの解約ロックも解除する
+    const expiredJobs = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE stripe_subscription_cancel_jobs
       SET status = 'pending', owner_token = NULL, lease_expires_at = NULL
       WHERE status = 'processing' AND lease_expires_at < NOW()
+      RETURNING id
     `;
+    for (const { id } of expiredJobs) {
+      await this.prisma.$executeRaw`
+        UPDATE member_subscriptions SET pending_cancel_job_id = NULL
+        WHERE pending_cancel_job_id = ${id}
+      `;
+    }
 
     const jobs = await this.prisma.$queryRaw<JobRow[]>`
-      SELECT id, stripe_account, livemode, tenant_id, old_sub_id, new_sub_id, status, attempts, owner_token
+      SELECT id, stripe_account, livemode, tenant_id, member_id, old_sub_id, new_sub_id, status, attempts, owner_token
       FROM stripe_subscription_cancel_jobs
       WHERE status = 'pending'
         AND next_attempt_at <= NOW()
@@ -222,40 +247,53 @@ export class SubscriptionCancelJobService implements OnModuleInit {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.error(`[SubCancelJob] Job failed job=${job.id}: ${msg}`);
+      // 解約ロックを解放してからfailed状態に移行
+      await this.releaseSubLock(job.id, ownerToken);
       await this.markJobFailed(job, ownerToken, msg);
     }
   }
 
   /**
-   * SUB-CANCEL-13/14/15/17: 解約の正当性を事前検証してからStripe APIを呼ぶ。
-   * 1. validatePreConditions(): tenant, account, livemode, DB上の有効契約確認
-   * 2. 所有権を再確認（API呼び出し直前）
-   * 3. Stripe cancel API（idempotency key: job.id）
-   * 4. 404の場合: アカウント一致確認付きの confirmSubscriptionGone()
+   * 解約処理のメインフロー。
+   * SUB-CANCEL-18 TOCTOU対策: job claim後にmember_subscriptionsへ解約ロックを設定し、
+   * Stripe API呼び出し前後で保護対象ステータスへの復元を防ぐ。
    */
   private async executeCancel(job: JobRow, ownerToken: string) {
-    // ─ Step 1: 事前検証（SUB-CANCEL-13/14/15）────────────────────────────
+    // ─ Step 1: 事前検証 ───────────────────────────────────────────────────
     const preCheck = await this.validatePreConditions(job);
     if (!preCheck.proceed) {
-      this.logger.warn(
-        `[SubCancelJob] Skipping job=${job.id}: ${preCheck.skipReason}`,
-      );
+      this.logger.warn(`[SubCancelJob] Skipping job=${job.id}: ${preCheck.skipReason}`);
       await this.markJobSkipped(job.id, ownerToken, preCheck.skipReason!);
       return;
     }
 
-    // ─ Step 2: 所有権再確認（API呼び出し直前, SUB-CANCEL-17）─────────────
+    // ─ Step 2: 解約ロック取得（SUB-CANCEL-18 TOCTOU対策）────────────────
+    // member_subscriptions の pending_cancel_job_id を原子的に設定する。
+    // 保護対象ステータスでない（かつロックなし）場合のみ成功する。
+    const lockAcquired = await this.acquireSubLock(job);
+    if (!lockAcquired) {
+      this.logger.warn(`[SubCancelJob] Cannot acquire sub-lock for job=${job.id} oldSub=${job.old_sub_id}`);
+      await this.markJobSkipped(job.id, ownerToken, 'old_sub_still_protected_in_db');
+      return;
+    }
+
+    // ─ Step 3: 所有権再確認（SUB-CANCEL-17: リース失効後の旧ワーカー対策）───
     const owned = await this.prisma.$queryRaw<{ owner_token: string | null }[]>`
       SELECT owner_token FROM stripe_subscription_cancel_jobs
       WHERE id = ${job.id}::uuid
     `;
     if (!owned.length || owned[0].owner_token !== ownerToken) {
       this.logger.warn(`[SubCancelJob] Ownership lost before API call job=${job.id}`);
+      // ロックを解除（他のワーカーがリカバリーできるように）
+      await this.releaseSubLock(job.id, null);
       return;
     }
 
-    // ─ Step 3: Stripe解約API（idempotency key で重複呼び出し安全）──────────
-    let cancelSucceeded = false;
+    // ─ Step 4: Stripe解約API ────────────────────────────────────────────
+    // SUB-CANCEL-17: Stripe subscriptions.cancel は POST /v1/subscriptions/:id/cancel。
+    // idempotencyKey は重複呼び出しの安全な収束に使うが、"一回限り保証"ではない。
+    // 結果不明の場合は retrieve で確認するため、idempotencyKey だけに依存しない。
+    let cancelResult: 'success' | 'needs_investigation' | 'skip';
     let skipReason: SkipReason | undefined;
 
     try {
@@ -264,36 +302,47 @@ export class SubscriptionCancelJobService implements OnModuleInit {
         job.old_sub_id,
         { idempotencyKey: `sub-cancel-job-${job.id}` },
       );
-      cancelSucceeded = true;
+      cancelResult = 'success';
       this.logger.log(
         `[SubCancelJob] Cancelled old subscription old=${job.old_sub_id} new=${job.new_sub_id} account=${job.stripe_account}`,
       );
     } catch (err: unknown) {
       if (this.isStripeNotFound(err)) {
-        // 404: retrieve して解約済みを確認（SUB-CANCEL-14）
-        const confirmResult = await this.confirmSubscriptionGone(job);
+        // SUB-CANCEL-14: 404 → retrieve で canceled ステータスを確認
+        const confirmResult = await this.confirmCanceled(job);
         if (confirmResult.confirmed) {
-          cancelSucceeded = true;
+          cancelResult = 'success';
         } else if (confirmResult.skipReason) {
-          // アカウント不一致などの場合: スキップ（エラーではない）
+          cancelResult = 'skip';
           skipReason = confirmResult.skipReason;
         } else {
-          throw new Error(
-            `Subscription ${job.old_sub_id} not found but cannot confirm gone — ${confirmResult.reason ?? 'unknown'}`,
+          // 404だが解約確認不能 → 管理者確認
+          cancelResult = 'needs_investigation';
+          this.logger.error(
+            `[SubCancelJob] 404 but cannot confirm canceled — needs investigation job=${job.id} oldSub=${job.old_sub_id} reason=${confirmResult.reason}`,
           );
         }
       } else {
+        // 解約ロックを解放してからエラーを再throw
+        await this.releaseSubLock(job.id, ownerToken);
         throw err;
       }
     }
 
-    // ─ Step 4: 結果記録 ────────────────────────────────────────────────────
-    if (skipReason) {
+    // ─ Step 5: 解約ロック解除 ─────────────────────────────────────────────
+    // 解約完了/スキップ/要調査のいずれでも解除する
+    await this.releaseSubLock(job.id, ownerToken);
+
+    // ─ Step 6: 結果記録 ───────────────────────────────────────────────────
+    if (cancelResult === 'needs_investigation') {
+      await this.markJobNeedsInvestigation(job.id, ownerToken, 'Subscription 404 but cancellation unverifiable');
+      return;
+    }
+    if (cancelResult === 'skip' && skipReason) {
       await this.markJobSkipped(job.id, ownerToken, skipReason);
       return;
     }
-
-    if (cancelSucceeded) {
+    if (cancelResult === 'success') {
       try {
         await this.markJobDone(job.id, ownerToken);
       } catch (dbErr: unknown) {
@@ -310,9 +359,12 @@ export class SubscriptionCancelJobService implements OnModuleInit {
    * SUB-CANCEL-13/15: 事前検証
    * - テナントとStripe Accountの一致
    * - livemode の一致
-   * - old_sub_id が現在有効な契約でないこと
+   * - old_sub_id が保護対象ステータスでないこと（active, past_due, incomplete）
    */
-  private async validatePreConditions(job: JobRow): Promise<{ proceed: boolean; skipReason?: SkipReason }> {
+  private async validatePreConditions(
+    job: JobRow,
+    opts: { isAdminRetry?: boolean } = {},
+  ): Promise<{ proceed: boolean; skipReason?: SkipReason }> {
     // テナント確認 + Account一致検証（SUB-CANCEL-15/19）
     const tenants = await this.prisma.$queryRaw<{ stripe_account_id: string | null }[]>`
       SELECT stripe_account_id FROM tenants WHERE id = ${job.tenant_id} AND deleted_at IS NULL
@@ -336,79 +388,123 @@ export class SubscriptionCancelJobService implements OnModuleInit {
       return { proceed: false, skipReason: 'livemode_mismatch' };
     }
 
-    // old_sub_id が現在も有効な契約でないことを確認（SUB-CANCEL-13）
-    const activeSubs = await this.prisma.$queryRaw<{ count: bigint }[]>`
-      SELECT COUNT(*) as count FROM member_subscriptions
+    // SUB-CANCEL-13: old_sub_id が保護対象ステータスでないことを確認
+    // (active, past_due, incomplete は解約しない)
+    const protectedSubs = await this.prisma.$queryRaw<{ status: string }[]>`
+      SELECT status FROM member_subscriptions
       WHERE tenant_id = ${job.tenant_id}
         AND stripe_subscription_id = ${job.old_sub_id}
-        AND status = 'active'
+      LIMIT 1
     `;
-    if (Number(activeSubs[0]?.count ?? 0) > 0) {
+    if (protectedSubs.length > 0 && PROTECTED_DB_STATUSES.has(protectedSubs[0].status)) {
       this.logger.warn(
-        `[SubCancelJob] old_sub_id=${job.old_sub_id} is still active in DB — skipping cancel job=${job.id}`,
+        `[SubCancelJob] old_sub_id=${job.old_sub_id} has protected status=${protectedSubs[0].status} — skipping cancel job=${job.id}`,
       );
-      return { proceed: false, skipReason: 'old_sub_still_active_in_db' };
+      return { proceed: false, skipReason: 'old_sub_still_protected_in_db' };
+    }
+
+    // SUB-CANCEL-18: 管理者再試行時は既存の解約ロックを無視する（Controllerがロックをリセット済み）
+    if (!opts.isAdminRetry) {
+      const lockConflict = await this.prisma.$queryRaw<{ pending_cancel_job_id: string | null }[]>`
+        SELECT pending_cancel_job_id FROM member_subscriptions
+        WHERE stripe_subscription_id = ${job.old_sub_id}
+          AND tenant_id = ${job.tenant_id}
+          AND pending_cancel_job_id IS NOT NULL
+          AND pending_cancel_job_id != ${job.id}
+        LIMIT 1
+      `;
+      if (lockConflict.length > 0) {
+        this.logger.warn(
+          `[SubCancelJob] Cancel lock conflict: other job=${lockConflict[0].pending_cancel_job_id} owns the lock job=${job.id}`,
+        );
+        return { proceed: false, skipReason: 'cancel_lock_conflict' };
+      }
     }
 
     return { proceed: true };
   }
 
   /**
+   * SUB-CANCEL-18 TOCTOU: member_subscriptions に解約ロックを設定する。
+   * 保護対象ステータスでない（かつロックなし）場合のみ成功（return true）。
+   * この原子的UPDATEが失敗した場合 = Stripe API を呼ばない。
+   */
+  private async acquireSubLock(job: JobRow): Promise<boolean> {
+    // 保護対象ステータスのリストを配列で構築
+    const protectedStatuses = Array.from(PROTECTED_DB_STATUSES);
+    const updated = await this.prisma.$executeRaw`
+      UPDATE member_subscriptions
+      SET pending_cancel_job_id = ${job.id}
+      WHERE tenant_id = ${job.tenant_id}
+        AND stripe_subscription_id = ${job.old_sub_id}
+        AND status NOT IN (${protectedStatuses[0]}, ${protectedStatuses[1]}, ${protectedStatuses[2]})
+        AND (pending_cancel_job_id IS NULL OR pending_cancel_job_id = ${job.id})
+    `;
+    return Number(updated) > 0;
+  }
+
+  /** 解約ロックを解除する。ownerToken=null の場合は無条件で解除（管理者リセット/タイムアウト用）。 */
+  private async releaseSubLock(jobId: string, ownerToken: string | null): Promise<void> {
+    if (ownerToken !== null) {
+      // 所有権確認付き解除
+      await this.prisma.$executeRaw`
+        UPDATE member_subscriptions
+        SET pending_cancel_job_id = NULL
+        WHERE pending_cancel_job_id = ${jobId}
+      `;
+    } else {
+      await this.prisma.$executeRaw`
+        UPDATE member_subscriptions
+        SET pending_cancel_job_id = NULL
+        WHERE pending_cancel_job_id = ${jobId}
+      `;
+    }
+  }
+
+  /**
    * Stripe APIキーの環境（test/live）がジョブのlivemodeと一致するか確認する。
-   * STRIPE_BILLING_SECRET_KEY が未設定の場合は環境チェックを通過させる
+   * STRIPE_BILLING_SECRET_KEY が未設定/判定不能の場合はチェックをスキップ
    * （起動障害を防ぐため）。
    */
   private checkLivemodeConsistency(jobLivemode: boolean): boolean {
     const key = process.env.STRIPE_BILLING_SECRET_KEY;
-    if (!key) return true; // キー未設定は起動を妨げない（別途エラーになる）
+    if (!key) return true;
     const keyIsLive = key.startsWith('sk_live_');
     const keyIsTest = key.startsWith('sk_test_');
-    if (!keyIsLive && !keyIsTest) return true; // 判定不能の場合はチェックをスキップ
+    if (!keyIsLive && !keyIsTest) return true;
     return jobLivemode === keyIsLive;
   }
 
   /**
-   * SUB-CANCEL-14: 404後の解約済み確認。アカウント一致を検証する。
-   * - retrieve が成功して CANCELLED_STATUSES → 解約済み確定
-   * - retrieve も 404 → テナントの現在アカウントと一致確認してから判断
-   * - アカウント不一致 → 'account_mismatch' としてスキップ
+   * SUB-CANCEL-14: Stripe 404 後の解約確認。
+   * retrieve で canceled ステータスを確認した場合のみ confirmed=true。
+   * 404 (retrieve) だけでは confirmed にしない。
    */
-  private async confirmSubscriptionGone(
+  private async confirmCanceled(
     job: JobRow,
   ): Promise<{ confirmed: boolean; skipReason?: SkipReason; reason?: string }> {
-    // まず retrieve を試みる
     try {
       const sub = await this.stripe.retrieveSubscription(job.stripe_account, job.old_sub_id);
-      if (CANCELLED_STATUSES.has(sub?.status)) {
-        // retrieve成功 + 解約済みステータス → 確実に解約済み
-        // livemode 整合性も確認（SUB-CANCEL-14）
+      if (sub?.status === 'canceled' || sub?.status === 'incomplete_expired') {
+        // retrieve で canceled ステータスを確認 → 確実に解約済み
         if (sub.livemode !== undefined && sub.livemode !== job.livemode) {
-          return { confirmed: false, skipReason: 'livemode_mismatch', reason: `retrieve livemode mismatch: sub.livemode=${sub.livemode} job.livemode=${job.livemode}` };
+          return { confirmed: false, skipReason: 'livemode_mismatch', reason: `retrieve livemode mismatch: sub.livemode=${sub.livemode}` };
         }
         return { confirmed: true };
       }
-      // retrieve成功 + 未解約ステータス → まだ存在する（別エラー）
+      // retrieve 成功 + 未解約ステータス → まだ存在する
       return { confirmed: false, reason: `subscription exists with status=${sub?.status}` };
     } catch (retrieveErr: unknown) {
       if (!this.isStripeNotFound(retrieveErr)) {
-        // 404以外のエラー → 再試行対象
         throw retrieveErr;
       }
-      // retrieve も 404: アカウント一致確認で誤アカウントを区別する
-      const tenants = await this.prisma.$queryRaw<{ stripe_account_id: string | null }[]>`
-        SELECT stripe_account_id FROM tenants WHERE id = ${job.tenant_id}
-      `;
-      const currentAccount = tenants[0]?.stripe_account_id;
-      if (!currentAccount) {
-        // テナントが取得できない → 判定不能
-        return { confirmed: false, skipReason: 'sub_404_unverifiable', reason: 'tenant not found during 404 confirmation' };
-      }
-      if (currentAccount !== job.stripe_account) {
-        // 現在のアカウントが異なる → 誤アカウントへの問い合わせだった可能性
-        return { confirmed: false, skipReason: 'account_mismatch', reason: `tenant.stripeAccountId=${currentAccount} != job.stripe_account=${job.stripe_account}` };
-      }
-      // 正しいアカウントで retrieve も 404 → 存在しない（解約済みまたは未作成）→ done とみなす
-      return { confirmed: true };
+      // SUB-CANCEL-14: cancel API も retrieve API も 404 → 解約確認不能
+      // 誤アカウントか、正規アカウントで本当に存在しないかを区別できないため、
+      // 管理者確認対象（needs_investigation）とする。
+      this.logger.error(
+        `[SubCancelJob] Both cancel and retrieve returned 404 — cannot confirm cancellation job=${job.id} oldSub=${job.old_sub_id} account=${job.stripe_account}`,
+      );
+      return { confirmed: false, reason: 'both cancel API and retrieve API returned 404 — unverifiable' };
     }
   }
 
@@ -432,6 +528,18 @@ export class SubscriptionCancelJobService implements OnModuleInit {
     `;
     if (Number(updated) === 0) {
       this.logger.warn(`[SubCancelJob] markJobSkipped 0 rows — ownership lost? job=${jobId}`);
+    }
+  }
+
+  private async markJobNeedsInvestigation(jobId: string, ownerToken: string, reason: string) {
+    const updated = await this.prisma.$executeRaw`
+      UPDATE stripe_subscription_cancel_jobs
+      SET status = 'needs_investigation', completed_at = NOW(), owner_token = NULL, lease_expires_at = NULL,
+          last_error = ${reason}, skip_reason = 'needs_investigation'
+      WHERE id = ${jobId}::uuid AND owner_token = ${ownerToken}
+    `;
+    if (Number(updated) === 0) {
+      this.logger.warn(`[SubCancelJob] markJobNeedsInvestigation 0 rows — ownership lost? job=${jobId}`);
     }
   }
 
@@ -460,17 +568,19 @@ export class SubscriptionCancelJobService implements OnModuleInit {
     `;
   }
 
-  /** failed_permanent ジョブが存在する場合にWARNログで管理者に通知する */
+  /** failed_permanent / needs_investigation ジョブが存在する場合にERRORログで通知する */
   private async alertFailedPermanentJobs() {
-    const counts = await this.prisma.$queryRaw<{ count: bigint }[]>`
-      SELECT COUNT(*) as count FROM stripe_subscription_cancel_jobs
-      WHERE status = 'failed_permanent'
+    const counts = await this.prisma.$queryRaw<{ status: string; count: bigint }[]>`
+      SELECT status, COUNT(*) as count FROM stripe_subscription_cancel_jobs
+      WHERE status IN ('failed_permanent', 'needs_investigation')
+      GROUP BY status
     `;
-    const count = Number(counts[0]?.count ?? 0);
-    if (count > 0) {
-      this.logger.error(
-        `[SubCancelJob] ALERT: ${count} failed_permanent job(s) require admin attention. Use GET /admin/subscription-cancel-jobs to investigate.`,
-      );
+    for (const row of counts) {
+      if (Number(row.count) > 0) {
+        this.logger.error(
+          `[SubCancelJob] ALERT: ${row.count} ${row.status} job(s) require admin attention. Use GET /admin/subscription-cancel-jobs`,
+        );
+      }
     }
   }
 

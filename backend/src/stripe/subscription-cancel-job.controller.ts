@@ -1,26 +1,41 @@
-import { Controller, Get, Post, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, UseGuards, Req } from '@nestjs/common';
+import { Request } from 'express';
 import { SubscriptionCancelJobService } from './subscription-cancel-job.service';
-import { SuperAdminGuard } from '../auth/superadmin.guard';
+import { SuperadminGuard } from '../auth/superadmin.guard';
 
 interface AdminRetryBody {
-  adminId: string;
   reason: string;
 }
 
+interface JwtUser {
+  accountId?: string;
+  tenantId?: string;
+  isSuperadmin?: boolean;
+}
+
 @Controller('admin/subscription-cancel-jobs')
-@UseGuards(SuperAdminGuard)
+@UseGuards(SuperadminGuard)
 export class SubscriptionCancelJobController {
   constructor(private readonly svc: SubscriptionCancelJobService) {}
 
-  /** failed_permanent / skipped ジョブの一覧取得 (SUB-CANCEL-16) */
+  /** failed_permanent / skipped / needs_investigation ジョブの一覧取得 (SUB-CANCEL-16) */
   @Get()
   async list() {
     return this.svc.listFailedPermanentJobs();
   }
 
-  /** 管理者による手動再処理 (SUB-CANCEL-16/21) */
+  /**
+   * 管理者による手動再処理 (SUB-CANCEL-16/21)
+   * AUTH-01: adminId はリクエスト本文ではなく JWT ペイロードから取得する
+   */
   @Post(':id/retry')
-  async retry(@Param('id') id: string, @Body() body: AdminRetryBody) {
-    return this.svc.adminRetryJob(id, body.adminId ?? 'unknown', body.reason ?? '');
+  async retry(
+    @Param('id') id: string,
+    @Body() body: AdminRetryBody,
+    @Req() req: Request & { user: JwtUser },
+  ) {
+    // 認証済みJWTから操作者IDを取得（AUTH-01: 本文のadminIdを使わない）
+    const operatorId = req.user?.accountId ?? req.user?.tenantId ?? 'unknown';
+    return this.svc.adminRetryJob(id, operatorId, body.reason ?? '');
   }
 }
