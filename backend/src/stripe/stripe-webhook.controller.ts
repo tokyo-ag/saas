@@ -628,6 +628,7 @@ export class StripeWebhookController {
             await this.recordPaymentDispute(tx, {
               webhookEventId: event.id,
               stripeAccount: accountId,
+              livemode: event.livemode,
               reservationId,
               expectedAmount: verifyResult.expectedAmount,
               actualAmount: session.amount_total ?? null,
@@ -882,6 +883,7 @@ export class StripeWebhookController {
           await this.recordPaymentDispute(tx, {
             webhookEventId: event.id,
             stripeAccount: accountId,
+            livemode: event.livemode,
             reservationId,
             expectedAmount: verifyResult.expectedAmount,
             actualAmount: session.amount_total ?? null,
@@ -1220,6 +1222,7 @@ export class StripeWebhookController {
           await this.recordPaymentDispute(tx, {
             webhookEventId: event.id,
             stripeAccount: `tenant:${tenantId}`,
+            livemode: event.livemode,
             reservationId,
             expectedAmount: verifyResult.expectedAmount,
             actualAmount: session.amount_total ?? null,
@@ -1310,6 +1313,7 @@ export class StripeWebhookController {
   private async recordPaymentDispute(prisma: any, opts: {
     webhookEventId: string;
     stripeAccount: string;
+    livemode: boolean;
     reservationId?: string;
     expectedAmount?: number | null;
     actualAmount?: number | null;
@@ -1321,25 +1325,24 @@ export class StripeWebhookController {
   }): Promise<void> {
     // 個人情報を除いた最小限の監査フィールドのみ保存
     const safeAudit = opts.auditFields ? JSON.stringify(opts.auditFields) : null;
-    try {
-      await prisma.$executeRaw`
-        INSERT INTO stripe_payment_disputes
-          (webhook_event_id, stripe_account, reservation_id, expected_amount, actual_amount,
-           currency, stripe_session_id, tenant_id, mismatch_reason, raw_session, created_at)
-        VALUES
-          (${opts.webhookEventId}, ${opts.stripeAccount},
-           ${opts.reservationId ? opts.reservationId : null}::uuid,
-           ${opts.expectedAmount ?? null}, ${opts.actualAmount ?? null},
-           ${opts.currency ?? null}, ${opts.stripeSessionId ?? null},
-           ${opts.tenantId ?? null}, ${opts.mismatchReason},
-           ${safeAudit}::jsonb,
-           NOW())
-        ON CONFLICT (webhook_event_id, stripe_account) DO NOTHING
-      `;
-    } catch (err) {
-      // 記録失敗は決済処理に影響させない
-      this.logger.error('[PaymentDispute] Failed to record dispute', err);
-    }
+    // try/catch は意図的に設けない。
+    // DB障害時は上位のWebhookトランザクションが失敗し、Stripeへ500を返して再送させる。
+    // ON CONFLICT DO NOTHING: 同一イベントの再処理で監査記録が重複増殖しない。
+    // livemode を含む制約でtest/live分離を保証する。
+    await prisma.$executeRaw`
+      INSERT INTO stripe_payment_disputes
+        (webhook_event_id, stripe_account, livemode, reservation_id, expected_amount, actual_amount,
+         currency, stripe_session_id, tenant_id, mismatch_reason, raw_session, created_at)
+      VALUES
+        (${opts.webhookEventId}, ${opts.stripeAccount}, ${opts.livemode},
+         ${opts.reservationId ? opts.reservationId : null}::uuid,
+         ${opts.expectedAmount ?? null}, ${opts.actualAmount ?? null},
+         ${opts.currency ?? null}, ${opts.stripeSessionId ?? null},
+         ${opts.tenantId ?? null}, ${opts.mismatchReason},
+         ${safeAudit}::jsonb,
+         NOW())
+      ON CONFLICT (webhook_event_id, stripe_account, livemode) DO NOTHING
+    `;
   }
 
   private async sendPaymentNotifyIfEnabled(

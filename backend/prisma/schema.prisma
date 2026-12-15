@@ -1070,6 +1070,7 @@ model StripePaymentDispute {
   id              String   @id @default(uuid())
   webhookEventId  String   @map("webhook_event_id") @db.VarChar(100)
   stripeAccount   String   @map("stripe_account") @db.VarChar(100)
+  livemode        Boolean  @default(false)
   reservationId   String?  @map("reservation_id") @db.Uuid
   expectedAmount  Int?     @map("expected_amount")
   actualAmount    Int?     @map("actual_amount")
@@ -1080,6 +1081,7 @@ model StripePaymentDispute {
   rawSession      Json?    @map("raw_session")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
 
+  @@unique([webhookEventId, stripeAccount, livemode])
   @@index([reservationId])
   @@index([createdAt(sort: Desc)])
   @@map("stripe_payment_disputes")
