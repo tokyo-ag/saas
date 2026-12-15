@@ -1,8 +1,8 @@
-# STRIPE_AUDIT_HANDOFF.md
+﻿# STRIPE_AUDIT_HANDOFF.md
 # COMIU Stripe決済基盤 — Claude開発完了・Codex独立受入待ち
 
 生成日時: 2026-12-15 (JST)
-ステータス: **Claude開発完了 / Codex独立受入待ち（Phase 3-A.3.5追加コミット: d5f252b6）**
+ステータス: **Claude自己検証済み / Codex独立受入待ち（Phase 3-A.4~3-A.8自己検証完了: 2026-12-16）**
 
 ---
 
@@ -172,6 +172,27 @@ scheduler.service.spec.ts: PASS (7/7)
 ```
 
 ---
+---
+
+## 5b. Phase 3-A.4~3-A.7 統合検証結果 (Claude自己検証: 2026-12-16)
+
+DB: stripe_verify_db (comiu_stripe_audit_db, port 5435) / 実PostgreSQL / Stripe APIモック
+
+| テスト | 結果 |
+|--------|------|
+| 3-A.4 expected_amount_null dispute INSERT | PASS |
+| 3-A.4 amount_total_null dispute INSERT | PASS |
+| 3-A.4 amount_mismatch dispute INSERT | PASS |
+| 3-A.4 livemode isolation (test/live rows) | PASS |
+| 3-A.5 dispute INSERT persists to DB | PASS |
+| 3-A.5 ON CONFLICT DO NOTHING (重複抑制) | PASS |
+| 3-A.5 unique_violation without ON CONFLICT | PASS |
+| 3-A.6 payment_notify_retry_at column exists | PASS |
+| 3-A.7 all 5 migration schema checks | PASS |
+| 3-A.7 trigger v2 INSERT+UPDATE+same-sub | PASS |
+
+計: 15/15 PASS
+
 
 ## 6. データベース環境
 
