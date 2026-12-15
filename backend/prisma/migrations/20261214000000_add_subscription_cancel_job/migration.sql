@@ -1,7 +1,6 @@
--- Stripe旧サブスクリプション解約ジョブテーブル
--- Connect更新時にWebhookトランザクション内で作成し、非同期でStripe解約APIを呼ぶ
--- Transactional Outboxパターン: 業務更新と同一トランザクション内でジョブを作成し、
--- プロセス停止後もジョブが永続化されて回収・再処理できる
+-- Stripe old-subscription cancel job table.
+-- Created inside the Webhook transaction (Transactional Outbox pattern) so the job
+-- persists even if the process crashes, and can be recovered and retried.
 
 CREATE TABLE IF NOT EXISTS stripe_subscription_cancel_jobs (
   id               UUID         NOT NULL DEFAULT gen_random_uuid(),
@@ -20,7 +19,7 @@ CREATE TABLE IF NOT EXISTS stripe_subscription_cancel_jobs (
   completed_at     TIMESTAMPTZ,
 
   PRIMARY KEY (id),
-  -- 同一解約対象へのジョブ重複作成を防止（old_sub_id + account + livemode で一意）
+  -- Prevent duplicate cancel jobs for the same old subscription.
   CONSTRAINT uq_sub_cancel_old_sub UNIQUE (old_sub_id, stripe_account, livemode)
 );
 

@@ -1,5 +1,5 @@
--- SUB-CANCEL-18 拡張: INSERTにもトリガーを適用する
--- UPDATEだけでなくINSERTでもprotected statusとcancel lockの同時設定を防ぐ
+-- SUB-CANCEL-18 extension: also apply the cancel lock trigger on INSERT.
+-- Prevents inserting a row with both a protected status and a cancel lock set.
 
 DROP TRIGGER IF EXISTS member_subscription_cancel_lock_check ON member_subscriptions;
 

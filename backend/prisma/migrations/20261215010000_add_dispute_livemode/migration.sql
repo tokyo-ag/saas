@@ -1,16 +1,15 @@
--- Phase 3-A.5: add livemode to stripe_payment_disputes + update unique constraint
--- livemode を追加してtest/live決済を分離する。
--- 旧制約 (webhook_event_id, stripe_account) は livemode を含まないため差し替える。
+-- Phase 3-A.5: add livemode to stripe_payment_disputes and update unique constraint
+-- to separate test and live payment records.
 
--- 旧制約を削除（存在しない場合は無視）
+-- Drop old 2-column constraint (does not exist on a fresh deployment).
 ALTER TABLE stripe_payment_disputes
   DROP CONSTRAINT IF EXISTS stripe_payment_disputes_event_account_key;
 
--- livemode カラムを追加（既存データは false をデフォルトとする）
+-- Add livemode column (default false for existing rows).
 ALTER TABLE stripe_payment_disputes
   ADD COLUMN IF NOT EXISTS livemode BOOLEAN NOT NULL DEFAULT FALSE;
 
--- test/live 分離を含む新しい一意制約
+-- New 3-column unique constraint including livemode.
 ALTER TABLE stripe_payment_disputes
   ADD CONSTRAINT stripe_payment_disputes_event_account_livemode_key
   UNIQUE (webhook_event_id, stripe_account, livemode);

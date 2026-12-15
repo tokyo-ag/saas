@@ -1,20 +1,14 @@
--- SUB-CANCEL-18 根本修正: DBレベルでの解約ロック強制
---
--- 解約ジョブが pending_cancel_job_id をセットした行に対して、
--- どのDB接続（ORM経由、raw SQL、管理ツール等）からも
--- 保護対象ステータス（active/past_due/incomplete）への更新を禁止するトリガー。
---
--- 解除方法: pending_cancel_job_id = NULL に同時にリセットする UPDATE は許可される。
--- 例: UPDATE member_subscriptions
---       SET status = 'active', pending_cancel_job_id = NULL
---       WHERE ...
--- これにより、管理者による手動ロック解除後の再有効化は可能。
+-- SUB-CANCEL-18: DB-level cancel lock enforcement.
+-- Prevents any DB connection (ORM, raw SQL, admin tools) from setting a protected
+-- status (active/past_due/incomplete) while pending_cancel_job_id is set.
+-- Clearing the lock in the same UPDATE (SET status=active, pending_cancel_job_id=NULL)
+-- is allowed so an admin can manually reactivate after resolving the cancel job.
 
 CREATE OR REPLACE FUNCTION enforce_cancel_lock()
 RETURNS TRIGGER AS $$
 BEGIN
-  -- pending_cancel_job_id が残ったまま保護対象ステータスへの遷移を禁止
-  -- NEW.pending_cancel_job_id IS NULL の場合（ロックを同時に解除）はOK
+  -- Block transition to protected status while cancel lock is still held.
+  -- Setting pending_cancel_job_id = NULL in the same UPDATE is OK.
   IF NEW.status IN ('active', 'past_due', 'incomplete')
      AND NEW.pending_cancel_job_id IS NOT NULL THEN
     RAISE EXCEPTION
