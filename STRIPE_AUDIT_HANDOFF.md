@@ -79,12 +79,39 @@
 | T3: payment_confirming occupies slot (not in cancel group) | PASS |
 | T4: retry schedule [5,15,30,60]min, max 4 → admin check | PASS |
 
-### Item 4: SUB-CANCEL-17/18 (LEASE-01 concurrent) 再実行
+### Item 4: SUB-CANCEL-17/18 実サービス競合試験 (LEASE-01 16件とは別)
+
+**SUB-CANCEL-17: cancelling state gate blocks stale Worker A**
 
 | テスト | 結果 |
 |--------|------|
-| stripe-webhook-concurrent 16件 | **16/16 PASS** |
-| stale_business_updates | 0 (回帰なし) |
+| setup: Worker A claims (pre-expired lease) | PASS |
+| T1: Worker B claims after lease expiry | PASS |
+| T2: Stale Worker A CANNOT transition to cancelling — 0 rows — BLOCKED | **PASS** |
+| T3: Worker B CAN transition to cancelling | PASS |
+| T4: Stale Worker A CANNOT mark done — 0 rows | PASS |
+| T5: Worker B marks done | PASS |
+
+**SUB-CANCEL-18: enforce_cancel_lock trigger (BEFORE INSERT OR UPDATE)**
+
+| テスト | 結果 |
+|--------|------|
+| T0: INSERT active WITHOUT lock -> allowed | PASS |
+| T1: Initial lock acquisition (NULL->jobId) -> allowed | PASS |
+| T2: Trigger blocked active UPDATE with lock held - P0001 | **PASS** |
+| T3: INSERT active+lock blocked - P0001 | **PASS** |
+| T4: Lock release + different subId + active -> allowed | PASS |
+
+**E-03 multi-plan同一テナント試験 (4/4 PASS)**
+
+| テスト | 結果 |
+|--------|------|
+| Q1: Same plan active -> checkout blocked (findFirst detects existing) | PASS |
+| Q2: Different plan-B within same tenant -> allowed (spec: per-plan level) | PASS |
+| Q3: plan-A advisory lock does NOT block plan-B advisory lock | PASS |
+| Q4: Incomplete prior checkout detected -> blocks new checkout | PASS |
+
+LEASE-01 concurrent試験 (16/16 PASS, stale_business_updates=0) も回帰なし確認済み
 
 ### Item 5: Build / 起動
 
