@@ -1,4 +1,49 @@
 ﻿# STRIPE_AUDIT_HANDOFF.md
+- Stripe本番API操作
+## 5b. Phase 3-A.4~3-A.8 Deep Integration Tests (Claude自己検証: 2026-12-16)
+
+DB: stripe_verify_db / 実PostgreSQL / Stripe+LINEモック
+
+### Phase 3-A.4: Checkout Session Race + Payment Confirmation
+| テスト | 結果 |
+|--------|------|
+| T1: null stripeCheckoutSessionId + amount match => reserved + paymentNotifyRetryAt | PASS |
+| T2: amount mismatch => dispute recorded, stays waiting_payment | PASS |
+| T3: session ID mismatch detected correctly | PASS |
+| T4: postTxFn recovery => scheduler finds paymentNotifyRetryAt | PASS |
+
+### Phase 3-A.5: Audit INSERT failure -> stays processing -> retry recovers
+| テスト | 結果 |
+|--------|------|
+| T1: TX failure (unique_violation) => event stays processing, no dispute saved | PASS |
+| T2: Stripe retry => dispute saved (ON CONFLICT), webhook marked done | PASS |
+
+### Phase 3-A.6: Notification loss/concurrency/recovery
+| テスト | 結果 |
+|--------|------|
+| T1: process stop => paymentNotifyRetryAt persisted => scheduler finds it | PASS |
+| T2: concurrent sends => exactly 1 claim wins (atomic updateMany) | PASS |
+| T3: DB failure before paymentNotifiedAt => scheduler retries (at-least-once) | PASS |
+| T4: after recovery, duplicate send skipped (idempotent) | PASS |
+
+### Phase 3-A.7: Migration safety with pre-existing duplicate data
+| テスト | 結果 |
+|--------|------|
+| T1: UNIQUE constraint prevents duplicate INSERT (ON CONFLICT DO NOTHING) | PASS |
+| T2: deduplication DELETE reduces 3 rows to 1 (oldest kept) | PASS |
+| T3: UNIQUE constraint blocks duplicate INSERT after migration | PASS |
+
+### Phase 3-A.8: Integration join test
+| テスト | 結果 |
+|--------|------|
+| T1: reservation + webhook committed atomically in same TX | PASS |
+| T2: payment confirmation => reserved + paymentNotifyRetryAt + webhook done | PASS |
+| Prisma generate | PASS |
+| npm run build | PASS |
+
+**計: 15/15 PASS**
+
+# STRIPE_AUDIT_HANDOFF.md
 # COMIU Stripe決済基盤 — Claude開発完了・Codex独立受入待ち
 
 生成日時: 2026-12-15 (JST)
