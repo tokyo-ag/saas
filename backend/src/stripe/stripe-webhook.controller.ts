@@ -159,7 +159,8 @@ type MismatchReason =
   | 'payment_status_not_paid'
   | 'livemode_mismatch'
   | 'tenant_id_mismatch'
-  | 'reservation_not_found';
+  | 'reservation_not_found'
+  | 'reservation_cancelled';
 
 interface VerifyResult {
   mismatch: MismatchReason | null;
@@ -212,6 +213,10 @@ async function verifyCheckoutSession(
 
   if (!reservation) {
     return { mismatch: 'reservation_not_found', expectedAmount: null };
+  }
+
+  if (reservation.status === 'cancelled') {
+    return { mismatch: 'reservation_cancelled', expectedAmount: reservation.finalPrice as number | null };
   }
 
   const expectedAmount = reservation.finalPrice as number | null;

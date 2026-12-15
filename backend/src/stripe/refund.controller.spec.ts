@@ -8,6 +8,8 @@ describe('RefundController', () => {
       stripePaymentIntentId: 'pi_test_123',
       finalPrice: 2000,
       paidAt: new Date(),
+      applicationFeeAmount: null,
+      stripeApplicationFeeId: null,
       ...overrides,
     };
   }
@@ -24,8 +26,31 @@ describe('RefundController', () => {
     reservation: ReturnType<typeof makeReservation> | null,
     tenant: ReturnType<typeof makeTenant> | null,
     alreadyRefunded = 0,
+    updateResult?: Record<string, unknown>,
   ) {
+    // Track pre-inserted amount from $executeRaw INSERT call
+    let preInsertedAmount = 0;
+
+    // $transaction mock: runs the callback with a tx that has FOR UPDATE and queryRaw
+    const txMock = {
+      $executeRaw: jest.fn().mockImplementation((...args: unknown[]) => {
+        // Extract amount from INSERT call (5th positional parameter in tagged template)
+        const tpl = args[0] as TemplateStringsArray;
+        const vals = args.slice(1) as unknown[];
+        if (tpl?.[0]?.includes?.('INSERT INTO refunds')) {
+          preInsertedAmount = vals[3] as number;
+        }
+        return Promise.resolve(1);
+      }),
+      $queryRaw: jest.fn().mockResolvedValue([{ total: alreadyRefunded }]),
+    };
+    const transactionMock = jest.fn().mockImplementation(async (cb: (tx: typeof txMock) => Promise<unknown>) => {
+      return cb(txMock);
+    });
+
     return {
+      $transaction: transactionMock,
+      _txMock: txMock,
       reservation: {
         findFirst: jest.fn().mockResolvedValue(reservation),
       },
@@ -34,9 +59,9 @@ describe('RefundController', () => {
       },
       refund: {
         findMany: jest.fn().mockResolvedValue([]),
-        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: alreadyRefunded } }),
-        create: jest.fn().mockImplementation(({ data }) =>
-          Promise.resolve({ id: 'refund-id', ...data }),
+        delete: jest.fn().mockResolvedValue({}),
+        update: jest.fn().mockImplementation(({ where, data }) =>
+          Promise.resolve({ id: where.id ?? 'refund-id', amount: preInsertedAmount, ...(updateResult ?? {}), ...data }),
         ),
       },
     };
@@ -45,6 +70,7 @@ describe('RefundController', () => {
   function makeStripe(refundResult = { id: 're_test_123', status: 'succeeded' }) {
     return {
       createRefund: jest.fn().mockResolvedValue(refundResult),
+      createApplicationFeeRefund: jest.fn().mockResolvedValue({ id: 'fee_re_123' }),
     };
   }
 
@@ -125,19 +151,19 @@ describe('RefundController', () => {
     expect(result.amount).toBe(500);
   });
 
-  it('passes idempotency key to stripe createRefund', async () => {
+  it('passes idempotency key to stripe createRefund (UUID-based, not amount-based)', async () => {
     const { ctrl, stripe } = makeCtrl(makeReservation(), makeTenant());
     await ctrl.createRefund('tenant-id', 'admin-id', { reservationId: 'res-id', amount: 1000 });
     expect(stripe.createRefund).toHaveBeenCalledWith(
       'pi_test_123',
       1000,
-      expect.objectContaining({ idempotencyKey: expect.stringContaining('refund-res-id-1000') }),
+      expect.objectContaining({ idempotencyKey: expect.stringMatching(/^refund-[0-9a-f-]{36}$/) }),
     );
   });
 
   it('throws ConflictException on duplicate stripeRefundId (P2002)', async () => {
     const { ctrl, prisma } = makeCtrl(makeReservation(), makeTenant());
-    (prisma.refund.create as jest.Mock).mockRejectedValue({ code: 'P2002' });
+    (prisma.refund.update as jest.Mock).mockRejectedValue({ code: 'P2002' });
 
     await expect(
       ctrl.createRefund('tenant-id', 'admin-id', { reservationId: 'res-id', amount: 1000 }),

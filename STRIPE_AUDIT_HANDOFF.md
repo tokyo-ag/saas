@@ -18,13 +18,18 @@ DB: stripe_verify_db / 実PostgreSQL / Stripe+LINEモック
 | T1: TX failure (unique_violation) => event stays processing, no dispute saved | PASS |
 | T2: Stripe retry => dispute saved (ON CONFLICT), webhook marked done | PASS |
 
-### Phase 3-A.6: Notification loss/concurrency/recovery
+### Phase 3-A.6: Notification loss/concurrency/recovery + X-Line-Retry-Key (c7523049)
 | テスト | 結果 |
 |--------|------|
 | T1: process stop => paymentNotifyRetryAt persisted => scheduler finds it | PASS |
 | T2: concurrent sends => exactly 1 claim wins (atomic updateMany) | PASS |
 | T3: DB failure before paymentNotifiedAt => scheduler retries (at-least-once) | PASS |
 | T4: after recovery, duplicate send skipped (idempotent) | PASS |
+| T3-fix: X-Line-Retry-Key column exists (VARCHAR 36) | PASS |
+| T3-fix: retryKey persisted on claim | PASS |
+| T3-fix: retryKey preserved on LINE failure (not reset) | PASS |
+| T3-fix: retryKey reused on scheduler retry | PASS |
+| T3-fix: concurrent claim — only 1 wins (payment_notified_at guard) | PASS |
 
 ### Phase 3-A.7: Migration safety with pre-existing duplicate data
 | テスト | 結果 |
