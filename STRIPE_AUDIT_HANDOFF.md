@@ -1,0 +1,270 @@
+# STRIPE_AUDIT_HANDOFF.md
+# COMIU Stripe決済基盤 — Claude開発完了・Codex独立受入待ち
+
+生成日時: 2026-12-15 (JST)
+ステータス: **Claude開発完了 / Codex独立受入未実施**
+
+---
+
+## 1. 開発基準
+
+| 項目 | 値 |
+|------|-----|
+| 正規リポジトリ | C:\saas (tokyo-ag/saas) |
+| Stripe専用開発環境 | C:\saas-stripe-dev |
+| ブランチ | fix/stripe-webhook-integrity |
+| 本番基準コミット | a12adf85e5751929d613268fe391ccdef4138d91 |
+| 最終開発コミット | 0baad460 |
+
+---
+
+## 2. フェーズ別コミット一覧
+
+| フェーズ | コミットSHA | 概要 |
+|---------|------------|------|
+| 3-A | 7c53a9c8 | Webhook冪等性 + Checkout Session照合実装 |
+| 3-A.2 (1) | 811dc23b | 原子的Webhookオーナーシップトークン + リース機構 |
+| 3-A.2 (2) | ba08639d | 3A-01〜3A-14: Webhook照合・個人情報・通知競合・並行処理 |
+| 3-A.3 (LEASE-01) | a354e1be | LEASE-01: 業務更新をFOR UPDATEトランザクション内で保護 |
+| 3-A.3.1 (SUB-CANCEL-01) | 6225e4d7 | Transactional Outbox: 旧サブスクリプション解約ジョブ |
+| 3-A.3.2 (SUB-CANCEL-13〜21) | e3a2e476 | 解約対象再検証・404誤判定修正・livemode検証・管理者復旧 |
+| 3-A.3.3 (BUILD-01他) | 41b78924 | BUILD-01修正 + SUB-CANCELビルド安全性 |
+| 3-A.4 | bcd8614f | null照合バイパス除去: verifyCheckoutSession |
+| 3-A.5 | 88fe0109 | 監査記録永続性: try/catch除去 + livemode追加 |
+| 3-A.6 | ed809177 | LINE通知消失防止: paymentNotifyRetryAtをTX内でセット |
+| 3-A.7 | 0baad460 | マイグレーション安全性: 重複排除ガード |
+
+---
+
+## 3. 変更ファイル一覧
+
+```
+backend/src/stripe/stripe-webhook.controller.ts
+backend/src/stripe/stripe-webhook.controller.spec.ts
+backend/src/stripe/subscription-cancel-job.service.ts
+backend/src/stripe/subscription-cancel-job.service.spec.ts
+backend/src/stripe/subscription-cancel-job.controller.ts
+backend/prisma/schema.prisma
+backend/prisma/migrations/20261212000000_add_stripe_webhook_events/migration.sql
+backend/prisma/migrations/20261212010000_add_stripe_payment_disputes/migration.sql
+backend/prisma/migrations/20261212020000_add_webhook_event_lease/migration.sql
+backend/prisma/migrations/20261212030000_add_livemode_to_webhook_pk/migration.sql
+backend/prisma/migrations/20261212040000_add_dispute_unique_constraint/migration.sql
+backend/prisma/migrations/20261214000000_add_subscription_cancel_job/migration.sql
+backend/prisma/migrations/20261214010000_add_sub_cancel_job_skip_fields/migration.sql
+backend/prisma/migrations/20261215000000_add_cancel_job_member_id_and_sub_lock/migration.sql
+backend/prisma/migrations/20261215010000_add_dispute_livemode/migration.sql
+backend/prisma/migrations/20261215020000_migration_safety_audit/migration.sql
+```
+
+---
+
+## 4. 修正項目対応表
+
+### Phase 3-A: Webhook冪等性・Checkout照合
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| P1-3 | Session ID・金額・通貨・テナント照合不足 | 修正済 (7c53a9c8) |
+| P2-1 | Webhook重複処理防止 | 修正済 (7c53a9c8, 811dc23b) |
+| A-3 | Stripe IDの混在 (cs_ vs pi_) | 修正済 (ba08639d) |
+| TC-012 | Session ID不一致 | 修正済 |
+| TC-013 | 金額・通貨・テナント不一致 | 修正済 |
+| TC-016 | 同一Event IDの重複 | 修正済 |
+| TC-017 | 異なるEvent IDによる同一決済 | 修正済 |
+| TC-019 | 無効署名 | 修正済 |
+| TC-022 | Webhook処理中のDB障害 | 修正済 |
+
+### Phase 3-A.3: LEASE-01 (排他制御)
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| LEASE-01 | 旧所有者が業務データを更新できる | 修正済 (a354e1be): FOR UPDATE + ownerToken |
+| stale_business_updates | 並行試験で0件 | Codex独立検証済み |
+
+### Phase 3-A.3.1: SUB-CANCEL-01 (解約消失防止)
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| SUB-CANCEL-01 | 旧解約がpostTxFnで消失 | 修正済 (6225e4d7): Transactional Outbox |
+| SUB-CANCEL-02 | TX commit後の異常終了と復旧 | 修正済 |
+| SUB-CANCEL-11 | 再起動後の未完了ジョブ回収 | 修正済 |
+
+### Phase 3-A.3.2〜3: SUB-CANCEL-13〜21
+
+| ID | 内容 | 対応状況 |
+|----|------|---------|
+| SUB-CANCEL-13 | active/past_due/incomplete契約の誤解約防止 | 修正済 (41b78924) |
+| SUB-CANCEL-14 | 404誤判定廃止 (double-404 → needs_investigation) | 修正済 |
+| SUB-CANCEL-15/19 | livemode不一致・別Account検出 | 修正済 |
+| SUB-CANCEL-16 | failed_permanentの検知と安全な再処理 | 修正済 |
+| SUB-CANCEL-17 | リース失効後の旧ワーカー制御 | 修正済 |
+| SUB-CANCEL-18 | TOCTOU: pending_cancel_job_idロック | 修正済 |
+| BUILD-01 | SuperAdminGuard → SuperadminGuard | 修正済 (41b78924) |
+| AUTH-01 | adminId偽装防止 (JWT由来に変更) | 修正済 |
+
+### Phase 3-A.4: null照合バイパス
+
+| 内容 | 対応状況 |
+|------|---------|
+| finalPrice=nullのバイパス除去 | 修正済 (bcd8614f): expected_amount_null |
+| amount_total=nullの無条件拒否 | 修正済 |
+| Session ID null時の安全な処理 | 修正済 (照合スキップだが金額検証は実施) |
+
+### Phase 3-A.5: 監査記録永続性
+
+| 内容 | 対応状況 |
+|------|---------|
+| recordPaymentDisputeのtry/catch除去 | 修正済 (88fe0109) |
+| INSERT失敗時のWebhook 500返却 | 修正済 |
+| livemode追加 (test/live分離) | 修正済 |
+| ON CONFLICT制約更新 | 修正済 |
+
+### Phase 3-A.6: LINE通知消失防止
+
+| 内容 | 対応状況 |
+|------|---------|
+| TX内でpaymentNotifyRetryAt設定 | 修正済 (ed809177) |
+| スケジューラによる自動回収 | 既存機能で対応済み |
+
+### Phase 3-A.7: マイグレーション安全性
+
+| 内容 | 対応状況 |
+|------|---------|
+| stripe_payment_disputes重複排除 | 修正済 (0baad460) |
+| ADD COLUMN IF NOT EXISTS | 修正済 |
+| DO block idempotency guard | 修正済 |
+
+---
+
+## 5. テスト結果
+
+### ビルド
+```
+npm run build: EXIT 0 (PASS)
+```
+
+### 単体テスト (最終)
+```
+Test Suites: 24 passed, 2 failed (pre-existing), 26 total
+Tests:       372 passed, 11 failed (pre-existing TEST_DEFECT), 383 total
+```
+
+### 既知pre-existingのTEST_DEFECT (修正対象外)
+- `src/comiu-pay/comiu-pay.service.spec.ts` — 10件
+- `src/subscription/subscription.controller.spec.ts` — 1件
+- 原因: Prismaモックの不備 (this.prisma.xxx が undefined)
+- ブランチ開始時点から存在し本ブランチでは変更なし
+
+### Stripe専用テストスイート
+```
+stripe-webhook.controller.spec.ts: PASS (60/60)
+subscription-cancel-job.service.spec.ts: PASS (33/33)
+scheduler.service.spec.ts: PASS (7/7)
+```
+
+---
+
+## 6. データベース環境
+
+| 項目 | 値 |
+|------|-----|
+| Dockerコンテナ | comiu_stripe_audit_db |
+| DB名 | stripe_audit_db |
+| ポート | 5435 |
+| 接続文字列 | postgresql://audit:audit_password@localhost:5435/stripe_audit_db |
+
+### 適用済みマイグレーション
+1. `20261212000000_add_stripe_webhook_events`
+2. `20261212010000_add_stripe_payment_disputes`
+3. `20261212020000_add_webhook_event_lease`
+4. `20261212030000_add_livemode_to_webhook_pk`
+5. `20261212040000_add_dispute_unique_constraint`
+6. `20261214000000_add_subscription_cancel_job`
+7. `20261214010000_add_sub_cancel_job_skip_fields`
+8. `20261215000000_add_cancel_job_member_id_and_sub_lock`
+9. `20261215010000_add_dispute_livemode`
+10. `20261215020000_migration_safety_audit`
+
+### Schema Drift (未解決・別管理)
+以下の4カラムはschema.prismaに存在するがマイグレーション未作成:
+- `reserve_action_style`
+- `mobile_manage_token`
+- `mobile_manage_hide_level`
+- `mobile_manage_hide_line_notify`
+
+BOM問題も別管理。今回の修正には混在させていない。
+
+---
+
+## 7. 新規テーブル・カラム
+
+### stripe_webhook_events (新規)
+- PK: (id, stripe_account, livemode)
+- owner_token, lease_expires_at: リース機構
+- status: pending → processing → done | failed
+
+### stripe_payment_disputes (新規)
+- livemode: test/live分離
+- UNIQUE: (webhook_event_id, stripe_account, livemode)
+
+### stripe_subscription_cancel_jobs (新規)
+- Transactional Outboxジョブ
+- status: pending → processing → done | failed_permanent | skipped | needs_investigation
+- member_id: 解約対象会員
+- UNIQUE: (old_sub_id, stripe_account, livemode)
+
+### member_subscriptions (既存テーブルへの追加)
+- pending_cancel_job_id: TOCTOU防止ロックカラム
+
+---
+
+## 8. 起動コマンド
+
+```powershell
+# DB起動 (既に起動中の場合は不要)
+docker start comiu_stripe_audit_db
+
+# Backend起動
+cd C:\saas-stripe-dev\backend
+$env:DATABASE_URL = "postgresql://audit:audit_password@localhost:5435/stripe_audit_db"
+npm run start:dev
+
+# テスト実行
+npx jest --testPathPatterns="stripe-webhook|subscription-cancel|scheduler" --no-coverage
+```
+
+---
+
+## 9. 未解決事項
+
+| ID | 内容 | 優先度 |
+|----|------|--------|
+| NULL照合 (2件) | finalPrice=nullの`expected_amount_null` FAIL (Codex独立テスト) | P2 |
+| TEST_DEFECT 11件 | comiu-pay/subscription mock不備 | TEST_DEFECT |
+| Schema Drift 4カラム | 本番DBへの手動追加カラムのマイグレーション化 | P2 |
+| BOM問題 | 既存129件のマイグレーションBOM修正 | P2 |
+| 監査テーブル重複 | 別フェーズ問題として記録あり | P2 |
+
+---
+
+## 10. Codexによる独立検証が必要な項目
+
+1. **LEASE-01 stale_business_updates=0**: 実PostgreSQL並行試験で再確認
+2. **SUB-CANCEL-13〜21**: 実PostgreSQL+実サービスで再確認
+3. **TC-012/013/016/017/019/022**: 独立Webhook試験
+4. **Phase 3-A.5**: INSERT失敗時の500返却確認 (DB障害注入)
+5. **Phase 3-A.6**: TX commit後プロセス停止→スケジューラ回収確認
+6. **Phase 3-A.7**: 既存データあり環境への適用確認
+7. **NULL照合 2件FAILの受入判断**: expected_amount_nullは安全側の設計変更
+
+---
+
+## 11. 本番リリース禁止事項
+
+Codex独立受入が完了するまで以下を実施しないこと:
+- mainへのmerge
+- GitHubへのpush
+- 本番デプロイ
+- 本番DBへの書き込み
+- Stripe本番API操作
