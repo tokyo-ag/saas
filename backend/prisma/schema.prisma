@@ -717,6 +717,7 @@ model Refund {
   refundedAt        DateTime? @map("refunded_at")
   adminAccountId    String    @map("admin_account_id")
   feeRefundAmount   Int?      @map("fee_refund_amount")
+  feeRefundFailed   Boolean   @default(false) @map("fee_refund_failed")
   stripeFeeRefundId String?   @map("stripe_fee_refund_id") @db.VarChar(100)
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")

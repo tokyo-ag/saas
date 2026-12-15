@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import Stripe from 'stripe';
 
 @Injectable()
@@ -150,9 +150,29 @@ export class StripeService {
     );
   }
 
-  async listConnectCharges(accountId: string, limit = 50) {
+  async listConnectCharges(accountId: string, startingAfter?: string) {
     const stripe = this.getPlatformClient();
-    return stripe.charges.list({ limit }, { stripeAccount: accountId });
+    const page = await stripe.charges.list(
+      { limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) },
+      { stripeAccount: accountId },
+    );
+    return {
+      data: page.data,
+      has_more: page.has_more,
+      next_cursor: page.has_more && page.data.length > 0 ? page.data[page.data.length - 1].id : null,
+    };
+  }
+
+  async listAllConnectCharges(accountId: string) {
+    const all: Awaited<ReturnType<typeof this.listConnectCharges>>[`data`] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.listConnectCharges(accountId, cursor);
+      all.push(...page.data);
+      if (!page.has_more || !page.next_cursor) break;
+      cursor = page.next_cursor;
+    }
+    return all;
   }
 
   constructEvent(webhookSecret: string, payload: Buffer, signature: string) {

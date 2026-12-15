@@ -113,15 +113,25 @@ export class RefundController {
     }
 
     // Phase 3-C REFUND-01: Atomic lock + pre-insert to prevent concurrent over-refund.
-    // SELECT FOR UPDATE serializes concurrent refund requests on the same reservation.
-    // The pending record is inserted inside the lock so the second request sees it in
-    // its SUM aggregate, making the maxRefundable check accurate.
-    const pendingRefundId = randomUUID();
+    // REFUND-RETRY-01: Reuse an existing pending record (stripeRefundId=null) for the
+    // same reservation+amount so the same Stripe idempotency key is retried, preventing
+    // a double-refund on connection timeout recovery.
+    let pendingRefundId: string;
     let alreadyRefunded: number;
+    let isReusedPending = false;
     try {
-      alreadyRefunded = await this.prisma.$transaction(async (tx) => {
+      ({ pendingRefundId, alreadyRefunded, isReusedPending } = await this.prisma.$transaction(async (tx) => {
         // Lock the reservation row to serialize concurrent refund requests
         await tx.$executeRaw`SELECT id FROM reservations WHERE id = ${reservationId} AND tenant_id = ${tenantId} FOR UPDATE`;
+
+        // Check for an existing unresolved pending record (connection-timeout recovery)
+        const existing = await tx.$queryRaw<Array<{ id: string; amount: number }>>`
+          SELECT id, amount FROM refunds
+          WHERE reservation_id = ${reservationId} AND tenant_id = ${tenantId}
+            AND stripe_refund_id IS NULL AND status = 'pending'
+          ORDER BY created_at ASC
+          LIMIT 1
+        `;
 
         // Re-read previous refunds inside the lock (includes other pending records)
         const sumResult = await tx.$queryRaw<Array<{ total: number }>>`
@@ -129,8 +139,13 @@ export class RefundController {
           WHERE reservation_id = ${reservationId}
         `;
         const lockedAlreadyRefunded = sumResult[0]?.total ?? 0;
-        const maxRefundable = (reservation.finalPrice ?? 0) - lockedAlreadyRefunded;
 
+        if (existing.length > 0 && existing[0].amount === amount) {
+          // Reuse the existing pending record — same idempotency key retries safely
+          return { pendingRefundId: existing[0].id, alreadyRefunded: lockedAlreadyRefunded - amount, isReusedPending: true };
+        }
+
+        const maxRefundable = (reservation.finalPrice ?? 0) - lockedAlreadyRefunded;
         if (amount > maxRefundable) {
           throw new BadRequestException(
             `返金額が上限を超えています。返金可能残額: ${maxRefundable}円（決済額: ${reservation.finalPrice ?? 0}円、返金済: ${lockedAlreadyRefunded}円）`,
@@ -138,17 +153,19 @@ export class RefundController {
         }
 
         // Pre-insert pending record inside the lock so concurrent requests see it
+        const newPendingId = randomUUID();
         await tx.$executeRaw`
           INSERT INTO refunds (id, reservation_id, tenant_id, amount, status, admin_account_id, created_at, updated_at)
-          VALUES (${pendingRefundId}, ${reservationId}, ${tenantId}, ${amount}, 'pending', ${adminAccountId}, NOW(), NOW())
+          VALUES (${newPendingId}, ${reservationId}, ${tenantId}, ${amount}, 'pending', ${adminAccountId}, NOW(), NOW())
         `;
 
-        return lockedAlreadyRefunded;
-      });
+        return { pendingRefundId: newPendingId, alreadyRefunded: lockedAlreadyRefunded, isReusedPending: false };
+      }));
     } catch (err: unknown) {
       if (err instanceof BadRequestException) throw err;
       throw err;
     }
+    void isReusedPending;
 
     // 冪等性キー: pending record ID ベース（再試行時に同一Stripe返金を参照）
     const idempotencyKey = `refund-${pendingRefundId}`;
@@ -188,6 +205,7 @@ export class RefundController {
 
     // Application Fee比例返還（Connect: 返金額に対して元の手数料率で計算）
     let feeRefundAmount = 0;
+    let feeRefundFailed = false;
     let stripeFeeRefundId: string | null = null;
     if (
       reservation.applicationFeeAmount &&
@@ -214,6 +232,7 @@ export class RefundController {
           );
         } catch (err) {
           this.logger.error(`ApplicationFee refund failed — continuing without fee refund`, err);
+          feeRefundFailed = true;
           feeRefundAmount = 0;
         }
       }
@@ -229,6 +248,7 @@ export class RefundController {
           status: stripeRefund.status,
           refundedAt: new Date(),
           feeRefundAmount: feeRefundAmount > 0 ? feeRefundAmount : null,
+          feeRefundFailed: feeRefundFailed,
           stripeFeeRefundId: stripeFeeRefundId ?? null,
           updatedAt: new Date(),
         },
