@@ -14,7 +14,7 @@
 | Stripe専用開発環境 | C:\saas-stripe-dev |
 | ブランチ | fix/stripe-webhook-integrity |
 | 本番基準コミット | a12adf85e5751929d613268fe391ccdef4138d91 |
-| 最終開発コミット | b261bc56 (REFUND-RETRY-01) |
+| 最終開発コミット | **b0c08c6f** (3B-02/E-03/A6-04/REFUND-03/04) |
 
 ---
 
@@ -43,6 +43,8 @@
 | 3-B/3-C (基礎) | f1d5694e | cancelled予約決済検出 + 並行返金TOCTOU修正 |
 | 3-B〜3-F監査完了 | 3c7e5e8c | 監査完了記録・STRIPE_AUDIT_HANDOFF.md更新 |
 | 3-C REFUND-RETRY-01 | b261bc56 | 接続タイムアウト時のpendingレコード保護 |
+| P2 fixes (F-03/F-04/REFUND) | 0edb534c | cursor pagination + feeRefundFailed + refund recovery |
+| Phase 3-B/3-E/A6-04/REFUND-03/04 | **b0c08c6f** | payment_confirming + E-03 advisory lock + LINE retry age + refund reconcile |
 
 ---
 
