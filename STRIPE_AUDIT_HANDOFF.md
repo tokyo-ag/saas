@@ -241,3 +241,116 @@ Codex独立受入が完了するまで以下を実施しないこと:
 - 本番デプロイ
 - 本番DBへの書き込み
 - Stripe本番API操作
+
+---
+
+## Addendum: Phase P2修正 + 追加調査 (2026-12-16)
+
+### P2 7件の対応表
+
+| ID | 影響範囲 | 修正難易度 | 本番リリースへの影響 | 対応 |
+|----|---------|-----------|-------------------|------|
+| A6-04 | LINE通知重複(24h後) | 修正不可(LINE仕様) | 低: 許容範囲内、運用ルール対応可 | OPEN(仕様制約) |
+| REFUND-03 | 返金成功後のDB障害 | 中: スケジューラ追加 | 中: 管理者の手動確認が必要 | FIXED by F-04+RETRY-01 |
+| REFUND-04 | pending返金の自動同期 | 中: スケジューラ追加 | 中: feeRefundFailedフラグで検出可能 | PARTIAL(0edb534c) |
+| D-04 | 秘密鍵変更時の安全性 | 高: アーキテクチャ変更 | 低: 切替時の運用手順で対応可 | OPEN(運用対応) |
+| E-03 | サブスクリプション二重契約 | 中: UI変更を伴う | 中: SUB-CANCEL Outboxで旧サブ解約済み | OPEN(SPEC_REQUIRED) |
+| F-03 | COMIUPAY 50件超 | 低: ページネーション追加 | 高: 50件超が静かにドロップされていた | FIXED(0edb534c) |
+| F-04 | 手数料返金失敗通知 | 低: フラグ追加 | 低: ログのみ→DBフラグで管理者照会可 | FIXED(0edb534c) |
+
+### REFUND-RETRY-01 復旧経路の確認
+
+**同一pendingレコード・同一冪等性キーでの再試行:**
+- 接続タイムアウト後: pendingレコード保持 (stripe_refund_id=NULL, status=pending)
+- 管理者が同額で再試行: `SELECT...FOR UPDATE`内でexistingレコードを検出
+- 既存pendingのIDを再利用 → `idempotencyKey = refund-${existingPendingId}` (同一)
+- Stripe: 同一冪等性キーで前回の結果を返す (冪等保証)
+- **pendingだけで復旧不能にならないこと**: 確認済み
+
+**Stripe返金成功後のDB障害 (REFUND-03):**
+- `stripe.createRefund`成功 → `prisma.refund.update`失敗
+- pendingレコードにstripeRefundIdなし、status=pending
+- 再試行: 同一pendingレコード検出 → 同一冪等性キーでStripe呼び出し
+- Stripe返却: 既存refund IDを返す → DB更新成功
+- **自動復旧可能**: 確認済み (同一pendingレコード再利用設計)
+
+統合試験: 2/2 PASS (stripe_audit_db)
+
+### 3B-02 設計: 予約自動取消前のStripe決済状態確認
+
+**前提:** 既存の予約取消期限・料金仕様は変更しない。実装は仕様承認後。
+
+**設計:**
+
+```
+予約自動取消トリガー時:
+  1. reservation.stripe_checkout_session_id が NULL?
+     → Stripe未決済確定 → 通常取消処理へ
+
+  2. stripe_checkout_session_id あり:
+     StripeService.retrieveCheckoutSession(sessionId) を呼ぶ
+
+     | Stripe応答               | 処理                                    |
+     |--------------------------|----------------------------------------|
+     | payment_status=paid      | 決済済み → verifyCheckoutSession を実行 |
+     |                          | 一致: 予約確定(reserved)に変更           |
+     |                          | 不一致: dispute記録 → 管理者確認へ       |
+     | payment_status=unpaid    | Session失効確認 →                       |
+     |                          | status=expired: 通常取消処理へ           |
+     |                          | status=open: 取消保留(再試行スケジュール) |
+     | StripeConnectionError    | 取消保留 → N分後に再試行                 |
+     | StripeInvalidRequestError| (session ID不正) → dispute記録          |
+
+  3. 取消保留の管理:
+     reservation.cancel_check_retry_at カラム追加(SPEC_REQUIRED)
+     スケジューラがretry_at経過分を再処理
+     最大試行回数を超えた場合 → 管理者確認へ
+```
+
+**必要なスペック確認事項:**
+- 取消保留中の予約の表示方法・ユーザー通知
+- 最大再試行回数・保留期限
+- 保留中の新規予約受付可否
+- 管理者への通知手段
+
+**仕様承認後の実装対象ファイル:**
+- `stripe.service.ts`: `retrieveCheckoutSession()` 追加
+- `scheduler.service.ts`: 取消前Stripe確認ロジック
+- `migration`: `cancel_check_retry_at` カラム追加
+
+### Stripe Sandbox実決済試験 準備状況
+
+**必要な環境変数 (秘密情報は出力しない):**
+
+| 変数名 | 説明 | 状態 |
+|--------|------|------|
+| `STRIPE_SECRET_KEY` | プラットフォーム秘密鍵 (sk_test_...) | 要設定 |
+| `STRIPE_WEBHOOK_SECRET` | Billing Webhook署名シークレット (whsec_...) | 要設定 |
+| `STRIPE_CONNECT_SECRET` | Connect Webhook署名シークレット | 要設定 |
+| `STRIPE_CONNECT_CLIENT_ID` | OAuth Client ID (ca_...) | 要設定 |
+| `DATABASE_URL` | stripe_audit_db 接続文字列 | 設定済み |
+
+**Webhook受信方法:**
+```powershell
+# Stripe CLIでローカル転送
+stripe listen --forward-to localhost:3021/api/stripe/billing
+stripe listen --forward-to localhost:3021/api/stripe/connect
+```
+
+**Connect試験条件:**
+- 接続済みアカウント (stripeAccountId) が必要
+- `stripe connect accounts create` または Dashboard で作成
+- テナントのstripeAccountIdに設定
+
+**未確認のため BLOCKED な試験項目:**
+| 項目 | 理由 |
+|------|------|
+| 実決済・返金フロー | 実Stripe Sandboxキー未設定 |
+| Connect Webhook経路 | 接続済みアカウント未作成 |
+| PayPay フォールバック | PayPay Sandboxキー未設定 |
+| LINE通知実送信 | LINE_CHANNEL_ACCESS_TOKEN未設定 |
+
+**Stripeモックで実施可能な試験 (全113件済):**
+- Webhook冪等性・照合・排他制御
+- SUB-CANCEL-17/18
+- 返金TOCTOU・冪等性
