@@ -154,15 +154,25 @@ type MismatchReason =
   | 'session_id_mismatch'
   | 'amount_mismatch'
   | 'amount_total_null'
+  | 'expected_amount_null'
   | 'currency_not_jpy'
   | 'payment_status_not_paid'
   | 'livemode_mismatch'
   | 'tenant_id_mismatch'
   | 'reservation_not_found';
 
+interface VerifyResult {
+  mismatch: MismatchReason | null;
+  /** 予約時点の期待金額（dispute記録に使用）*/
+  expectedAmount: number | null;
+}
+
 /**
  * Checkout Session の照合検証。
- * 照合失敗時はその理由を返す。成功時は null を返す。
+ * - stripeCheckoutSessionId が null の場合（Webhook/Session保存の競合）: Session IDチェックをスキップするが
+ *   金額検証は必須。正常な決済を永久未確定にしないため、金額一致で確定を許可する。
+ * - finalPrice / amount_total が null の場合: 照合不能として mismatch を返す（null バイパス禁止）。
+ * 照合失敗時は mismatch 理由、成功時は mismatch: null を返す。
  * prisma には PrismaService またはトランザクションクライアントを渡す。
  */
 async function verifyCheckoutSession(
@@ -172,22 +182,22 @@ async function verifyCheckoutSession(
   tenantId: string,
   session: CheckoutSessionPayload,
   eventLivemode: boolean,
-): Promise<MismatchReason | null> {
+): Promise<VerifyResult> {
   if (session.payment_status !== 'paid') {
-    return 'payment_status_not_paid';
+    return { mismatch: 'payment_status_not_paid', expectedAmount: null };
   }
 
   if (session.currency && session.currency.toLowerCase() !== 'jpy') {
-    return 'currency_not_jpy';
+    return { mismatch: 'currency_not_jpy', expectedAmount: null };
   }
 
   if (session.livemode !== undefined && session.livemode !== eventLivemode) {
-    return 'livemode_mismatch';
+    return { mismatch: 'livemode_mismatch', expectedAmount: null };
   }
 
   // metadata.tenantId が存在し tenantId と一致しない場合は不一致
   if (session.metadata?.tenantId && session.metadata.tenantId !== tenantId) {
-    return 'tenant_id_mismatch';
+    return { mismatch: 'tenant_id_mismatch', expectedAmount: null };
   }
 
   const reservation = await prisma.reservation.findFirst({
@@ -201,30 +211,35 @@ async function verifyCheckoutSession(
   });
 
   if (!reservation) {
-    return 'reservation_not_found';
+    return { mismatch: 'reservation_not_found', expectedAmount: null };
   }
 
-  if (
-    reservation.stripeCheckoutSessionId &&
-    reservation.stripeCheckoutSessionId !== session.id
-  ) {
-    return 'session_id_mismatch';
+  const expectedAmount = reservation.finalPrice as number | null;
+
+  // Session ID 照合:
+  // stripeCheckoutSessionId が null の場合は Webhook/Session保存 競合（レースコンディション）。
+  // Session ID の事前保存がない状態でも金額検証を通過すれば確定を許可する（正常決済を永久未確定にしない）。
+  if (reservation.stripeCheckoutSessionId && reservation.stripeCheckoutSessionId !== session.id) {
+    return { mismatch: 'session_id_mismatch', expectedAmount };
   }
 
-  if (
-    reservation.finalPrice != null &&
-    session.amount_total != null &&
-    reservation.finalPrice !== session.amount_total
-  ) {
-    return 'amount_mismatch';
+  // amount_total の null チェック（null バイパス禁止）
+  if (session.amount_total == null) {
+    return { mismatch: 'amount_total_null', expectedAmount };
   }
 
-  // finalPrice が設定されているのに amount_total が null の場合は照合不能
-  if (reservation.finalPrice != null && session.amount_total == null) {
-    return 'amount_total_null';
+  // finalPrice の null チェック（null バイパス禁止）
+  // waiting_payment の予約には必ず finalPrice が設定されているはずだが、
+  // 万一 null の場合は期待金額不明として照合不能とする。
+  if (expectedAmount == null) {
+    return { mismatch: 'expected_amount_null', expectedAmount: null };
   }
 
-  return null;
+  if (expectedAmount !== session.amount_total) {
+    return { mismatch: 'amount_mismatch', expectedAmount };
+  }
+
+  return { mismatch: null, expectedAmount };
 }
 
 // ─── Controller ──────────────────────────────────────────────────────────────
@@ -601,7 +616,7 @@ export class StripeWebhookController {
             : null;
 
         if (reservationId && uuidRe.test(reservationId)) {
-          const mismatch = await verifyCheckoutSession(
+          const verifyResult = await verifyCheckoutSession(
             tx,
             reservationId,
             tenant.id,
@@ -609,16 +624,17 @@ export class StripeWebhookController {
             event.livemode,
           );
 
-          if (mismatch) {
+          if (verifyResult.mismatch) {
             await this.recordPaymentDispute(tx, {
               webhookEventId: event.id,
               stripeAccount: accountId,
               reservationId,
+              expectedAmount: verifyResult.expectedAmount,
               actualAmount: session.amount_total ?? null,
               currency: session.currency ?? null,
               stripeSessionId: session.id,
               tenantId: tenant.id,
-              mismatchReason: mismatch,
+              mismatchReason: verifyResult.mismatch,
               auditFields: {
                 session_id: session.id,
                 amount_total: session.amount_total,
@@ -630,7 +646,7 @@ export class StripeWebhookController {
               },
             });
             this.logger.warn(
-              `[Connect] Payment dispute recorded: res=${reservationId} reason=${mismatch} event=${event.id}`,
+              `[Connect] Payment dispute recorded: res=${reservationId} reason=${verifyResult.mismatch} event=${event.id}`,
             );
             // 照合不一致は 200 で返す（Stripeへの再送不要。管理者が手動で確認する）
             return undefined;
@@ -854,7 +870,7 @@ export class StripeWebhookController {
           : null;
 
       if (reservationId && uuidRe.test(reservationId)) {
-        const mismatch = await verifyCheckoutSession(
+        const verifyResult = await verifyCheckoutSession(
           tx,
           reservationId,
           tenant.id,
@@ -862,16 +878,17 @@ export class StripeWebhookController {
           event.livemode,
         );
 
-        if (mismatch) {
+        if (verifyResult.mismatch) {
           await this.recordPaymentDispute(tx, {
             webhookEventId: event.id,
             stripeAccount: accountId,
             reservationId,
+            expectedAmount: verifyResult.expectedAmount,
             actualAmount: session.amount_total ?? null,
             currency: session.currency ?? null,
             stripeSessionId: session.id,
             tenantId: tenant.id,
-            mismatchReason: mismatch,
+            mismatchReason: verifyResult.mismatch,
             auditFields: {
               session_id: session.id,
               amount_total: session.amount_total,
@@ -883,7 +900,7 @@ export class StripeWebhookController {
             },
           });
           this.logger.warn(
-            `[Connect] Async payment dispute: res=${reservationId} reason=${mismatch}`,
+            `[Connect] Async payment dispute: res=${reservationId} reason=${verifyResult.mismatch}`,
           );
           return undefined;
         }
@@ -1191,7 +1208,7 @@ export class StripeWebhookController {
       const reservationId = session.metadata?.reservationId;
 
       if (reservationId && uuidRe.test(reservationId)) {
-        const mismatch = await verifyCheckoutSession(
+        const verifyResult = await verifyCheckoutSession(
           tx,
           reservationId,
           tenantId,
@@ -1199,16 +1216,17 @@ export class StripeWebhookController {
           event.livemode,
         );
 
-        if (mismatch) {
+        if (verifyResult.mismatch) {
           await this.recordPaymentDispute(tx, {
             webhookEventId: event.id,
             stripeAccount: `tenant:${tenantId}`,
             reservationId,
+            expectedAmount: verifyResult.expectedAmount,
             actualAmount: session.amount_total ?? null,
             currency: session.currency ?? null,
             stripeSessionId: session.id,
             tenantId,
-            mismatchReason: mismatch,
+            mismatchReason: verifyResult.mismatch,
             auditFields: {
               session_id: session.id,
               amount_total: session.amount_total,
@@ -1218,7 +1236,7 @@ export class StripeWebhookController {
             },
           });
           this.logger.warn(
-            `[Direct] Payment dispute recorded: res=${reservationId} reason=${mismatch} event=${event.id}`,
+            `[Direct] Payment dispute recorded: res=${reservationId} reason=${verifyResult.mismatch} event=${event.id}`,
           );
           return undefined;
         }

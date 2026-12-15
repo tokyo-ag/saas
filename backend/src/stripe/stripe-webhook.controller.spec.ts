@@ -77,15 +77,20 @@ function makeAlreadyProcessedMocks() {
   return makeAlreadyDoneMocks();
 }
 
-/** verifyCheckoutSessionで照合スキップ（stripeCheckoutSessionId/finalPriceがnull）となるデフォルト予約。
- *  paymentNotifiedAt を設定することで sendPaymentNotifyIfEnabled を早期returnさせる。 */
+/**
+ * デフォルト予約モック。
+ * - finalPrice: 2000 (テスト標準 amount_total と一致させ、amount照合をパスさせる)
+ * - stripeCheckoutSessionId: null (Webhook/Session保存 競合のレースコンディション想定)
+ *   → Session ID チェックはスキップされ、amount 照合のみ実施される
+ * - paymentNotifiedAt: Date (sendPaymentNotifyIfEnabled を早期returnさせる)
+ */
 function makeReservationFindFirst(overrides: Record<string, unknown> = {}) {
   return jest.fn().mockResolvedValue({
     id: '550e8400-e29b-41d4-a716-446655440000',
     stripeCheckoutSessionId: null,
-    finalPrice: null,
+    finalPrice: 2000,
     status: 'waiting_payment',
-    paymentNotifiedAt: new Date(),  // 通知済みとして sendPaymentNotifyIfEnabled をスキップさせる
+    paymentNotifiedAt: new Date(),
     memberId: null,
     eventId: null,
     ...overrides,
@@ -840,7 +845,12 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
 
   it('confirms event reservation on async_payment_succeeded', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club B' }, updateMany);
+    // amount_total: 3000 と一致させるために finalPrice: 3000 の予約モックを使用
+    const ctrl = makeConnectCtrl(
+      { id: 'tenant-1', name: 'Club B' },
+      updateMany,
+      makeReservationFindFirst({ finalPrice: 3000 }),
+    );
     const req = withEvent({
       id: 'evt_connect_async',
       livemode: false,
@@ -1078,7 +1088,7 @@ describe('StripeWebhookController FONE webhook', () => {
       livemode: false,
       type: 'checkout.session.completed',
       data: {
-        object: { id: 'cs_fone', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test_123' },
+        object: { id: 'cs_fone', payment_status: 'paid', currency: 'jpy', amount_total: 2000, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test_123' },
       },
     });
 
@@ -1114,7 +1124,7 @@ describe('StripeWebhookController FONE webhook', () => {
           id: 'cs_fone_only',
           payment_status: 'paid',
           currency: 'jpy',
-          amount_total: null,
+          amount_total: 2000,
           metadata: { reservationId: VALID_UUID },
           payment_intent: null,
         },
@@ -1147,7 +1157,7 @@ describe('StripeWebhookController FONE webhook', () => {
           metadata: { reservationId: VALID_UUID },
           payment_status: 'paid',
           currency: 'jpy',
-          amount_total: null,
+          amount_total: 2000,
           payment_intent: 'cs_should_not_go_to_pi',  // cs_ prefix
         },
       },
@@ -1239,7 +1249,7 @@ describe('StripeWebhookController FONE webhook', () => {
       id: 'evt_fone_dup',
       livemode: false,
       type: 'checkout.session.completed',
-      data: { object: { id: 'cs_fone_dup', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+      data: { object: { id: 'cs_fone_dup', payment_status: 'paid', currency: 'jpy', amount_total: 2000, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
     };
 
     await ctrl.handleWebhook('tenant-fone', withEvent(event) as never, 'sig');
@@ -1267,7 +1277,7 @@ describe('StripeWebhookController FONE webhook', () => {
       id: 'evt_fone_guard',
       livemode: false,
       type: 'checkout.session.completed',
-      data: { object: { id: 'cs_guard', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+      data: { object: { id: 'cs_guard', payment_status: 'paid', currency: 'jpy', amount_total: 2000, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
     };
 
     await ctrl.handleWebhook('tenant-fone', withEvent(event) as never, 'sig');
@@ -1296,7 +1306,7 @@ describe('StripeWebhookController FONE webhook', () => {
       id: 'evt_fone_cross',
       livemode: false,
       type: 'checkout.session.completed',
-      data: { object: { id: 'cs_cross', payment_status: 'paid', currency: 'jpy', amount_total: null, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
+      data: { object: { id: 'cs_cross', payment_status: 'paid', currency: 'jpy', amount_total: 2000, metadata: { reservationId: VALID_UUID }, payment_intent: 'pi_test' } },
     });
 
     await ctrl.handleWebhook('tenant-b', req as never, 'sig');
