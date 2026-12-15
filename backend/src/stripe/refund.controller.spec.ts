@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+﻿import { BadRequestException, ConflictException } from '@nestjs/common';
 import { RefundController } from './refund.controller';
 
 describe('RefundController', () => {
@@ -170,6 +170,28 @@ describe('RefundController', () => {
     ).rejects.toThrow(ConflictException);
   });
 
+  it('REFUND-RETRY-01: deletes pending record on explicit Stripe rejection (StripeInvalidRequestError)', async () => {
+    const explicitError = new Error('No such payment_intent');
+    (explicitError as any).constructor = { name: 'StripeInvalidRequestError' };
+    Object.defineProperty(explicitError, 'constructor', { value: { name: 'StripeInvalidRequestError' } });
+    const stripeErr = makeStripe();
+    (stripeErr.createRefund as jest.Mock).mockRejectedValue(explicitError);
+    const { ctrl, prisma } = makeCtrl(makeReservation(), makeTenant(), stripeErr);
+    await expect(ctrl.createRefund('tenant-id', 'admin-id', { reservationId: 'res-id', amount: 1000 }))
+      .rejects.toThrow(BadRequestException);
+    expect(prisma.refund.delete).toHaveBeenCalled();
+  });
+
+  it('REFUND-RETRY-01: preserves pending record on Stripe connection error (possible success)', async () => {
+    const connError = new Error('Connection timeout');
+    // constructor.name is 'StripeConnectionError', not in explicit list
+    const stripeErr = makeStripe();
+    (stripeErr.createRefund as jest.Mock).mockRejectedValue(connError);
+    const { ctrl, prisma } = makeCtrl(makeReservation(), makeTenant(), stripeErr);
+    await expect(ctrl.createRefund('tenant-id', 'admin-id', { reservationId: 'res-id', amount: 1000 }))
+      .rejects.toThrow(BadRequestException);
+    expect(prisma.refund.delete).not.toHaveBeenCalled();
+  });
   it('lists refunds filtered by tenantId', async () => {
     const { ctrl, prisma } = makeCtrl(makeReservation(), makeTenant());
 

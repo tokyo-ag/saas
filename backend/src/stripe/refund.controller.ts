@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Get,
   Post,
@@ -169,8 +169,19 @@ export class RefundController {
         );
       }
     } catch (err: unknown) {
-      // Stripe call failed: remove the pending record so the amount is freed
-      await (this.prisma.refund as any).delete({ where: { id: pendingRefundId } }).catch(() => {});
+      // Only release the pending record on explicit Stripe rejection (4xx).
+      // On connection/timeout errors the call may have already succeeded on
+      // Stripe's side, so we keep the pending record to block an over-refund.
+      // Admin must reconcile pending rows with stripeRefundId=null manually.
+      const isExplicitRejection =
+        err instanceof Error &&
+        (err.constructor.name === 'StripeInvalidRequestError' ||
+          err.constructor.name === 'StripeCardError' ||
+          err.constructor.name === 'StripePermissionError' ||
+          err.constructor.name === 'StripeAuthenticationError');
+      if (isExplicitRejection) {
+        await (this.prisma.refund as any).delete({ where: { id: pendingRefundId } }).catch(() => {});
+      }
       const msg = err instanceof Error ? err.message : String(err);
       throw new BadRequestException(`Stripe返金エラー: ${msg}`);
     }
