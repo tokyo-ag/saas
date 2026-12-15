@@ -2,7 +2,7 @@
 # COMIU Stripe決済基盤 — Claude開発完了・Codex独立受入待ち
 
 生成日時: 2026-12-15 (JST)
-ステータス: **Claude開発完了 / Codex独立受入待ち（Phase 3-A.3.5追加コミット: a2b8ce26）**
+ステータス: **Claude開発完了 / Codex独立受入待ち（Phase 3-A.3.5追加コミット: c3d6d679）**
 
 ---
 
@@ -14,7 +14,7 @@
 | Stripe専用開発環境 | C:\saas-stripe-dev |
 | ブランチ | fix/stripe-webhook-integrity |
 | 本番基準コミット | a12adf85e5751929d613268fe391ccdef4138d91 |
-| 最終開発コミット | a2b8ce26 (Phase 3-A.3.5 extended) |
+| 最終開発コミット | c3d6d679 (Phase 3-A.3.5 追加受入: trigger v2) |
 
 ---
 
@@ -37,6 +37,7 @@
 | 3-A.3.4 (根本修正) | 2150b833 | SUB-CANCEL根本修正: cancellingステート + 共通状態管理 (**Codex不合格**) |
 | 3-A.3.5 (根本再修正) | d97b16d5 | SUB-CANCEL-17/18根本修正: Stripe retrieve回復 + DBトリガー |
 | 3-A.3.5 extended | a2b8ce26 | releaseSubLock EXISTS所有権確認 + INSERTトリガー拡張 |
+| 3-A.3.5 追加受入 | c3d6d679 | trigger v2: 同一sub再有効化ブロック + 初回lock取得修正(UPDATE Check 1) |
 
 ---
 
