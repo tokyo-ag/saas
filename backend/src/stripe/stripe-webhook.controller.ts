@@ -754,6 +754,22 @@ export class StripeWebhookController {
               select: { stripeSubscriptionId: true, joinNotifiedAt: true },
             });
 
+            // SUB-CANCEL-13.4: 新サブスクとして有効化しようとしているsubscriptionIdが
+            // 解約意図ジョブの対象になっていないことを確認する。
+            // 通常は起きないが、Stripe側でのサブスク再利用やテスト環境での再現シナリオに対応。
+            const activeCancelForNewSub = await tx.$queryRaw<{ id: string }[]>`
+              SELECT id FROM stripe_subscription_cancel_jobs
+              WHERE old_sub_id = ${subscriptionId}
+                AND status IN ('pending', 'processing', 'cancelling')
+              LIMIT 1
+            `;
+            if (activeCancelForNewSub.length > 0) {
+              this.logger.warn(
+                `[Connect] Cannot activate sub=${subscriptionId}: active cancel job=${activeCancelForNewSub[0].id} exists`,
+              );
+              return undefined;
+            }
+
             await tx.memberSubscription.upsert({
               where: { memberId_planId: { memberId, planId } },
               create: {
@@ -1039,12 +1055,26 @@ export class StripeWebhookController {
         const newStatus = statusMap[sub.status] ?? sub.status;
         // SUB-CANCEL-18 TOCTOU対策: 解約ジョブが処理中の場合、active/past_due/incomplete への復元を阻止
         const isProtectedStatus = ['active', 'past_due', 'incomplete'].includes(newStatus);
+        // SUB-CANCEL-13.4: stripe_subscription_cancel_jobs を共通の状態管理として使用。
+        // pending_cancel_job_id（member_subscriptionsカラム）はrowのstripeSubscriptionIdが
+        // 変わっても古いジョブのIDが残る可能性があり信頼性が低い。
+        // ジョブテーブルのステータスはsubscription IDにより直接キーされており正確。
+        if (isProtectedStatus) {
+          const activeCancelJobs = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM stripe_subscription_cancel_jobs
+            WHERE old_sub_id = ${sub.id}
+              AND status IN ('pending', 'processing', 'cancelling')
+            LIMIT 1
+          `;
+          if (activeCancelJobs.length > 0) {
+            this.logger.warn(
+              `[Connect] Blocked reactivation of sub=${sub.id}: active cancel job=${activeCancelJobs[0].id}`,
+            );
+            return undefined;
+          }
+        }
         await tx.memberSubscription.updateMany({
-          where: {
-            stripeSubscriptionId: sub.id,
-            // 解約ジョブが処理中でない場合のみ更新（保護対象ステータスへの復元を防ぐ）
-            ...(isProtectedStatus ? { pendingCancelJobId: null } : {}),
-          },
+          where: { stripeSubscriptionId: sub.id },
           data: {
             status: newStatus,
             currentPeriodEnd: new Date(sub.current_period_end * 1000),
@@ -1093,18 +1123,29 @@ export class StripeWebhookController {
         billing_reason?: string | null;
       };
       if (invoice.subscription) {
-        // SUB-CANCEL-18 TOCTOU対策: 解約ジョブが処理中の場合、active への復元を阻止
-        await tx.memberSubscription.updateMany({
-          where: {
-            stripeSubscriptionId: invoice.subscription,
-            status: { in: ['past_due', 'incomplete'] },
-            pendingCancelJobId: null,
-          },
-          data: { status: 'active' },
-        });
-        this.logger.log(
-          `[Connect] Invoice paid, subscription restored: sub=${invoice.subscription}`,
-        );
+        // SUB-CANCEL-13.4: stripe_subscription_cancel_jobs を共通の状態管理として使用
+        const activeCancelJobs = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM stripe_subscription_cancel_jobs
+          WHERE old_sub_id = ${invoice.subscription}
+            AND status IN ('pending', 'processing', 'cancelling')
+          LIMIT 1
+        `;
+        if (activeCancelJobs.length > 0) {
+          this.logger.warn(
+            `[Connect] Blocked invoice.paid reactivation of sub=${invoice.subscription}: active cancel job=${activeCancelJobs[0].id}`,
+          );
+        } else {
+          await tx.memberSubscription.updateMany({
+            where: {
+              stripeSubscriptionId: invoice.subscription,
+              status: { in: ['past_due', 'incomplete'] },
+            },
+            data: { status: 'active' },
+          });
+          this.logger.log(
+            `[Connect] Invoice paid, subscription restored: sub=${invoice.subscription}`,
+          );
+        }
       }
     }
 

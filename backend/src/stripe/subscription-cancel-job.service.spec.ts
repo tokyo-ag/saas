@@ -67,17 +67,20 @@ const baseJob = {
  *
  * acquireSubLock:
  *   $executeRaw #2 → UPDATE pending_cancel_job_id
+ *   ($queryRaw #6 → diagnostic SELECT when UPDATE returns 0: blocked/no_row判定)
  *
- * ownerCheck:
- *   $queryRaw #6 → SELECT owner_token
+ * Step 3: cancelling state transition (SUB-CANCEL-17)
+ *   $executeRaw #3 → UPDATE processing→cancelling (0=所有権喪失/リース切れ)
  *
- * Stripe cancel → releaseSubLock($executeRaw #3) → markJobDone($executeRaw #4)
+ * Stripe cancel → releaseSubLock($executeRaw #4) → markJobDone($executeRaw #5)
  *
  * alertFailedPermanentJobs:
- *   $queryRaw #7 → COUNT
+ *   $queryRaw #6/#7 → COUNT
  *
  * protectedStatus/account mismatch: validatePreConditions が早期リターン。
  *   acquireSubLock スキップ → $executeRaw #2 = markJobSkipped
+ *
+ * lockAcquireResult=0: acquireSubLock失敗 → diagnostic SELECT (q6) → $executeRaw #3 = markJobSkipped
  */
 function makeStdPrisma(jobs: typeof baseJob[], opts: {
   tenantAccountId?: string | null;
@@ -104,7 +107,9 @@ function makeStdPrisma(jobs: typeof baseJob[], opts: {
         if (skipAtValidate) return Promise.resolve(1);     // markJobSkipped (validate early return)
         return Promise.resolve(lockAcquireResult);         // acquireSubLock
       }
-      return Promise.resolve(1); // releaseSubLock, markJobDone/Skipped/NeedsInvestigation
+      // e3: cancelling state transition (or markJobSkipped if lockAcquireResult=0/'blocked')
+      // e4+: releaseSubLock, markJobDone/Skipped/NeedsInvestigation
+      return Promise.resolve(1);
     }),
     $queryRaw: jest.fn().mockImplementation(() => {
       qCallCount++;
@@ -117,7 +122,10 @@ function makeStdPrisma(jobs: typeof baseJob[], opts: {
         ? Promise.resolve([{ status: protectedStatus }])
         : Promise.resolve([]);                                       // protectedSubs
       if (qCallCount === 5) return Promise.resolve([]);             // lockConflict
-      if (qCallCount === 6) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]); // ownerToken
+      // q6: diagnostic SELECT when acquireSubLock returns 0 (blocked/no_row判定)
+      if (qCallCount === 6 && lockAcquireResult === 0) {
+        return Promise.resolve([{ status: 'active' }]);             // simulate 'blocked'
+      }
       return Promise.resolve([]);                                    // alertFailedPermanentJobs
     }),
   };
@@ -309,8 +317,8 @@ describe('SUB-CANCEL-14: Stripe 404 はアカウント一致確認なしに done
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
     await svc.processAll();
     expect(stripe.retrieveSubscription).toHaveBeenCalledWith('acct_connect_test', 'sub_old_111');
-    // claim + acquireSubLock + releaseSubLock + markJobDone = 4
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(4);
+    // claim + acquireSubLock + cancelling + releaseSubLock + markJobDone = 5
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(5);
   });
 
   it('cancel 404 + retrieve 404 → needs_investigation (二重404でdoneにしない)', async () => {
@@ -323,8 +331,8 @@ describe('SUB-CANCEL-14: Stripe 404 はアカウント一致確認なしに done
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
     await svc.processAll();
-    // claim + acquireSubLock + releaseSubLock + markJobNeedsInvestigation = 4
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(4);
+    // claim + acquireSubLock + cancelling + releaseSubLock + markJobNeedsInvestigation = 5
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(5);
   });
 });
 
@@ -450,10 +458,19 @@ describe('SUB-CANCEL-16: failed_permanent / needs_investigation ジョブの管�
 // ─── SUB-CANCEL-17 ────────────────────────────────────────────────────────────
 
 describe('SUB-CANCEL-17: リース失効後の旧ワーカーは API 呼び出し前に停止', () => {
-  it('ownership check が owner_token 不一致 → Stripe API 未呼び出し', async () => {
+  it('cancelling transition が 0 rows（リース切れ/所有権喪失）→ Stripe API 未呼び出し', async () => {
+    // 旧ワーカーはlease_expires_at > NOW()条件が偽になるため、cancelling transition が0rowsを返す
+    // これにより旧ワーカーはStripe APIを呼び出せず停止する（SUB-CANCEL-17根本修正）
+    let eCount = 0;
     let qCount = 0;
     const prisma = {
-      $executeRaw: jest.fn().mockResolvedValue(1),
+      $executeRaw: jest.fn().mockImplementation(() => {
+        eCount++;
+        if (eCount === 1) return Promise.resolve(1); // claim
+        if (eCount === 2) return Promise.resolve(1); // acquireSubLock → 'acquired'
+        if (eCount === 3) return Promise.resolve(0); // cancelling transition → 0 (リース切れ)
+        return Promise.resolve(1);                   // releaseSubLock (lockResult='acquired' なので呼ばれる)
+      }),
       $queryRaw: jest.fn().mockImplementation(() => {
         qCount++;
         if (qCount === 1) return Promise.resolve([]);
@@ -461,7 +478,6 @@ describe('SUB-CANCEL-17: リース失効後の旧ワーカーは API 呼び出�
         if (qCount === 3) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
         if (qCount === 4) return Promise.resolve([]);
         if (qCount === 5) return Promise.resolve([]);
-        if (qCount === 6) return Promise.resolve([{ owner_token: 'different-owner-token' }]); // 新オーナーが取得
         return Promise.resolve([]);
       }),
     };

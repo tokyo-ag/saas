@@ -196,12 +196,14 @@ export class SubscriptionCancelJobService implements OnModuleInit {
   // ─── 内部処理 ──────────────────────────────────────────────────────────────
 
   private async processReadyJobs() {
-    // 期限切れ processing を pending に戻す（リース期限切れ復旧）
-    // SUB-CANCEL-18: リース切れで処理権を失ったジョブの解約ロックも解除する
+    // 期限切れ processing / cancelling を pending に戻す（リース期限切れ復旧）
+    // SUB-CANCEL-17/18: リース切れで処理権を失ったジョブの解約ロックも解除する
+    // 'cancelling' はStripe API呼び出し直前の状態。リース切れなら安全にリセット可能
+    // （Stripe側はidempotencyKeyで重複呼び出しを安全に収束させる）
     const expiredJobs = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE stripe_subscription_cancel_jobs
       SET status = 'pending', owner_token = NULL, lease_expires_at = NULL
-      WHERE status = 'processing' AND lease_expires_at < NOW()
+      WHERE status IN ('processing', 'cancelling') AND lease_expires_at < NOW()
       RETURNING id
     `;
     for (const { id } of expiredJobs) {
@@ -269,23 +271,36 @@ export class SubscriptionCancelJobService implements OnModuleInit {
 
     // ─ Step 2: 解約ロック取得（SUB-CANCEL-18 TOCTOU対策）────────────────
     // member_subscriptions の pending_cancel_job_id を原子的に設定する。
-    // 保護対象ステータスでない（かつロックなし）場合のみ成功する。
-    const lockAcquired = await this.acquireSubLock(job);
-    if (!lockAcquired) {
-      this.logger.warn(`[SubCancelJob] Cannot acquire sub-lock for job=${job.id} oldSub=${job.old_sub_id}`);
+    // 'blocked'  → 保護対象ステータス: Stripe API を呼ばずスキップ
+    // 'no_row'   → DBに行なし（新サブへ移行済み等）: Stripe側はまだ解約要の可能性があるので続行
+    // 'acquired' → ロック取得成功: 続行
+    const lockResult = await this.acquireSubLock(job);
+    if (lockResult === 'blocked') {
+      this.logger.warn(`[SubCancelJob] Sub is protected in DB, skipping job=${job.id} oldSub=${job.old_sub_id}`);
       await this.markJobSkipped(job.id, ownerToken, 'old_sub_still_protected_in_db');
       return;
     }
+    if (lockResult === 'no_row') {
+      this.logger.log(`[SubCancelJob] No matching DB row for oldSub=${job.old_sub_id} — proceeding with Stripe-only cancel job=${job.id}`);
+    }
 
-    // ─ Step 3: 所有権再確認（SUB-CANCEL-17: リース失効後の旧ワーカー対策）───
-    const owned = await this.prisma.$queryRaw<{ owner_token: string | null }[]>`
-      SELECT owner_token FROM stripe_subscription_cancel_jobs
+    // ─ Step 3: Stripe API呼び出しへの原子的コミット（SUB-CANCEL-17）──────
+    // processing → cancelling へ原子的に遷移させる。
+    // リース失効または所有権喪失なら遷移は0行で失敗 → Stripe API を呼ばない。
+    // 旧ワーカーはリース期限切れにより lease_expires_at > NOW() が偽となり除外される。
+    // 単なる「チェック追加」ではなく「状態遷移によるコミット」であり、
+    // cancelling 状態はWebhook側の解約意図チェック(stripe_subscription_cancel_jobs)に反映される。
+    const committed = await this.prisma.$executeRaw`
+      UPDATE stripe_subscription_cancel_jobs
+      SET status = 'cancelling'
       WHERE id = ${job.id}::uuid
+        AND owner_token = ${ownerToken}
+        AND status = 'processing'
+        AND lease_expires_at > NOW()
     `;
-    if (!owned.length || owned[0].owner_token !== ownerToken) {
-      this.logger.warn(`[SubCancelJob] Ownership lost before API call job=${job.id}`);
-      // ロックを解除（他のワーカーがリカバリーできるように）
-      await this.releaseSubLock(job.id, null);
+    if (Number(committed) === 0) {
+      this.logger.warn(`[SubCancelJob] Ownership lost or lease expired before API call job=${job.id}`);
+      if (lockResult === 'acquired') await this.releaseSubLock(job.id, null);
       return;
     }
 
@@ -426,11 +441,14 @@ export class SubscriptionCancelJobService implements OnModuleInit {
 
   /**
    * SUB-CANCEL-18 TOCTOU: member_subscriptions に解約ロックを設定する。
-   * 保護対象ステータスでない（かつロックなし）場合のみ成功（return true）。
-   * この原子的UPDATEが失敗した場合 = Stripe API を呼ばない。
+   * 'blocked': 保護対象ステータス（解約しない）
+   * 'acquired': ロック取得成功（解約実行）
+   * 'no_row': DBに行なし（stripeSubscriptionIdが変わった等）→ Stripe側のみ解約
+   *
+   * SUB-CANCEL-13.4: 'no_row'の場合でも解約を試みる。
+   * StripeにはまだoldSubが残っている可能性があり、DBの行変化と独立して処理すべき。
    */
-  private async acquireSubLock(job: JobRow): Promise<boolean> {
-    // 保護対象ステータスのリストを配列で構築
+  private async acquireSubLock(job: JobRow): Promise<'acquired' | 'blocked' | 'no_row'> {
     const protectedStatuses = Array.from(PROTECTED_DB_STATUSES);
     const updated = await this.prisma.$executeRaw`
       UPDATE member_subscriptions
@@ -440,7 +458,18 @@ export class SubscriptionCancelJobService implements OnModuleInit {
         AND status NOT IN (${protectedStatuses[0]}, ${protectedStatuses[1]}, ${protectedStatuses[2]})
         AND (pending_cancel_job_id IS NULL OR pending_cancel_job_id = ${job.id})
     `;
-    return Number(updated) > 0;
+    if (Number(updated) > 0) return 'acquired';
+
+    // ロック取得失敗の原因を判定する
+    const rows = await this.prisma.$queryRaw<{ status: string }[]>`
+      SELECT status FROM member_subscriptions
+      WHERE tenant_id = ${job.tenant_id}
+        AND stripe_subscription_id = ${job.old_sub_id}
+      LIMIT 1
+    `;
+    if (rows.length === 0) return 'no_row';
+    // 行はあるが保護対象ステータス or 他ジョブのロック
+    return 'blocked';
   }
 
   /** 解約ロックを解除する。ownerToken=null の場合は無条件で解除（管理者リセット/タイムアウト用）。 */
