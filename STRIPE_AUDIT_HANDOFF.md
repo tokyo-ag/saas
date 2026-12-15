@@ -2,7 +2,7 @@
 # COMIU Stripe決済基盤 — Claude開発完了・Codex独立受入待ち
 
 生成日時: 2026-12-15 (JST)
-ステータス: **Claude開発完了 / Codex独立受入未実施**
+ステータス: **Claude開発完了 / Codex独立受入待ち（Phase 3-A.3.4追加コミット: 2150b833）**
 
 ---
 
@@ -14,7 +14,7 @@
 | Stripe専用開発環境 | C:\saas-stripe-dev |
 | ブランチ | fix/stripe-webhook-integrity |
 | 本番基準コミット | a12adf85e5751929d613268fe391ccdef4138d91 |
-| 最終開発コミット | 0baad460 |
+| 最終開発コミット | 2150b833 (Phase 3-A.3.4) |
 
 ---
 
@@ -28,11 +28,13 @@
 | 3-A.3 (LEASE-01) | a354e1be | LEASE-01: 業務更新をFOR UPDATEトランザクション内で保護 |
 | 3-A.3.1 (SUB-CANCEL-01) | 6225e4d7 | Transactional Outbox: 旧サブスクリプション解約ジョブ |
 | 3-A.3.2 (SUB-CANCEL-13〜21) | e3a2e476 | 解約対象再検証・404誤判定修正・livemode検証・管理者復旧 |
-| 3-A.3.3 (BUILD-01他) | 41b78924 | BUILD-01修正 + SUB-CANCELビルド安全性 |
+| 3-A.3.3 (BUILD-01他) | 41b78924 | BUILD-01修正 + SUB-CANCELビルド安全性 (**Codex不合格**) |
 | 3-A.4 | bcd8614f | null照合バイパス除去: verifyCheckoutSession |
 | 3-A.5 | 88fe0109 | 監査記録永続性: try/catch除去 + livemode追加 |
 | 3-A.6 | ed809177 | LINE通知消失防止: paymentNotifyRetryAtをTX内でセット |
 | 3-A.7 | 0baad460 | マイグレーション安全性: 重複排除ガード |
+| 3-A.8 | 29d19407 | 全体回帰 + 引き継ぎ文書 |
+| 3-A.3.4 (根本修正) | 2150b833 | SUB-CANCEL根本修正: cancellingステート + 共通状態管理 |
 
 ---
 
