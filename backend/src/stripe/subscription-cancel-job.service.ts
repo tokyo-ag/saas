@@ -196,21 +196,34 @@ export class SubscriptionCancelJobService implements OnModuleInit {
   // ─── 内部処理 ──────────────────────────────────────────────────────────────
 
   private async processReadyJobs() {
-    // 期限切れ processing / cancelling を pending に戻す（リース期限切れ復旧）
-    // SUB-CANCEL-17/18: リース切れで処理権を失ったジョブの解約ロックも解除する
-    // 'cancelling' はStripe API呼び出し直前の状態。リース切れなら安全にリセット可能
-    // （Stripe側はidempotencyKeyで重複呼び出しを安全に収束させる）
-    const expiredJobs = await this.prisma.$queryRaw<{ id: string }[]>`
+    // 期限切れ processing を pending に戻す（リース期限切れ復旧）
+    // SUB-CANCEL-18: リース切れで処理権を失ったジョブの解約ロックも解除する
+    const expiredProcessing = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE stripe_subscription_cancel_jobs
       SET status = 'pending', owner_token = NULL, lease_expires_at = NULL
-      WHERE status IN ('processing', 'cancelling') AND lease_expires_at < NOW()
+      WHERE status = 'processing' AND lease_expires_at < NOW()
       RETURNING id
     `;
-    for (const { id } of expiredJobs) {
+    for (const { id } of expiredProcessing) {
       await this.prisma.$executeRaw`
         UPDATE member_subscriptions SET pending_cancel_job_id = NULL
         WHERE pending_cancel_job_id = ${id}
       `;
+    }
+
+    // SUB-CANCEL-17 根本修正: 期限切れ cancelling ジョブは盲目的にpendingへ戻さない。
+    // cancelling = Stripe API呼び出し中または呼び出し直前にリース切れ。
+    // Stripe retrieveで解約済みを確認できた場合はdoneへ遷移し、重複API呼び出しを防ぐ。
+    // 外部API呼び出しとDB更新の非原子性に対する根本的な安全設計。
+    const expiredCancelling = await this.prisma.$queryRaw<{
+      id: string; stripe_account: string; old_sub_id: string; livemode: boolean;
+    }[]>`
+      SELECT id, stripe_account, old_sub_id, livemode
+      FROM stripe_subscription_cancel_jobs
+      WHERE status = 'cancelling' AND lease_expires_at < NOW()
+    `;
+    for (const job of expiredCancelling) {
+      await this.recoverExpiredCancellingJob(job);
     }
 
     const jobs = await this.prisma.$queryRaw<JobRow[]>`
@@ -224,6 +237,77 @@ export class SubscriptionCancelJobService implements OnModuleInit {
 
     for (const job of jobs) {
       await this.processJob(job);
+    }
+  }
+
+  /**
+   * SUB-CANCEL-17 根本修正: cancelling状態でリース切れのジョブを安全に復旧する。
+   *
+   * cancelling = Stripe API呼び出しへのコミット済み状態。
+   * リース切れ時点でAPIが送信済み・送信中・未送信のいずれかが不明。
+   * Stripe retrieveで現在の解約状態を確認し:
+   *   - 解約済み   → done に直接遷移（重複API呼び出しを防ぐ）
+   *   - 未解約     → pending に戻して再試行
+   *   - 404        → needs_investigation（二重404：解約確認不能）
+   *   - Stripe障害 → pending に戻して再試行
+   */
+  private async recoverExpiredCancellingJob(job: {
+    id: string; stripe_account: string; old_sub_id: string; livemode: boolean;
+  }): Promise<void> {
+    this.logger.warn(
+      `[SubCancelJob] Recovering expired cancelling job=${job.id} oldSub=${job.old_sub_id} — verifying via Stripe retrieve`,
+    );
+    try {
+      const sub = await this.stripe.retrieveSubscription(job.stripe_account, job.old_sub_id);
+      if (sub?.status === 'canceled' || sub?.status === 'incomplete_expired') {
+        // Stripe側で解約済み確認 → 新規API呼び出し不要、doneに遷移
+        this.logger.log(
+          `[SubCancelJob] Expired cancelling: sub=${job.old_sub_id} confirmed cancelled via retrieve → marking done job=${job.id}`,
+        );
+        await this.prisma.$executeRaw`
+          UPDATE stripe_subscription_cancel_jobs
+          SET status = 'done', completed_at = NOW(), owner_token = NULL, lease_expires_at = NULL
+          WHERE id = ${job.id}::uuid AND status = 'cancelling'
+        `;
+        await this.releaseSubLock(job.id, null);
+      } else {
+        // まだ解約されていない → pending に戻して再試行
+        this.logger.warn(
+          `[SubCancelJob] Expired cancelling: sub=${job.old_sub_id} status=${sub?.status} not cancelled → resetting to pending job=${job.id}`,
+        );
+        await this.prisma.$executeRaw`
+          UPDATE stripe_subscription_cancel_jobs
+          SET status = 'pending', owner_token = NULL, lease_expires_at = NULL
+          WHERE id = ${job.id}::uuid AND status = 'cancelling'
+        `;
+        await this.releaseSubLock(job.id, null);
+      }
+    } catch (err: unknown) {
+      if (this.isStripeNotFound(err)) {
+        // retrieve 404 → 解約確認不能（cancel APIが404で始まり retrieve も404）
+        this.logger.error(
+          `[SubCancelJob] Expired cancelling: retrieve 404 for sub=${job.old_sub_id} — needs investigation job=${job.id}`,
+        );
+        await this.prisma.$executeRaw`
+          UPDATE stripe_subscription_cancel_jobs
+          SET status = 'needs_investigation', owner_token = NULL, lease_expires_at = NULL,
+              last_error = 'cancelling expired: retrieve returned 404, cancellation state unverifiable'
+          WHERE id = ${job.id}::uuid AND status = 'cancelling'
+        `;
+        await this.releaseSubLock(job.id, null);
+      } else {
+        // Stripeネットワーク障害等 → pending に戻して再試行
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.error(
+          `[SubCancelJob] Expired cancelling: retrieve failed for sub=${job.old_sub_id}, resetting to pending job=${job.id}: ${msg}`,
+        );
+        await this.prisma.$executeRaw`
+          UPDATE stripe_subscription_cancel_jobs
+          SET status = 'pending', owner_token = NULL, lease_expires_at = NULL
+          WHERE id = ${job.id}::uuid AND status = 'cancelling'
+        `;
+        await this.releaseSubLock(job.id, null);
+      }
     }
   }
 

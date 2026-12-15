@@ -785,6 +785,11 @@ export class StripeWebhookController {
                 stripeSubscriptionId: subscriptionId,
                 stripeCustomerId: customerId ?? null,
                 cancelledAt: null,
+                // SUB-CANCEL-18: DBトリガーはpendingCancelJobId IS NOT NULL かつ
+                // 保護対象ステータスへの更新を禁止する。
+                // 新サブID切り替え時は旧サブのロックを明示的に解除する。
+                // （旧サブの解約はstripe_subscription_cancel_jobsで管理される）
+                pendingCancelJobId: null,
               },
             });
             this.logger.log(

@@ -54,20 +54,22 @@ const baseJob = {
  * 標準的な $queryRaw/$executeRaw シーケンス（実装の呼び出し順）:
  *
  * processReadyJobs:
- *   $queryRaw #1 → expiredJobs (UPDATE RETURNING) → []
- *   $queryRaw #2 → SELECT pending jobs
+ *   $queryRaw #1 → expiredProcessing (UPDATE WHERE status='processing' RETURNING) → []
+ *   $queryRaw #2 → expiredCancelling (SELECT WHERE status='cancelling') → []
+ *                  ※期限切れcancellingジョブがあれば recoverExpiredCancellingJob が呼ばれる
+ *   $queryRaw #3 → SELECT pending jobs
  *
  * processJob:
  *   $executeRaw #1 → claim
  *
  * validatePreConditions:
- *   $queryRaw #3 → tenants
- *   $queryRaw #4 → protectedSubs
- *   $queryRaw #5 → lockConflict
+ *   $queryRaw #4 → tenants
+ *   $queryRaw #5 → protectedSubs
+ *   $queryRaw #6 → lockConflict
  *
  * acquireSubLock:
  *   $executeRaw #2 → UPDATE pending_cancel_job_id
- *   ($queryRaw #6 → diagnostic SELECT when UPDATE returns 0: blocked/no_row判定)
+ *   ($queryRaw #7 → diagnostic SELECT when UPDATE returns 0: blocked/no_row判定)
  *
  * Step 3: cancelling state transition (SUB-CANCEL-17)
  *   $executeRaw #3 → UPDATE processing→cancelling (0=所有権喪失/リース切れ)
@@ -75,12 +77,12 @@ const baseJob = {
  * Stripe cancel → releaseSubLock($executeRaw #4) → markJobDone($executeRaw #5)
  *
  * alertFailedPermanentJobs:
- *   $queryRaw #6/#7 → COUNT
+ *   $queryRaw #7/#8 → COUNT
  *
  * protectedStatus/account mismatch: validatePreConditions が早期リターン。
  *   acquireSubLock スキップ → $executeRaw #2 = markJobSkipped
  *
- * lockAcquireResult=0: acquireSubLock失敗 → diagnostic SELECT (q6) → $executeRaw #3 = markJobSkipped
+ * lockAcquireResult=0: acquireSubLock失敗 → diagnostic SELECT (q7) → $executeRaw #3 = markJobSkipped
  */
 function makeStdPrisma(jobs: typeof baseJob[], opts: {
   tenantAccountId?: string | null;
@@ -113,17 +115,18 @@ function makeStdPrisma(jobs: typeof baseJob[], opts: {
     }),
     $queryRaw: jest.fn().mockImplementation(() => {
       qCallCount++;
-      if (qCallCount === 1) return Promise.resolve([]);             // expiredJobs
-      if (qCallCount === 2) return Promise.resolve(jobs);           // pending jobs
-      if (qCallCount === 3) return tenantAccountId !== null
+      if (qCallCount === 1) return Promise.resolve([]);             // expiredProcessing
+      if (qCallCount === 2) return Promise.resolve([]);             // expiredCancelling
+      if (qCallCount === 3) return Promise.resolve(jobs);           // pending jobs
+      if (qCallCount === 4) return tenantAccountId !== null
         ? Promise.resolve([{ stripe_account_id: tenantAccountId }])
         : Promise.resolve([]);                                       // tenants
-      if (qCallCount === 4) return protectedStatus
+      if (qCallCount === 5) return protectedStatus
         ? Promise.resolve([{ status: protectedStatus }])
         : Promise.resolve([]);                                       // protectedSubs
-      if (qCallCount === 5) return Promise.resolve([]);             // lockConflict
-      // q6: diagnostic SELECT when acquireSubLock returns 0 (blocked/no_row判定)
-      if (qCallCount === 6 && lockAcquireResult === 0) {
+      if (qCallCount === 6) return Promise.resolve([]);             // lockConflict
+      // q7: diagnostic SELECT when acquireSubLock returns 0 (blocked/no_row判定)
+      if (qCallCount === 7 && lockAcquireResult === 0) {
         return Promise.resolve([{ status: 'active' }]);             // simulate 'blocked'
       }
       return Promise.resolve([]);                                    // alertFailedPermanentJobs
@@ -245,17 +248,18 @@ describe('SubscriptionCancelJobService.processAll', () => {
         eCallCount++;
         if (eCallCount === 1) return Promise.resolve(1); // claim
         if (eCallCount === 2) return Promise.resolve(1); // acquireSubLock
-        if (eCallCount === 3) return Promise.resolve(1); // releaseSubLock
-        return Promise.reject(new Error('DB connection lost')); // markJobDone失敗
+        if (eCallCount === 3) return Promise.resolve(1); // cancellingTransition
+        return Promise.reject(new Error('DB connection lost')); // releaseSubLock失敗（Stripe API呼び出し後）
       }),
       $queryRaw: jest.fn().mockImplementation(() => {
         qCallCount++;
-        if (qCallCount === 1) return Promise.resolve([]); // expiredJobs
-        if (qCallCount === 2) return Promise.resolve([baseJob]);
-        if (qCallCount === 3) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
-        if (qCallCount === 4) return Promise.resolve([]);
-        if (qCallCount === 5) return Promise.resolve([]);
-        if (qCallCount === 6) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]);
+        if (qCallCount === 1) return Promise.resolve([]); // expiredProcessing
+        if (qCallCount === 2) return Promise.resolve([]); // expiredCancelling
+        if (qCallCount === 3) return Promise.resolve([baseJob]); // pendingJobs
+        if (qCallCount === 4) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]); // tenants
+        if (qCallCount === 5) return Promise.resolve([]); // protectedSubs
+        if (qCallCount === 6) return Promise.resolve([]); // lockConflict
+        if (qCallCount === 7) return Promise.resolve([{ owner_token: 'mock-cancel-job-token' }]); // diagnostic
         return Promise.resolve([]);
       }),
     };
@@ -473,11 +477,12 @@ describe('SUB-CANCEL-17: リース失効後の旧ワーカーは API 呼び出�
       }),
       $queryRaw: jest.fn().mockImplementation(() => {
         qCount++;
-        if (qCount === 1) return Promise.resolve([]);
-        if (qCount === 2) return Promise.resolve([baseJob]);
-        if (qCount === 3) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
-        if (qCount === 4) return Promise.resolve([]);
+        if (qCount === 1) return Promise.resolve([]);  // expiredProcessing
+        if (qCount === 2) return Promise.resolve([]);  // expiredCancelling
+        if (qCount === 3) return Promise.resolve([baseJob]);
+        if (qCount === 4) return Promise.resolve([{ stripe_account_id: 'acct_connect_test' }]);
         if (qCount === 5) return Promise.resolve([]);
+        if (qCount === 6) return Promise.resolve([]);
         return Promise.resolve([]);
       }),
     };
@@ -486,6 +491,44 @@ describe('SUB-CANCEL-17: リース失効後の旧ワーカーは API 呼び出�
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
     await svc.processAll();
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
+  });
+
+  it('期限切れcancellingジョブ: retrieve→canceled → doneに遷移し重複API呼び出しなし', async () => {
+    // SUB-CANCEL-17 根本修正: cancelling期限切れ時はStripe retrieveで確認し、
+    // 解約済みならdoneへ直接遷移。新規ワーカーによる重複API呼び出しを防ぐ。
+    const expiredCancellingJob = {
+      id: 'job-uuid-exp',
+      stripe_account: 'acct_connect_test',
+      old_sub_id: 'sub_old_111',
+      livemode: false,
+    };
+    const stripe = makeMockStripe({
+      cancelSubscription: jest.fn(),
+      retrieveSubscription: jest.fn().mockResolvedValue({ id: 'sub_old_111', status: 'canceled', livemode: false }),
+    });
+    const prisma = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest.fn().mockImplementation((..._args: unknown[]) => {
+        return Promise.resolve([expiredCancellingJob]); // expiredCancelling に1件返す
+      }),
+    };
+    // processAll() の expiredProcessing (q1) = [], expiredCancelling (q2) = [job], pendingJobs (q3) = []
+    let qCount = 0;
+    (prisma.$queryRaw as jest.Mock).mockImplementation(() => {
+      qCount++;
+      if (qCount === 1) return Promise.resolve([]);                      // expiredProcessing
+      if (qCount === 2) return Promise.resolve([expiredCancellingJob]);  // expiredCancelling
+      return Promise.resolve([]);                                         // pendingJobs/alertFailed
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
+    await svc.processAll();
+    // Stripe cancel は呼ばれない（retrieveで確認）
+    expect(stripe.cancelSubscription).not.toHaveBeenCalled();
+    // Stripe retrieve は呼ばれる（解約確認）
+    expect(stripe.retrieveSubscription).toHaveBeenCalledWith('acct_connect_test', 'sub_old_111');
+    // doneへのDB更新が実行される
+    expect(prisma.$executeRaw).toHaveBeenCalled();
   });
 });
 
