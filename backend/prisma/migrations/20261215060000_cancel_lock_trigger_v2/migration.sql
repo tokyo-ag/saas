@@ -1,24 +1,23 @@
--- Trigger v2: Redesign enforce_cancel_lock() to fix two issues:
+-- Trigger v2: redesign enforce_cancel_lock() to fix initial lock acquisition.
 --
--- Bug in v1 Check 1: fired on UPDATE even when pending_cancel_job_id was NULL before,
--- blocking legitimate initial lock acquisition (webhook handler setting job id on active sub).
--- Now Check 1 only fires when the lock was ALREADY held (OLD.pending_cancel_job_id IS NOT NULL).
+-- v1 Check 1 fired on UPDATE even when OLD.pending_cancel_job_id was NULL,
+-- blocking legitimate initial lock acquisition (webhook handler setting job id
+-- on an active subscription). Fixed: Check 1 (UPDATE path) now only fires when
+-- the lock was ALREADY held before this update (OLD.pending_cancel_job_id IS NOT NULL).
 --
--- v1 Check 2 (same sub-id reactivation) is now a subset of revised Check 1, but kept
--- separately for a precise error message.
+-- Decision table for UPDATE:
+--   initial lock set  (OLD.lock=NULL, NEW.lock=jobId, status stays protected) -> ALLOW
+--   status=protected, lock stays held (OLD=X, NEW=X)                          -> BLOCK
+--   same sub + atomic lock clear + protected (T2)                             -> BLOCK
+--   new sub + lock stays held + protected (T3)                                -> BLOCK
+--   new sub + atomic lock clear + protected (T4, checkout.session)            -> ALLOW
 --
--- Cases and expected outcomes:
---   INSERT active + lock → BLOCKED (unchanged)
---   UPDATE: initial lock set (OLD.lock=NULL, NEW.lock=jobId, status stays active) → ALLOW
---   UPDATE: status=active, lock stays held (OLD.lock=X, NEW.lock=X) → BLOCKED
---   UPDATE: same sub + atomic lock clear + active (T2) → BLOCKED
---   UPDATE: new sub + lock stays held + active (T3) → BLOCKED
---   UPDATE: new sub + atomic lock clear + active (T4, checkout.session) → ALLOW
+-- INSERT check is unchanged: block inserting a row with protected status AND lock.
 
 CREATE OR REPLACE FUNCTION enforce_cancel_lock()
 RETURNS TRIGGER AS $$
 BEGIN
-  -- INSERT check: block inserting a row with protected status AND cancel lock
+  -- INSERT check: block inserting with protected status and cancel lock set
   IF TG_OP = 'INSERT'
      AND NEW.status IN ('active', 'past_due', 'incomplete')
      AND NEW.pending_cancel_job_id IS NOT NULL THEN
@@ -28,9 +27,9 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
-  -- UPDATE check: block any protected-status update when lock was already held BEFORE this update,
-  -- EXCEPT the specific case of a different-sub-id being atomically activated with lock cleared
-  -- (checkout.session.completed use case).
+  -- UPDATE check: block protected status when lock was already held before this update,
+  -- EXCEPT when a different stripe_subscription_id is being atomically activated
+  -- with the lock cleared (checkout.session.completed use case).
   IF TG_OP = 'UPDATE'
      AND NEW.status IN ('active', 'past_due', 'incomplete')
      AND OLD.pending_cancel_job_id IS NOT NULL
@@ -40,7 +39,7 @@ BEGIN
        AND OLD.stripe_subscription_id IS DISTINCT FROM NEW.stripe_subscription_id
      ) THEN
     -- Distinguish same-sub reactivation (Check 2) from general lock violation (Check 1)
-    -- for a clearer error message.
+    -- for a more specific error message.
     IF NEW.pending_cancel_job_id IS NULL
        AND OLD.stripe_subscription_id IS NOT DISTINCT FROM NEW.stripe_subscription_id
        AND NEW.stripe_subscription_id IS NOT NULL THEN
