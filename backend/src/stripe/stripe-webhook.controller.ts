@@ -665,6 +665,10 @@ export class StripeWebhookController {
               paymentStatus: 'paid',
               stripeCheckoutSessionId: session.id,
               stripePaymentIntentId: paymentIntentId,
+              // TX内でretryAtを設定しスケジューラが回収可能にする。
+              // postTxFnが正常に実行された場合、sendPaymentNotifyIfEnabledが
+              // paymentNotifiedAtをセットしてスケジューラからの二重送信を防ぐ。
+              paymentNotifyRetryAt: new Date(),
             },
           });
 
@@ -922,6 +926,7 @@ export class StripeWebhookController {
             paymentStatus: 'paid',
             stripeCheckoutSessionId: session.id,
             stripePaymentIntentId: asyncPaymentIntentId,
+            paymentNotifyRetryAt: new Date(),
           },
         });
 
@@ -1263,6 +1268,7 @@ export class StripeWebhookController {
             paymentStatus: 'paid',
             stripeCheckoutSessionId: session.id,
             stripePaymentIntentId: paymentIntentId,
+            paymentNotifyRetryAt: new Date(),
           },
         });
 

@@ -1107,6 +1107,7 @@ describe('StripeWebhookController FONE webhook', () => {
         paymentStatus: 'paid',
         stripeCheckoutSessionId: 'cs_fone',
         stripePaymentIntentId: 'pi_test_123',
+        paymentNotifyRetryAt: expect.any(Date),
       },
     });
   });
