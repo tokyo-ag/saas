@@ -523,6 +523,7 @@ model Reservation {
   paymentNotifyRetryCount Int               @default(0) @map("payment_notify_retry_count")
   paymentNotifyRetryAt        DateTime?         @map("payment_notify_retry_at")
   paymentNotifyFailedAt       DateTime?         @map("payment_notify_failed_at")
+  paymentNotifyRetryKey  String?           @map("payment_notify_retry_key") @db.VarChar(36)
   applicationFeeAmount        Int?              @map("application_fee_amount")
   applicationFeeRate          Decimal?          @map("application_fee_rate") @db.Decimal(5, 4)
   stripeFeeAmount             Int?              @map("stripe_fee_amount")

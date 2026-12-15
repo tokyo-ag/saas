@@ -1407,6 +1407,7 @@ export class StripeWebhookController {
       select: {
         id: true,
         paymentNotifiedAt: true,
+        paymentNotifyRetryKey: true,
         memberId: true,
         eventId: true,
       },
@@ -1435,13 +1436,19 @@ export class StripeWebhookController {
     if (!event?.paymentNotifyEnabled) return;
     if (!tenant?.lineChannelAccessToken || !member?.lineUserId) return;
 
-    // 通知処理権を原子的に取得（並行Webhookによる二重送信防止）
+    // Reuse existing retry key or generate new one for idempotent LINE delivery
+    const retryKey = reservation.paymentNotifyRetryKey ?? randomUUID();
+
+    // Atomically claim notification right and persist retry key
     const claimed = await this.prisma.reservation.updateMany({
       where: { id: reservationId, tenantId, paymentNotifiedAt: null },
-      data: { paymentNotifiedAt: new Date(), paymentNotifyRetryAt: null },
+      data: {
+        paymentNotifiedAt: new Date(),
+        paymentNotifyRetryAt: null,
+        paymentNotifyRetryKey: retryKey,
+      },
     });
     if (claimed.count === 0) {
-      // 他プロセスがすでに通知権を取得済み
       return;
     }
 
@@ -1452,13 +1459,14 @@ export class StripeWebhookController {
         event.title,
         amountTotal ?? 0,
         event.paymentNotifyTemplate,
+        retryKey,
       );
     } catch (err) {
       this.logger.error(
         `[PaymentNotify] LINE送信失敗 res=${reservationId}`,
         err,
       );
-      // 通知権を解放して再試行可能にする
+      // Release claim for retry, preserve retryKey for idempotent resend
       const retryAt = new Date(Date.now() + 5 * 60 * 1000);
       await this.prisma.reservation.update({
         where: { id: reservationId },
@@ -1466,6 +1474,7 @@ export class StripeWebhookController {
           paymentNotifiedAt: null,
           paymentNotifyRetryCount: { increment: 1 },
           paymentNotifyRetryAt: retryAt,
+          // paymentNotifyRetryKey intentionally preserved for retry
         },
       });
       throw err;
