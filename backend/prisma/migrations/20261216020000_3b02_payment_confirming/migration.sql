@@ -1,4 +1,4 @@
-﻿-- Add payment_confirming status for Stripe pre-cancel check
+-- Add payment_confirming status for Stripe pre-cancel check
 ALTER TYPE "ReservationStatus" ADD VALUE IF NOT EXISTS 'payment_confirming';
 
 -- Columns for cancel-check retry scheduling (3B-02)
