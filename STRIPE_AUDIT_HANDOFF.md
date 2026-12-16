@@ -500,22 +500,37 @@ stripe listen --forward-to localhost:3021/api/stripe/connect
 | 本番DB影響なし | PASS | localhost:5435 (stripe_audit_db) のみ使用 |
 | SUB-CANCEL-17 回帰 | PASS | stale_business_updates=0, 新所有者更新=1 (実PostgreSQL) |
 | SUB-CANCEL-18 回帰 | PASS | app-level guard controller:785-796確認, 別sub_id切り替え許可 |
+| Backend build | PASS | dist/main.js確認済み |
+| Frontend build | PASS | next build成功 |
+| 全単体テスト 389/389 | PASS | 26スイート回帰なし |
+| Webhook DB整合性 | PASS | 全イベントlivemode=false, status=done |
+| 予約状態整合性 | PASS | reserved:3, waiting_payment:1, cancelled:1 |
+| 返金状態 | PASS | succeeded:1, pending:1 (reconcile対象) |
+| 金額不一致記録 | PASS | amount_mismatch 1件 stripe_payment_disputesに記録 |
+| Connect/Billingクライアント分離 | PASS (同一アカウント) | getConnectPlatformClient()→STRIPE_CONNECT_SECRET_KEY, 両者同一アカウント(acct_1UirheDYYDuH3s4Z)で検証 |
+| Connect Webhook経路 (S-07b) | PASS (モック) | stripe_account=acct_sandbox_connect_01, reservation→reserved確認 |
 
 **BLOCKED 理由:**
-- S-07a/c: Connect 有効化後に `ca_...` を `.env.test.local` の STRIPE_CONNECT_CLIENT_ID に設定  
-  URL: https://dashboard.stripe.com/test/settings/connect
+- S-07a: Express Account作成 — Stripe Connectダッシュボード未有効化 (acct_1UirheDYYDuH3s4Z)
+- S-07c: Connect返金 — 実Connect accountなし
+- S-07 OAuth: Connect Client ID未設定（意図的スキップ）
 - S-12: LINE_CHANNEL_ACCESS_TOKEN 未設定
+
+**残存リスク:**
+- Billing/Connect が現在同一アカウント（`acct_1UirheDYYDuH3s4Z`）のため、実際の2アカウント分離はConnect有効化後に再検証が必要
+- pending返金1件: `refunds`テーブルに存在、REFUND-RETRY-01対象
 
 ### 環境変数状況
 
 | 変数名 | 状態 |
 |--------|------|
-| STRIPE_BILLING_SECRET_KEY | 設定済み |
+| STRIPE_BILLING_SECRET_KEY | 設定済み (acct_1UirheDYYDuH3s4Z) |
+| STRIPE_CONNECT_SECRET_KEY | 設定済み (同一アカウント — 本来別アカウント想定) |
 | STRIPE_BILLING_WEBHOOK_SECRET | 設定済み (whsec_57...len=70) |
 | STRIPE_CONNECT_WEBHOOK_SECRET | 設定済み (同値) |
 | STRIPE_PRO_PRICE_ID | 設定済み (price_1UnENODYYDuH3s4ZvtbIkxd6) |
 | STRIPE_STANDARD_PRICE_ID | 設定済み (price_1UnENNDYYDuH3s4ZpBQpgzoR) |
-| STRIPE_CONNECT_CLIENT_ID | 未設定 — Connect有効化後に ca_... を設定 |
+| STRIPE_CONNECT_CLIENT_ID | 未設定 (OAuth未実施) |
 
 ### DB 最終状態
 
