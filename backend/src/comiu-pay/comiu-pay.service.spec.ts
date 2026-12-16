@@ -20,7 +20,10 @@ describe('ComiuPayService.listLinks', () => {
       { id: 'link-1', tenantId: 'tenant-a', label: '参加費', amount: 1500 },
     ];
     const findMany = jest.fn().mockResolvedValue(links);
-    const service = makeService({ paymentLink: { findMany } });
+    const service = makeService({
+      tenant: { findUnique: jest.fn().mockResolvedValue({ plan: 'pro' }) },
+      paymentLink: { findMany },
+    });
 
     const result = await service.listLinks('tenant-a');
 
@@ -33,14 +36,14 @@ describe('ComiuPayService.listLinks', () => {
 
 describe('ComiuPayService.createLink', () => {
   it('rejects empty label', async () => {
-    const service = makeService({ tenant: { findUnique: jest.fn() } });
+    const service = makeService({ tenant: { findUnique: jest.fn().mockResolvedValue({ plan: 'pro' }) } });
     await expect(
       service.createLink('tenant-a', { label: '  ', amount: 1500 }),
     ).rejects.toThrow(BadRequestException);
   });
 
   it('rejects amount less than 1', async () => {
-    const service = makeService({ tenant: { findUnique: jest.fn() } });
+    const service = makeService({ tenant: { findUnique: jest.fn().mockResolvedValue({ plan: 'pro' }) } });
     await expect(
       service.createLink('tenant-a', { label: '参加費', amount: 0 }),
     ).rejects.toThrow(BadRequestException);
@@ -48,7 +51,7 @@ describe('ComiuPayService.createLink', () => {
 
   it('rejects when tenant has no stripeAccountId (Connect未連携)', async () => {
     const service = makeService({
-      tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: null }) },
+      tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: null, plan: 'pro' }) },
     });
     await expect(
       service.createLink('tenant-a', { label: '参加費', amount: 1500 }),
@@ -57,7 +60,7 @@ describe('ComiuPayService.createLink', () => {
 
   it('rejects when Connect account audit is not complete (審査未完了)', async () => {
     const service = makeService(
-      { tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) } },
+      { tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test', plan: 'pro' }) } },
       { getConnectAccount: jest.fn().mockResolvedValue({ charges_enabled: false, payouts_enabled: false }) },
     );
     await expect(
@@ -74,7 +77,7 @@ describe('ComiuPayService.createLink', () => {
 
     const service = makeService(
       {
-        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_connect_abc' }) },
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_connect_abc', plan: 'pro' }) },
         paymentLink: { create: prismaCreate },
       },
       {
@@ -108,7 +111,7 @@ describe('ComiuPayService.createLink', () => {
 
     const service = makeService(
       {
-        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) },
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test', plan: 'pro' }) },
         paymentLink: { create: prismaCreate },
       },
       {
@@ -188,7 +191,7 @@ describe('ComiuPayService.createLink — Application Fee', () => {
 
     const service = makeService(
       {
-        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) },
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test', plan: 'pro' }) },
         paymentLink: { create: prismaCreate },
       },
       {
@@ -222,7 +225,7 @@ describe('ComiuPayService.createLink — Application Fee', () => {
 
     const service = makeService(
       {
-        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) },
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test', plan: 'pro' }) },
         paymentLink: { create: prismaCreate },
       },
       {
@@ -264,7 +267,7 @@ describe('ComiuPayService.createLink — Application Fee', () => {
 
     const service = makeService(
       {
-        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test' }) },
+        tenant: { findUnique: jest.fn().mockResolvedValue({ stripeAccountId: 'acct_test', plan: 'pro' }) },
         paymentLink: { create: prismaCreate },
       },
       {
@@ -354,13 +357,11 @@ describe('ComiuPayService.listPayments', () => {
         },
       },
       {
-        listConnectCharges: jest.fn().mockResolvedValue({
-          data: [
-            { id: 'ch_1', amount: 1500, paid: true, refunded: false, payment_link: myLinkId, status: 'succeeded', receipt_url: null, created: 1700000000 },
-            { id: 'ch_2', amount: 2000, paid: true, refunded: false, payment_link: otherLinkId, status: 'succeeded', receipt_url: null, created: 1700000001 },
-            { id: 'ch_3', amount: 1500, paid: false, refunded: false, payment_link: myLinkId, status: 'pending', receipt_url: null, created: 1700000002 },
-          ],
-        }),
+        listAllConnectCharges: jest.fn().mockResolvedValue([
+          { id: 'ch_1', amount: 1500, paid: true, refunded: false, payment_link: myLinkId, status: 'succeeded', receipt_url: null, created: 1700000000 },
+          { id: 'ch_2', amount: 2000, paid: true, refunded: false, payment_link: otherLinkId, status: 'succeeded', receipt_url: null, created: 1700000001 },
+          { id: 'ch_3', amount: 1500, paid: false, refunded: false, payment_link: myLinkId, status: 'pending', receipt_url: null, created: 1700000002 },
+        ]),
       },
     );
 
@@ -384,13 +385,11 @@ describe('ComiuPayService.listPayments', () => {
         },
       },
       {
-        listConnectCharges: jest.fn().mockResolvedValue({
-          data: [
-            { id: 'ch_1', amount: 1500, paid: true, refunded: false, payment_link: linkId, status: 'succeeded', receipt_url: null, created: 1700000000 },
-            { id: 'ch_2', amount: 2000, paid: true, refunded: false, payment_link: linkId, status: 'succeeded', receipt_url: null, created: 1700000001 },
-            { id: 'ch_3', amount: 1000, paid: true, refunded: true, payment_link: linkId, status: 'succeeded', receipt_url: null, created: 1700000002 },
-          ],
-        }),
+        listAllConnectCharges: jest.fn().mockResolvedValue([
+          { id: 'ch_1', amount: 1500, paid: true, refunded: false, payment_link: linkId, status: 'succeeded', receipt_url: null, created: 1700000000 },
+          { id: 'ch_2', amount: 2000, paid: true, refunded: false, payment_link: linkId, status: 'succeeded', receipt_url: null, created: 1700000001 },
+          { id: 'ch_3', amount: 1000, paid: true, refunded: true, payment_link: linkId, status: 'succeeded', receipt_url: null, created: 1700000002 },
+        ]),
       },
     );
 
