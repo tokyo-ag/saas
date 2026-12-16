@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+﻿import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -589,7 +589,7 @@ export class SubscriptionCancelJobService implements OnModuleInit {
    * （起動障害を防ぐため）。
    */
   private checkLivemodeConsistency(jobLivemode: boolean): boolean {
-    const key = process.env.STRIPE_BILLING_SECRET_KEY;
+    const key = process.env.STRIPE_CONNECT_SECRET_KEY;
     if (!key) return true;
     const keyIsLive = key.startsWith('sk_live_');
     const keyIsTest = key.startsWith('sk_test_');

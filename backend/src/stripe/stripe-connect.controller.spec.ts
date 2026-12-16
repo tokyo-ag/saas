@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   InternalServerErrorException,
@@ -106,7 +106,7 @@ function makeCtrl(opts: {
   const prisma = makePrisma({ tenant: opts.tenant, conflict: opts.conflict, updateCount: opts.updateCount });
   const stripe = makeStripe(opts.accountOverrides, opts.stripeThrows);
   const payTos = makePayTos(opts.consented ?? true);
-  process.env.STRIPE_BILLING_SECRET_KEY = 'test-secret-key-32bytes-xxxxxxxxxx';
+  process.env.STRIPE_CONNECT_SECRET_KEY = 'test-secret-key-32bytes-xxxxxxxxxx';
   process.env.BACKEND_URL = 'https://api.comiu.example';
   const ctrl = new StripeConnectController(stripe as never, prisma as never, payTos as never);
   return { ctrl, prisma, stripe, payTos };
@@ -239,7 +239,7 @@ describe('OAuth state build/verify', () => {
   let ctrl: StripeConnectController;
 
   beforeEach(() => {
-    process.env.STRIPE_BILLING_SECRET_KEY = 'test-secret-key-32bytes-xxxxxxxxxx';
+    process.env.STRIPE_CONNECT_SECRET_KEY = 'test-secret-key-32bytes-xxxxxxxxxx';
     process.env.BACKEND_URL = 'https://api.comiu.example';
     const prisma = makePrisma({ tenant: { id: 'tenant-a', stripeAccountId: null, paymentMode: 'direct' } });
     ctrl = new StripeConnectController(makeStripe() as never, prisma as never, makePayTos() as never);
@@ -304,7 +304,7 @@ describe('OAuth state build/verify', () => {
 
   it('期限切れstateはinvalid_stateでリダイレクト', async () => {
     // 過去のexpiry
-    const secret = process.env.STRIPE_BILLING_SECRET_KEY!;
+    const secret = process.env.STRIPE_CONNECT_SECRET_KEY!;
     const { createHmac: hmac, randomBytes: rb } = require('crypto');
     const nonce = rb(16).toString('hex');
     const exp = Date.now() - 1000; // すでに期限切れ
@@ -455,3 +455,4 @@ describe('StripeConnectController.activate', () => {
     await expect(ctrl.activate('tenant-x')).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+

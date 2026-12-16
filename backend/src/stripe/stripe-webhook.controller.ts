@@ -512,7 +512,7 @@ export class StripeWebhookController {
       throw new ServiceUnavailableException('Connect webhook not configured');
     }
 
-    const stripe = new Stripe(process.env.STRIPE_BILLING_SECRET_KEY || '', {
+    const stripe = new Stripe(process.env.STRIPE_CONNECT_SECRET_KEY || '', {
       apiVersion: '2026-04-22.dahlia',
     });
     let event: StripeEvent;
@@ -776,7 +776,7 @@ export class StripeWebhookController {
           if (tenant) {
             const existingSub = await tx.memberSubscription.findUnique({
               where: { memberId_planId: { memberId, planId } },
-              select: { stripeSubscriptionId: true, joinNotifiedAt: true },
+              select: { stripeSubscriptionId: true, status: true, joinNotifiedAt: true },
             });
 
             // SUB-CANCEL-13.4: 新サブスクとして有効化しようとしているsubscriptionIdが
@@ -795,6 +795,55 @@ export class StripeWebhookController {
               return undefined;
             }
 
+
+            // E-03: 承認済み仕様に基づく二重契約防止
+            // active/past_due: 新サブをキャンセル+dispute記録（既存を維持）
+            // incomplete: 新サブをキャンセル、既存の復旧を優先
+            if (
+              existingSub?.stripeSubscriptionId &&
+              existingSub.stripeSubscriptionId !== subscriptionId
+            ) {
+              const existingStatus = existingSub.status as string;
+              if (['active', 'past_due'].includes(existingStatus)) {
+                this.logger.warn(
+                  `[Connect] E-03 duplicate: existing=${existingSub.stripeSubscriptionId}(${existingStatus}) new=${subscriptionId} — cancelling new`,
+                );
+                await SubscriptionCancelJobService.createJobInTx(tx, {
+                  stripeAccount: accountId,
+                  livemode: event.livemode,
+                  tenantId,
+                  memberId,
+                  oldSubId: subscriptionId,
+                  newSubId: existingSub.stripeSubscriptionId,
+                });
+                await this.recordPaymentDispute(tx, {
+                  webhookEventId: event.id,
+                  stripeAccount: accountId,
+                  livemode: event.livemode,
+                  tenantId,
+                  stripeSessionId: (session as any).id ?? null,
+                  mismatchReason: `duplicate_subscription:existing=${existingSub.stripeSubscriptionId}(${existingStatus})`,
+                  auditFields: { subscriptionId, sessionId: (session as any).id },
+                });
+                return undefined;
+              }
+              if (existingStatus === 'incomplete') {
+                this.logger.warn(
+                  `[Connect] E-03 duplicate: existing=${existingSub.stripeSubscriptionId}(incomplete) new=${subscriptionId} — cancelling new`,
+                );
+                await SubscriptionCancelJobService.createJobInTx(tx, {
+                  stripeAccount: accountId,
+                  livemode: event.livemode,
+                  tenantId,
+                  memberId,
+                  oldSubId: subscriptionId,
+                  newSubId: existingSub.stripeSubscriptionId,
+                });
+                return undefined;
+              }
+            }
+
+            // 冪等ケース（同一subscriptionId）および新規作成
             await tx.memberSubscription.upsert({
               where: { memberId_planId: { memberId, planId } },
               create: {
@@ -810,10 +859,6 @@ export class StripeWebhookController {
                 stripeSubscriptionId: subscriptionId,
                 stripeCustomerId: customerId ?? null,
                 cancelledAt: null,
-                // SUB-CANCEL-18: DBトリガーはpendingCancelJobId IS NOT NULL かつ
-                // 保護対象ステータスへの更新を禁止する。
-                // 新サブID切り替え時は旧サブのロックを明示的に解除する。
-                // （旧サブの解約はstripe_subscription_cancel_jobsで管理される）
                 pendingCancelJobId: null,
               },
             });
@@ -823,26 +868,6 @@ export class StripeWebhookController {
 
             const isFirstActivation =
               !existingSub || existingSub.joinNotifiedAt === null;
-
-            // SUB-CANCEL-01: 旧サブスクの解約をTransactional Outboxジョブとして
-            // 同一トランザクション内に永続化する。DB commit後にジョブ処理サービスが
-            // Stripe APIを呼ぶことで、プロセス停止による解約消失を防ぐ。
-            if (
-              existingSub?.stripeSubscriptionId &&
-              existingSub.stripeSubscriptionId !== subscriptionId
-            ) {
-              await SubscriptionCancelJobService.createJobInTx(tx, {
-                stripeAccount: accountId,
-                livemode: event.livemode,
-                tenantId,
-                memberId,
-                oldSubId: existingSub.stripeSubscriptionId,
-                newSubId: subscriptionId,
-              });
-              this.logger.log(
-                `[Connect] Sub-cancel job created: old=${existingSub.stripeSubscriptionId} new=${subscriptionId}`,
-              );
-            }
 
             // 外部呼び出し（加入通知のみ）はコミット後に実行する
             return async () => {

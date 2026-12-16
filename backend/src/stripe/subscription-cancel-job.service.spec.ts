@@ -1,4 +1,4 @@
-/**
+﻿/**
  * SUB-CANCEL テストスイート
  * SUB-CANCEL-01〜12 (Phase 3-A.3.1) + SUB-CANCEL-13〜21 (Phase 3-A.3.2) + 3-A.3.3
  * Stripe APIはモック。DB並行試験は stripe-webhook-concurrent.spec.ts。
@@ -362,27 +362,27 @@ describe('SUB-CANCEL-15: livemode と Stripe Account の不一致で解約しな
   });
 
   it('sk_live_ キーで livemode=false のジョブ → livemode_mismatch でスキップ', async () => {
-    const origKey = process.env.STRIPE_BILLING_SECRET_KEY;
-    process.env.STRIPE_BILLING_SECRET_KEY = 'sk_live_test_key_12345';
+    const origKey = process.env.STRIPE_CONNECT_SECRET_KEY;
+    process.env.STRIPE_CONNECT_SECRET_KEY = 'sk_live_test_key_12345';
     const prisma = makeStdPrisma([baseJob]);
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
     await svc.processAll();
-    process.env.STRIPE_BILLING_SECRET_KEY = origKey;
+    process.env.STRIPE_CONNECT_SECRET_KEY = origKey;
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
   });
 
-  it('STRIPE_BILLING_SECRET_KEY 未設定でも起動を妨げない（チェックをスキップ）', async () => {
-    const origKey = process.env.STRIPE_BILLING_SECRET_KEY;
-    delete process.env.STRIPE_BILLING_SECRET_KEY;
+  it('STRIPE_CONNECT_SECRET_KEY 未設定でも起動を妨げない（チェックをスキップ）', async () => {
+    const origKey = process.env.STRIPE_CONNECT_SECRET_KEY;
+    delete process.env.STRIPE_CONNECT_SECRET_KEY;
     const prisma = makeStdPrisma([baseJob]);
     const stripe = makeMockStripe();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const svc = new SubscriptionCancelJobService(prisma as any, stripe as any);
     await expect(svc.processAll()).resolves.not.toThrow();
     expect(stripe.cancelSubscription).toHaveBeenCalled();
-    process.env.STRIPE_BILLING_SECRET_KEY = origKey;
+    process.env.STRIPE_CONNECT_SECRET_KEY = origKey;
   });
 });
 
@@ -633,3 +633,4 @@ describe('createJobInTx: memberId が記録される (SUB-CANCEL-15)', () => {
     expect(call.some((v: unknown) => v === 'member-xyz')).toBe(true);
   });
 });
+

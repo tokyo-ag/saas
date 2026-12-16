@@ -405,6 +405,7 @@ describe('StripeWebhookController Connect webhook', () => {
       ...env,
       STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_connect_test',
       STRIPE_BILLING_SECRET_KEY: 'sk_test_billing',
+      STRIPE_CONNECT_SECRET_KEY: 'sk_test_connect',
     };
   });
 
@@ -537,6 +538,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
       ...env,
       STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_connect_test',
       STRIPE_BILLING_SECRET_KEY: 'sk_test_billing',
+      STRIPE_CONNECT_SECRET_KEY: 'sk_test_connect',
     };
   });
 
@@ -1480,3 +1482,4 @@ describe('StripeWebhookController FONE webhook', () => {
       .rejects.toThrow(ServiceUnavailableException);
   });
 });
+
