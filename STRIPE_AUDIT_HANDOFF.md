@@ -546,3 +546,31 @@ customer.subscription.deleted | done   | false
 
 全イベント livemode=false のみ。本番データなし。
 
+---
+
+## Codex監査指摘修正（d1d3457f）
+
+修正日: 2026-12-16  
+親コミット: 0119bcd9
+
+### 修正項目
+
+| 分類 | 内容 | ファイル | 修正内容 |
+|------|------|---------|---------|
+| P1 | Connect Webhook Billing鍵依存 | stripe-webhook.controller.ts:515 | STRIPE_BILLING_SECRET_KEY → STRIPE_CONNECT_SECRET_KEY |
+| P1 | SUB-CANCEL livemode判定基準 | subscription-cancel-job.service.ts:592 | STRIPE_BILLING_SECRET_KEY → STRIPE_CONNECT_SECRET_KEY |
+| P2 | OAuth state HMAC署名鍵 | stripe-connect.controller.ts:25 | STRIPE_BILLING_SECRET_KEY → STRIPE_CONNECT_SECRET_KEY |
+| E-03 | Webhook二重契約仕様不一致 | stripe-webhook.controller.ts:777-845 | active/past_due: 新サブキャンセル+dispute記録（旧維持）/ incomplete: 新サブキャンセル |
+
+### 検証結果
+
+- Backend build: **PASS**
+- Frontend build: **PASS**  
+- 単体回帰: **389/389 PASS** (26スイート)
+- SUB-CANCEL-17/18: 回帰なし（既存テスト維持）
+
+### 残存制約
+
+- S-07a/c BLOCKED: Connect有効化未完了
+- S-12 BLOCKED: LINE_CHANNEL_ACCESS_TOKEN未設定
+- E-03 checkout.session.completed: DB上のUNIQUEインデックス（uq_member_sub_active）は任意追加として未適用
