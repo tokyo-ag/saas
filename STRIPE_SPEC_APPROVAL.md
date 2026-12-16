@@ -259,39 +259,68 @@ ORDER BY created_at DESC;
 
 ## 4. Stripe Sandbox 実決済試験準備
 
-### 4-1. 必要な環境変数
+> **更新:** 2026-12-16 環境変数名を実コードと一致。Price ID 2件追加。本番分離確認追加。
+
+### 4-1. 必要な環境変数（実コード照合済み）
+
+**設定先:** `C:\saas-stripe-dev\backend\.env.test.local`（`.gitignore` 対象であることを確認）
 
 | 変数名 | 用途 | 取得元 |
 |--------|------|--------|
-| `STRIPE_SECRET_KEY` | プラットフォームの API 秘密鍵 (sk_test_...) | Stripe Dashboard > Developers > API keys |
-| `STRIPE_WEBHOOK_SECRET` | Billing Webhook 署名検証 (whsec_...) | Stripe CLI `stripe listen` 出力、または Dashboard > Webhooks |
-| `STRIPE_CONNECT_WEBHOOK_SECRET` | Connect Webhook 署名検証 | 同上（別エンドポイント用） |
-| `STRIPE_CONNECT_CLIENT_ID` | OAuth 接続 Connect 用 Client ID (ca_...) | Stripe Dashboard > Connect > Settings |
+| `STRIPE_BILLING_SECRET_KEY` | プラットフォーム API 秘密鍵 (sk_test_...) | Stripe Dashboard > Developers > API keys > テストモード秘密鍵 |
+| `STRIPE_BILLING_WEBHOOK_SECRET` | Billing Webhook 署名検証 (whsec_...) | `stripe listen --forward-to .../stripe-webhook/billing` 起動時に表示 |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | Connect Webhook 署名検証 (whsec_...) | `stripe listen --forward-to .../stripe-webhook/connect` 起動時に表示（別の値） |
+| `STRIPE_CONNECT_CLIENT_ID` | Connect OAuth Client ID (ca_...) | Stripe Dashboard > Connect > Settings > Client ID |
+| `STRIPE_PRO_PRICE_ID` | PRO プランの Price ID (price_...) | Stripe Dashboard > Products > PRO > Price ID |
+| `STRIPE_STANDARD_PRICE_ID` | スタンダードプランの Price ID (price_...) | Stripe Dashboard > Products > スタンダード > Price ID |
 
-**秘密情報は絶対に環境変数ファイル外に出力しないこと。**  
-`.env.test.local` に記載し、`.gitignore` 対象であることを確認する。
+> `STRIPE_BILLING_WEBHOOK_SECRET` と `STRIPE_CONNECT_WEBHOOK_SECRET` は
+> `stripe listen` 起動のたびに異なる値が発行される。
+> 起動後に `.env.test.local` を更新し Backend を再起動すること。
+
+**秘密情報は絶対に環境変数ファイル外・Git コミット・チャットに出力しないこと。**
+
+### 4-1b. 本番環境との完全分離確認
+
+| サービス | 分離方法 | 確認事項 |
+|---------|---------|---------|
+| **PostgreSQL** | port 5435 / `stripe_audit_db` / Docker `comiu_stripe_audit_db` | `DATABASE_URL=postgresql://audit:audit_password@localhost:5435/stripe_audit_db` |
+| **Stripe** | テストモード (`sk_test_...`) のみ使用 | `STRIPE_BILLING_SECRET_KEY` が `sk_test_` 始まりであること |
+| **LINE** | テスト用チャネルのみ | 本番チャネルアクセストークン使用禁止 |
+| **Gmail** | テスト用 Gmail アカウントのみ | 本番 `GMAIL_USER` 使用禁止 |
+| **Vercel Blob** | テスト不要なら未設定でよい | 画像アップロードを試験しない場合は `BLOB_READ_WRITE_TOKEN` 不要 |
+| **Railway** | 検証環境は Railway に接続しない | `DATABASE_URL` が Railway URL でないことを確認 |
+| **Frontend API 接続先** | `NEXT_PUBLIC_API_URL=http://localhost:3021` | Frontend の `.env.test.local` に設定 |
+
 
 ### 4-2. Stripe CLI 接続・Webhook 転送手順
 
+**Webhook ルート（Controller 実装確認済み）:**
+- Billing : `POST /stripe-webhook/billing`  → stripe-webhook.controller.ts:289
+- Connect : `POST /stripe-webhook/connect`  → stripe-webhook.controller.ts:503
+- Direct  : `POST /stripe-webhook/:tenantId` → stripe-webhook.controller.ts:1187
+
 ```powershell
-# 1. Stripe CLI ログイン
+# ターミナル 1: Stripe CLI ログイン
 stripe login
 
-# 2. Backend 起動
+# ターミナル 2: Billing Webhook 転送
+# 表示された whsec_ を STRIPE_BILLING_WEBHOOK_SECRET に設定
+stripe listen --forward-to http://localhost:3021/stripe-webhook/billing
+
+# ターミナル 3: Connect Webhook 転送
+# 表示された whsec_ を STRIPE_CONNECT_WEBHOOK_SECRET に設定（Billingとは別の値）
+stripe listen --forward-to http://localhost:3021/stripe-webhook/connect
+
+# ターミナル 4: Backend 起動（.env.test.local 設定後）
 cd C:\saas-stripe-dev\backend
-$env:DATABASE_URL = "postgresql://audit:audit_password@localhost:5435/stripe_audit_db"
-$env:STRIPE_SECRET_KEY = "(sk_test_...)"
-$env:STRIPE_WEBHOOK_SECRET = "whsec_..."  # CLIのキー確認後に設定
 npm run start:dev
+# NestJS が port 3021 で起動することを確認
 
-# 3. Billing Webhook 転送（別ターミナル）
-stripe listen --forward-to http://localhost:3021/api/stripe/billing
-
-# 4. Connect Webhook 転送（別ターミナル）
-stripe listen --forward-to http://localhost:3021/api/stripe/connect
-
-# 5. 署名シークレット確認（CLIが表示する whsec_ を使用）
-# > Ready! Your webhook signing secret is whsec_xxxxxxxxxxxx
+# ターミナル 5: Frontend 起動（オプション）
+cd C:\saas-stripe-dev\frontend
+npm run dev
+# Next.js が port 3022 で起動することを確認
 ```
 
 ### 4-3. Connect アカウント準備
@@ -307,18 +336,18 @@ stripe accounts create --type=express --country=JP
 
 | # | 試験項目 | 前提 | 期待結果 | BLOCKED理由 |
 |---|---------|------|---------|------------|
-| S-01 | Checkout Session 作成→決済完了 | STRIPE_SECRET_KEY設定 | reservation → reserved | Sandboxキー未設定 |
-| S-02 | checkout.session.completed Webhook 受信 | Stripe CLI転送中 | stripe_webhook_events に記録 | Sandboxキー未設定 |
-| S-03 | 金額不一致 Webhook | S-01後 finalPrice を変更 | dispute記録 | Sandboxキー未設定 |
-| S-04 | Stripe CLI 署名無効テスト | stripe trigger --invalid | 400返却 | Sandboxキー未設定 |
-| S-05 | 管理者返金実行 | S-01後 | refunds テーブルに記録 | Sandboxキー未設定 |
-| S-06 | 返金後 Webhook (refund.created) | S-05後 | stripe_webhook_events に記録 | Sandboxキー未設定 |
-| S-07 | Connect 経由決済 | stripeAccountId設定済み | S-01〜S-06 と同等 | Connected Account未作成 |
-| S-08 | サブスクリプション契約 | Connect acct + planId | customer.subscription.created | Connected Account未作成 |
-| S-09 | サブスクリプション更新 | S-08後 | customer.subscription.updated | Connected Account未作成 |
-| S-10 | サブスクリプション解約 | S-08後 | SUB-CANCEL ジョブ実行 | Connected Account未作成 |
-| S-11 | Webhook 重複配信 | stripe trigger 2回 | 2回目は done で即返却 | Sandboxキー未設定 |
-| S-12 | LINE 決済完了通知 | LINE_CHANNEL_ACCESS_TOKEN設定 | pushMessage 送信 | LINEキー未設定 |
+| S-01 | Checkout Session 作成→決済完了 | `STRIPE_BILLING_SECRET_KEY` | reservation → reserved | BLOCKED（キー未設定） |
+| S-02 | checkout.session.completed Webhook 受信 | `STRIPE_BILLING_WEBHOOK_SECRET` + CLI転送中 | stripe_webhook_events に記録 | BLOCKED（キー未設定） |
+| S-03 | 金額不一致 Webhook | S-01後 finalPrice 変更 | dispute記録 | BLOCKED（S-01未実施） |
+| S-04 | 署名無効テスト (`stripe trigger`) | `STRIPE_BILLING_WEBHOOK_SECRET` | 400返却 | BLOCKED（キー未設定） |
+| S-05 | 管理者返金実行 | S-01後 | refunds テーブルに記録 | BLOCKED（S-01未実施） |
+| S-06 | 返金後 Webhook (charge.refunded) | S-05後 + CLI転送中 | stripe_webhook_events に記録 | BLOCKED（S-05未実施） |
+| S-07 | Connect 経由決済 | `STRIPE_BILLING_SECRET_KEY` + acct設定 | S-01〜S-06 と同等 | BLOCKED（Connected Account未作成） |
+| S-08 | サブスクリプション契約 | 全4件 + Price ID両件 + acct | customer.subscription.created | BLOCKED（Price ID未設定） |
+| S-09 | サブスクリプション更新 | S-08後 | customer.subscription.updated | BLOCKED（S-08未実施） |
+| S-10 | サブスクリプション解約 | S-08後 | SUB-CANCEL ジョブ実行 | BLOCKED（S-08未実施） |
+| S-11 | Webhook 重複配信 | `STRIPE_BILLING_WEBHOOK_SECRET` + CLI転送中 | 2回目は done で即返却 | BLOCKED（キー未設定） |
+| S-12 | LINE 決済完了通知 | `LINE_CHANNEL_ACCESS_TOKEN`（テスト用） | pushMessage 送信 | BLOCKED（LINEキー未設定） |
 
 ---
 
