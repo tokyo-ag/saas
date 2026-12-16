@@ -75,7 +75,7 @@ describe('StripeService.createConnectPaymentLink', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...env, STRIPE_BILLING_SECRET_KEY: 'sk_test_platform' };
+    process.env = { ...env, STRIPE_BILLING_SECRET_KEY: 'sk_test_billing', STRIPE_CONNECT_SECRET_KEY: 'sk_test_connect' };
     mockProductsCreate.mockResolvedValue({ id: 'prod_test_123' });
     mockPricesCreate.mockResolvedValue({ id: 'price_test_123' });
     mockPaymentLinksCreate.mockResolvedValue({
@@ -132,7 +132,7 @@ describe('StripeService.createConnectCheckoutSession', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...env, STRIPE_BILLING_SECRET_KEY: 'sk_test_platform' };
+    process.env = { ...env, STRIPE_BILLING_SECRET_KEY: 'sk_test_billing', STRIPE_CONNECT_SECRET_KEY: 'sk_test_connect' };
     mockCheckoutSessionsCreate.mockResolvedValue({
       id: 'cs_connect_123',
       url: 'https://checkout.stripe.test/connect-session',
@@ -155,8 +155,8 @@ describe('StripeService.createConnectCheckoutSession', () => {
     });
 
     expect(result.id).toBe('cs_connect_123');
-    // プラットフォームキーで初期化し、stripeAccount オプションで Connected Account に帰属させる
-    expect(Stripe).toHaveBeenCalledWith('sk_test_platform', {
+    // Connect専用キーで初期化し、stripeAccount オプションで Connected Account に帰属させる
+    expect(Stripe).toHaveBeenCalledWith('sk_test_connect', {
       apiVersion: '2026-04-22.dahlia',
     });
     const [sessionPayload, options] = mockCheckoutSessionsCreate.mock.calls[0];

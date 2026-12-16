@@ -1,4 +1,4 @@
-import { SchedulerService } from './scheduler.service';
+﻿import { SchedulerService } from './scheduler.service';
 
 describe('SchedulerService retryPaymentNotifications', () => {
   function makeReservation(overrides: Record<string, unknown> = {}) {
@@ -47,7 +47,7 @@ describe('SchedulerService retryPaymentNotifications', () => {
       sendPaymentComplete: jest.fn().mockResolvedValue(undefined),
       sendRemind: jest.fn(),
     };
-    const service = new SchedulerService(prisma as never, lineMessaging as never);
+    const service = new SchedulerService(prisma as never, lineMessaging as never, {} as never);
 
     await service.retryPaymentNotifications();
 
@@ -57,6 +57,7 @@ describe('SchedulerService retryPaymentNotifications', () => {
       '交流会',
       2000,
       null,
+      expect.any(String),
     );
     expect(prisma.reservation.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -72,7 +73,7 @@ describe('SchedulerService retryPaymentNotifications', () => {
       sendPaymentComplete: jest.fn().mockRejectedValue(new Error('LINE error')),
       sendRemind: jest.fn(),
     };
-    const service = new SchedulerService(prisma as never, lineMessaging as never);
+    const service = new SchedulerService(prisma as never, lineMessaging as never, {} as never);
 
     await service.retryPaymentNotifications();
 
@@ -93,7 +94,7 @@ describe('SchedulerService retryPaymentNotifications', () => {
       sendPaymentComplete: jest.fn().mockRejectedValue(new Error('LINE error')),
       sendRemind: jest.fn(),
     };
-    const service = new SchedulerService(prisma as never, lineMessaging as never);
+    const service = new SchedulerService(prisma as never, lineMessaging as never, {} as never);
 
     await service.retryPaymentNotifications();
 
@@ -116,7 +117,7 @@ describe('SchedulerService retryPaymentNotifications', () => {
       sendPaymentComplete: jest.fn(),
       sendRemind: jest.fn(),
     };
-    const service = new SchedulerService(prisma as never, lineMessaging as never);
+    const service = new SchedulerService(prisma as never, lineMessaging as never, {} as never);
 
     await service.retryPaymentNotifications();
 
@@ -131,7 +132,7 @@ describe('SchedulerService retryPaymentNotifications', () => {
       sendPaymentComplete: jest.fn(),
       sendRemind: jest.fn(),
     };
-    const service = new SchedulerService(prisma as never, lineMessaging as never);
+    const service = new SchedulerService(prisma as never, lineMessaging as never, {} as never);
 
     await service.retryPaymentNotifications();
 
@@ -139,12 +140,37 @@ describe('SchedulerService retryPaymentNotifications', () => {
     expect(prisma.reservation.update).not.toHaveBeenCalled();
   });
 
+  it('P2: uses existing paymentNotifyRetryKey when already set (does not generate new one)', async () => {
+    const existingKey = 'existing-retry-key-uuid';
+    const r = makeReservation({
+      paymentNotifyRetryKey: existingKey,
+      paymentNotifyRetryKeyCreatedAt: new Date(Date.now() - 1000),
+    });
+    const prisma = makePrisma([r]);
+    const lineMessaging = { sendPaymentComplete: jest.fn().mockResolvedValue(undefined), sendRemind: jest.fn() };
+    const service = new SchedulerService(prisma as never, lineMessaging as never, {} as never);
+
+    await service.retryPaymentNotifications();
+
+    // Existing key is reused — sendPaymentComplete receives it
+    expect(lineMessaging.sendPaymentComplete).toHaveBeenCalledWith(
+      expect.any(String), expect.any(String), expect.any(String), expect.any(Number), null,
+      existingKey,
+    );
+    // No new key was persisted (update called only once for paymentNotifiedAt)
+    const keyPersistCall = prisma.reservation.update.mock.calls.find(
+      (c: unknown[]) => (c[0] as Record<string, unknown>)?.data && ((c[0] as Record<string, Record<string, unknown>>).data)?.paymentNotifyRetryKey !== undefined
+        && ((c[0] as Record<string, Record<string, unknown>>).data)?.paymentNotifyRetryKey !== existingKey,
+    );
+    expect(keyPersistCall).toBeUndefined();
+  });
+
   it('uses optimistic lock: updateMany WHERE includes exact paymentNotifyRetryAt', async () => {
     const retryAt = new Date(Date.now() - 1000);
     const r = makeReservation({ paymentNotifyRetryAt: retryAt });
     const prisma = makePrisma([r]);
     const lineMessaging = { sendPaymentComplete: jest.fn().mockResolvedValue(undefined), sendRemind: jest.fn() };
-    const service = new SchedulerService(prisma as never, lineMessaging as never);
+    const service = new SchedulerService(prisma as never, lineMessaging as never, {} as never);
 
     await service.retryPaymentNotifications();
 
@@ -171,7 +197,7 @@ describe('SchedulerService retryPaymentNotifications — double-refund preventio
       tenant: { findUnique: jest.fn() },
       event: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
     };
-    const service = new SchedulerService(prisma as never, {} as never);
+    const service = new SchedulerService(prisma as never, {} as never, {} as never);
 
     await service.retryPaymentNotifications();
 

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+﻿import { Injectable, Logger } from '@nestjs/common';
 import * as line from '@line/bot-sdk';
 
 type EventMessageDetails = {
@@ -34,6 +34,7 @@ export class LineMessagingService {
     accessToken: string,
     lineUserId: string,
     text: string,
+    retryKey?: string,
   ): Promise<void> {
     if (!accessToken || !lineUserId) {
       this.logger.log(
@@ -46,7 +47,7 @@ export class LineMessagingService {
       await client.pushMessage({
         to: lineUserId,
         messages: [{ type: 'text', text }],
-      });
+      }, retryKey ?? undefined);
       this.logger.log(`LINE push sent → to: ${lineUserId}`);
     } catch (err) {
       const detail =
@@ -494,6 +495,7 @@ export class LineMessagingService {
     eventTitle: string,
     amount: number,
     customTemplate?: string | null,
+    retryKey?: string,
   ): Promise<void> {
     let text: string;
     if (customTemplate?.trim()) {
@@ -504,7 +506,7 @@ export class LineMessagingService {
     } else {
       text = `【${eventTitle}】\n決済が完了しました。\n金額：¥${amount.toLocaleString('ja-JP')}\nご参加お待ちしております！`;
     }
-    await this.sendPushMessage(accessToken, lineUserId, text);
+    await this.sendPushMessage(accessToken, lineUserId, text, retryKey);
   }
 
   // 実際に送信される前日・当日リマインド文面を、送信せずに組み立てる。

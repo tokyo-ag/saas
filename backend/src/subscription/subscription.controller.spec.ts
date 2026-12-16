@@ -30,7 +30,10 @@ describe('SubscriptionController.listPlans', () => {
     const findMany = jest.fn().mockResolvedValue([
       { ...basePlan, _count: { subscriptions: 5 } },
     ]);
-    const ctrl = makeCtrl({ subscriptionPlan: { findMany } });
+    const ctrl = makeCtrl({
+      tenant: { findUnique: jest.fn().mockResolvedValue({ plan: 'pro' }) },
+      subscriptionPlan: { findMany },
+    });
 
     const result = await ctrl.listPlans('tenant-a');
 

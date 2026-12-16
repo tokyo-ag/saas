@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+﻿import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { IsString, IsNotEmpty, IsInt, Min, MaxLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeService } from '../stripe/stripe.service';
@@ -142,9 +142,9 @@ export class ComiuPayService {
     const linkIdSet = new Set(dbLinks.map((l) => l.stripePaymentLinkId));
     const linkLabelMap = new Map(dbLinks.map((l) => [l.stripePaymentLinkId, l.label]));
 
-    const charges = await this.stripe.listConnectCharges(tenant.stripeAccountId, 50);
+    const chargeData = await this.stripe.listAllConnectCharges(tenant.stripeAccountId);
 
-    const payments = charges.data
+    const payments = chargeData
       .filter((c) => {
         const paymentLink = (c as unknown as { payment_link?: string | null }).payment_link;
         return c.paid && !c.refunded && paymentLink != null && linkIdSet.has(paymentLink);

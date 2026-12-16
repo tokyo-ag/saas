@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller, Post, Get, UseGuards, Req, Res, Query,
   BadRequestException, ConflictException, InternalServerErrorException, Logger,
   ForbiddenException, Body,
@@ -22,8 +22,8 @@ export class StripeConnectController {
   ) {}
 
   private getSigningSecret(): string {
-    const secret = process.env.STRIPE_BILLING_SECRET_KEY;
-    if (!secret) throw new InternalServerErrorException('STRIPE_BILLING_SECRET_KEY が未設定です');
+    const secret = process.env.STRIPE_CONNECT_SECRET_KEY;
+    if (!secret) throw new InternalServerErrorException('STRIPE_CONNECT_SECRET_KEY が未設定です');
     return secret;
   }
 
@@ -199,7 +199,7 @@ export class StripeConnectController {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let account: any;
     try {
-      const stripe = this.stripe.getPlatformClient();
+      const stripe = this.stripe.getConnectPlatformClient();
       account = await stripe.accounts.retrieve(tenant.stripeAccountId);
     } catch (err: unknown) {
       this.logger.error(`Stripe account retrieve failed for tenant ${tenantId}`, err);

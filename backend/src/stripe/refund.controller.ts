@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Get,
   Post,
@@ -12,6 +12,7 @@ import {
   ExecutionContext,
 } from '@nestjs/common';
 import { IsString, IsNotEmpty, IsInt, Min, IsOptional } from 'class-validator';
+import { randomUUID } from 'crypto';
 import { StripeService } from './stripe.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminGuard } from '../auth/admin.guard';
@@ -101,53 +102,110 @@ export class RefundController {
       throw new BadRequestException('返金額は1円以上である必要があります');
     }
 
-    // 返金可能残額チェック（過返金防止）
-    const previousRefunds = await (this.prisma.refund as any).aggregate({
-      where: { reservationId, tenantId },
-      _sum: { amount: true },
-    });
-    const alreadyRefunded: number = previousRefunds._sum.amount ?? 0;
-    const maxRefundable = (reservation.finalPrice ?? 0) - alreadyRefunded;
-    if (amount > maxRefundable) {
-      throw new BadRequestException(
-        `返金額が上限を超えています。返金可能残額: ${maxRefundable}円（決済額: ${reservation.finalPrice ?? 0}円、返金済: ${alreadyRefunded}円）`,
-      );
-    }
-
     // テナントのStripe設定を取得
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { stripeAccountId: true, stripeSecretKey: true },
     });
 
-    // 冪等性キー: 同一リクエストの重複実行を防止
-    const idempotencyKey = `refund-${reservationId}-${amount}-${alreadyRefunded}`;
+    if (!tenant?.stripeAccountId && !tenant?.stripeSecretKey) {
+      throw new InternalServerErrorException('Stripe設定が未完了です');
+    }
+
+    // Phase 3-C REFUND-01: Atomic lock + pre-insert to prevent concurrent over-refund.
+    // REFUND-RETRY-01: Reuse an existing pending record (stripeRefundId=null) for the
+    // same reservation+amount so the same Stripe idempotency key is retried, preventing
+    // a double-refund on connection timeout recovery.
+    let pendingRefundId: string;
+    let alreadyRefunded: number;
+    let isReusedPending = false;
+    try {
+      ({ pendingRefundId, alreadyRefunded, isReusedPending } = await this.prisma.$transaction(async (tx) => {
+        // Lock the reservation row to serialize concurrent refund requests
+        await tx.$executeRaw`SELECT id FROM reservations WHERE id = ${reservationId} AND tenant_id = ${tenantId} FOR UPDATE`;
+
+        // Check for an existing unresolved pending record (connection-timeout recovery)
+        const existing = await tx.$queryRaw<Array<{ id: string; amount: number }>>`
+          SELECT id, amount FROM refunds
+          WHERE reservation_id = ${reservationId} AND tenant_id = ${tenantId}
+            AND stripe_refund_id IS NULL AND status = 'pending'
+          ORDER BY created_at ASC
+          LIMIT 1
+        `;
+
+        // Re-read previous refunds inside the lock (includes other pending records)
+        const sumResult = await tx.$queryRaw<Array<{ total: number }>>`
+          SELECT COALESCE(SUM(amount), 0)::int AS total FROM refunds
+          WHERE reservation_id = ${reservationId}
+        `;
+        const lockedAlreadyRefunded = sumResult[0]?.total ?? 0;
+
+        if (existing.length > 0 && existing[0].amount === amount) {
+          // Reuse the existing pending record — same idempotency key retries safely
+          return { pendingRefundId: existing[0].id, alreadyRefunded: lockedAlreadyRefunded - amount, isReusedPending: true };
+        }
+
+        const maxRefundable = (reservation.finalPrice ?? 0) - lockedAlreadyRefunded;
+        if (amount > maxRefundable) {
+          throw new BadRequestException(
+            `返金額が上限を超えています。返金可能残額: ${maxRefundable}円（決済額: ${reservation.finalPrice ?? 0}円、返金済: ${lockedAlreadyRefunded}円）`,
+          );
+        }
+
+        // Pre-insert pending record inside the lock so concurrent requests see it
+        const newPendingId = randomUUID();
+        await tx.$executeRaw`
+          INSERT INTO refunds (id, reservation_id, tenant_id, amount, status, admin_account_id, created_at, updated_at)
+          VALUES (${newPendingId}, ${reservationId}, ${tenantId}, ${amount}, 'pending', ${adminAccountId}, NOW(), NOW())
+        `;
+
+        return { pendingRefundId: newPendingId, alreadyRefunded: lockedAlreadyRefunded, isReusedPending: false };
+      }));
+    } catch (err: unknown) {
+      if (err instanceof BadRequestException) throw err;
+      throw err;
+    }
+    void isReusedPending;
+
+    // 冪等性キー: pending record ID ベース（再試行時に同一Stripe返金を参照）
+    const idempotencyKey = `refund-${pendingRefundId}`;
 
     let stripeRefund: { id: string; status: string };
     try {
-      if (tenant?.stripeAccountId) {
+      if (tenant.stripeAccountId) {
         stripeRefund = await this.stripe.createRefund(
           reservation.stripePaymentIntentId,
           amount,
           { stripeAccount: tenant.stripeAccountId, idempotencyKey },
         );
-      } else if (tenant?.stripeSecretKey) {
+      } else {
         stripeRefund = await this.stripe.createRefund(
           reservation.stripePaymentIntentId,
           amount,
-          { secretKey: tenant.stripeSecretKey, idempotencyKey },
+          { secretKey: tenant.stripeSecretKey!, idempotencyKey },
         );
-      } else {
-        throw new InternalServerErrorException('Stripe設定が未完了です');
       }
     } catch (err: unknown) {
-      if (err instanceof InternalServerErrorException) throw err;
+      // Only release the pending record on explicit Stripe rejection (4xx).
+      // On connection/timeout errors the call may have already succeeded on
+      // Stripe's side, so we keep the pending record to block an over-refund.
+      // Admin must reconcile pending rows with stripeRefundId=null manually.
+      const isExplicitRejection =
+        err instanceof Error &&
+        (err.constructor.name === 'StripeInvalidRequestError' ||
+          err.constructor.name === 'StripeCardError' ||
+          err.constructor.name === 'StripePermissionError' ||
+          err.constructor.name === 'StripeAuthenticationError');
+      if (isExplicitRejection) {
+        await (this.prisma.refund as any).delete({ where: { id: pendingRefundId } }).catch(() => {});
+      }
       const msg = err instanceof Error ? err.message : String(err);
       throw new BadRequestException(`Stripe返金エラー: ${msg}`);
     }
 
-    // Application Fee比例返還（C: 返金額に対して元の手数料率で計算）
+    // Application Fee比例返還（Connect: 返金額に対して元の手数料率で計算）
     let feeRefundAmount = 0;
+    let feeRefundFailed = false;
     let stripeFeeRefundId: string | null = null;
     if (
       reservation.applicationFeeAmount &&
@@ -155,13 +213,13 @@ export class RefundController {
       reservation.stripeApplicationFeeId &&
       reservation.finalPrice &&
       reservation.finalPrice > 0 &&
-      tenant?.stripeAccountId
+      tenant.stripeAccountId
     ) {
       feeRefundAmount = Math.floor(
         (amount / reservation.finalPrice) * reservation.applicationFeeAmount,
       );
       if (feeRefundAmount > 0) {
-        const feeIdempotencyKey = `fee-refund-${reservationId}-${amount}-${alreadyRefunded}`;
+        const feeIdempotencyKey = `fee-refund-${pendingRefundId}`;
         try {
           const feeRefund = await this.stripe.createApplicationFeeRefund(
             reservation.stripeApplicationFeeId,
@@ -174,25 +232,25 @@ export class RefundController {
           );
         } catch (err) {
           this.logger.error(`ApplicationFee refund failed — continuing without fee refund`, err);
+          feeRefundFailed = true;
           feeRefundAmount = 0;
         }
       }
     }
 
-    // DB記録: stripeRefundId UNIQUE制約が並行リクエストの二重記録を防ぐ
+    // Update pending record with real Stripe refund ID
     try {
-      const refund = await (this.prisma.refund as any).create({
+      const refund = await (this.prisma.refund as any).update({
+        where: { id: pendingRefundId },
         data: {
-          reservationId,
-          tenantId,
           stripeRefundId: stripeRefund.id,
-          amount,
           reason: reason ?? null,
           status: stripeRefund.status,
           refundedAt: new Date(),
-          adminAccountId,
           feeRefundAmount: feeRefundAmount > 0 ? feeRefundAmount : null,
+          feeRefundFailed: feeRefundFailed,
           stripeFeeRefundId: stripeFeeRefundId ?? null,
+          updatedAt: new Date(),
         },
       });
       this.logger.log(`Refund created: ${refund.id} stripe=${stripeRefund.id}`);

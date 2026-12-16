@@ -16,6 +16,7 @@ enum EventStatus {
 enum ReservationStatus {
   pending_approval
   waiting_payment
+  payment_confirming
   reserved
   waitlisted
   attended
@@ -523,6 +524,11 @@ model Reservation {
   paymentNotifyRetryCount Int               @default(0) @map("payment_notify_retry_count")
   paymentNotifyRetryAt        DateTime?         @map("payment_notify_retry_at")
   paymentNotifyFailedAt       DateTime?         @map("payment_notify_failed_at")
+  paymentNotifyRetryKey            String?   @map("payment_notify_retry_key") @db.VarChar(36)
+  paymentNotifyRetryKeyCreatedAt  DateTime? @map("payment_notify_retry_key_created_at")
+  paymentNotifyNeedsCheck         Boolean   @default(false) @map("payment_notify_needs_check")
+  cancelCheckRetryAt              DateTime? @map("cancel_check_retry_at")
+  cancelCheckRetryCount           Int       @default(0) @map("cancel_check_retry_count")
   applicationFeeAmount        Int?              @map("application_fee_amount")
   applicationFeeRate          Decimal?          @map("application_fee_rate") @db.Decimal(5, 4)
   stripeFeeAmount             Int?              @map("stripe_fee_amount")
@@ -669,6 +675,8 @@ model MemberSubscription {
   joinNotifiedAt        DateTime? @map("join_notified_at")
   joinNotifyRetryCount  Int       @default(0) @map("join_notify_retry_count")
   joinNotifyFailedAt    DateTime? @map("join_notify_failed_at")
+  // SUB-CANCEL-18 TOCTOU対策: 解約ジョブ実行中は再有効化を阻止 (値=ジョブID, NULL=なし)
+  pendingCancelJobId    String?   @map("pending_cancel_job_id") @db.Text
 
   tenant Tenant           @relation(fields: [tenantId], references: [id])
   member Member           @relation(fields: [memberId], references: [id])
@@ -714,6 +722,7 @@ model Refund {
   refundedAt        DateTime? @map("refunded_at")
   adminAccountId    String    @map("admin_account_id")
   feeRefundAmount   Int?      @map("fee_refund_amount")
+  feeRefundFailed   Boolean   @default(false) @map("fee_refund_failed")
   stripeFeeRefundId String?   @map("stripe_fee_refund_id") @db.VarChar(100)
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
@@ -1040,4 +1049,75 @@ model ProcessedWebhookEvent {
   @@index([tenantId, id])
   @@index([processedAt])
   @@map("processed_webhook_events")
+}
+
+// Stripe Webhook冪等性テーブル（所有権リース方式）
+// (id, stripeAccount) の複合PKで、同一イベントの二重処理を防止する
+// owner_token: 処理権を持つプロセスのUUID。markEventDone/Failedの条件に使用する
+// lease_expires_at: リース有効期限。期限切れのprocessingは再取得可能
+model StripeWebhookEvent {
+  id              String    @db.VarChar(100)
+  stripeAccount   String    @map("stripe_account") @db.VarChar(100)
+  livemode        Boolean
+  status          String    @default("processing") @db.VarChar(20)
+  eventType       String?   @map("event_type") @db.VarChar(100)
+  ownerToken      String?   @map("owner_token") @db.Text
+  leaseExpiresAt  DateTime? @map("lease_expires_at") @db.Timestamptz
+  processedAt     DateTime? @map("processed_at") @db.Timestamptz
+  errorMessage    String?   @map("error_message") @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([id, stripeAccount, livemode])
+  @@map("stripe_webhook_events")
+}
+
+// Stripe決済照合失敗記録
+// 照合不一致時に自動修正せず、調査用の証跡を保持する
+model StripePaymentDispute {
+  id              String   @id @default(uuid())
+  webhookEventId  String   @map("webhook_event_id") @db.VarChar(100)
+  stripeAccount   String   @map("stripe_account") @db.VarChar(100)
+  livemode        Boolean  @default(false)
+  reservationId   String?  @map("reservation_id") @db.Uuid
+  expectedAmount  Int?     @map("expected_amount")
+  actualAmount    Int?     @map("actual_amount")
+  currency        String?  @db.VarChar(10)
+  stripeSessionId String?  @map("stripe_session_id") @db.VarChar(100)
+  tenantId        String?  @map("tenant_id") @db.VarChar(100)
+  mismatchReason  String   @map("mismatch_reason") @db.VarChar(100)
+  rawSession      Json?    @map("raw_session")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([webhookEventId, stripeAccount, livemode])
+  @@index([reservationId])
+  @@index([createdAt(sort: Desc)])
+  @@map("stripe_payment_disputes")
+}
+
+// Stripe旧サブスクリプション解約ジョブ（Transactional Outboxパターン）
+// Connect更新時にWebhookトランザクション内で作成し、非同期でStripe解約APIを呼ぶ
+// status: pending | processing | done | failed_permanent
+model StripeSubscriptionCancelJob {
+  id             String    @id @default(uuid())
+  stripeAccount  String    @map("stripe_account") @db.VarChar(100)
+  livemode       Boolean
+  tenantId       String    @map("tenant_id") @db.VarChar(100)
+  oldSubId       String    @map("old_sub_id") @db.VarChar(100)
+  newSubId       String    @map("new_sub_id") @db.VarChar(100)
+  status         String    @default("pending") @db.VarChar(20)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
+  lastError      String?   @map("last_error") @db.Text
+  ownerToken     String?   @map("owner_token") @db.VarChar(100)
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz
+  skipReason     String?   @map("skip_reason") @db.Text
+  adminNote      String?   @map("admin_note") @db.Text
+  // SUB-CANCEL-15/19: 契約帰属確認用 (Webhook作成時に記録)
+  memberId       String?   @map("member_id") @db.Text
+
+  @@unique([oldSubId, stripeAccount, livemode])
+  @@index([status, nextAttemptAt])
+  @@map("stripe_subscription_cancel_jobs")
 }
