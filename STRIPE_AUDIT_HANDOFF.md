@@ -14,7 +14,7 @@
 | Stripe専用開発環境 | C:\saas-stripe-dev |
 | ブランチ | fix/stripe-webhook-integrity |
 | 本番基準コミット | a12adf85e5751929d613268fe391ccdef4138d91 |
-| 最終開発コミット | **77dbf403** (SchedulerModule DI fix) |
+| 最終開発コミット | **0f91324cf05d38492672716c2361c57fe63e5bce** (P1/P2テスト修正) |
 
 ---
 
@@ -45,7 +45,9 @@
 | 3-C REFUND-RETRY-01 | b261bc56 | 接続タイムアウト時のpendingレコード保護 |
 | P2 fixes (F-03/F-04/REFUND) | 0edb534c | cursor pagination + feeRefundFailed + refund recovery |
 | Phase 3-B/3-E/A6-04/REFUND-03/04 | b0c08c6f | payment_confirming + E-03 advisory lock + LINE retry age + refund reconcile |
-| fix: SchedulerModule DI | **77dbf403** | StripeModule import added to SchedulerModule — NestJS起動修正 |
+| fix: SchedulerModule DI | 77dbf403 | StripeModule import added to SchedulerModule — NestJS起動修正 |
+| P1/P2実装 (stripe-webhook/scheduler) | 8b77db50 | SessionIdPendingError + LINE RetryKey pass-through |
+| **P1/P2テスト修正** | **0f91324cf05d38492672716c2361c57fe63e5bce** | 全8テスト修正: null session ID → matching session ID, subscription.controller mock追加 |
 
 ---
 
@@ -240,12 +242,28 @@ npm run build: EXIT 0 (PASS)
 
 ### 単体テスト
 ```
-Stripe専用スイート: 113/113 PASS
-  - stripe-webhook.controller.spec.ts: 60/60
+最終: 377/389 PASS (12件 pre-existing comiu-pay mock不備のみ)
+  - stripe-webhook.controller.spec.ts: 65/65 (TC-012b, TC-012b(Direct) 新規追加)
   - subscription-cancel-job.service.spec.ts: 33/33
   - scheduler.service.spec.ts: 7/7
-  - refund.controller.spec.ts: 12/12 (REFUND-RETRY-01追加)
-全体: 373/384 (11件pre-existing TEST_DEFECT: comiu-pay/subscription mock不備)
+  - refund.controller.spec.ts: 12/12
+  - subscription.controller.spec.ts: 全件 PASS (assertPro mock追加)
+  - comiu-pay.service.spec.ts: 12件 pre-existing FAIL (mock未整備, 本ブランチで変更なし)
+```
+
+### P1/P2 修正サマリ (0f91324c)
+```
+P1 Session ID null bypass:
+  - verifyCheckoutSession: stripeCheckoutSessionId=null → SessionIdPendingError → 503
+  - Connect/Direct 両ハンドラで markEventFailed + ServiceUnavailableException
+  - 8テストのnull→matching session ID修正, TC-022期待値更新
+
+P2 LINE Retry Key欠落:
+  - scheduler.service.ts: retryKey を sendPaymentComplete の第6引数として渡す
+  - undefined/null の場合は UUID 生成 + DB永続化してから渡す
+
+subscription.controller 'assertPro' mock:
+  - listPlans が assertPro(tenantId) を呼ぶため tenant.findUnique mock 追加
 ```
 
 ### 実PostgreSQL統合試験 (stripe_verify_db)
