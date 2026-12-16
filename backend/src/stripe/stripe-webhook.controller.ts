@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Post,
   Param,
@@ -49,6 +49,17 @@ class OwnershipLostError extends Error {
   constructor() {
     super('Webhook ownership lost — lease expired or superseded');
     this.name = 'OwnershipLostError';
+  }
+}
+
+/**
+ * Session IDが未保存の状態でWebhookが到着した場合にスローされる。
+ * markEventFailed を呼んでStripeに再送させる（正常な決済を永久未確定にしない）。
+ */
+class SessionIdPendingError extends Error {
+  constructor() {
+    super('Checkout session not yet stored — will retry on redelivery');
+    this.name = 'SessionIdPendingError';
   }
 }
 
@@ -222,9 +233,13 @@ async function verifyCheckoutSession(
   const expectedAmount = reservation.finalPrice as number | null;
 
   // Session ID 照合:
-  // stripeCheckoutSessionId が null の場合は Webhook/Session保存 競合（レースコンディション）。
-  // Session ID の事前保存がない状態でも金額検証を通過すれば確定を許可する（正常決済を永久未確定にしない）。
-  if (reservation.stripeCheckoutSessionId && reservation.stripeCheckoutSessionId !== session.id) {
+  // stripeCheckoutSessionId が null の場合は Webhook がCheckout Session保存前に到着した競合状態。
+  // SessionIdPendingError をスローして呼び出し側で 503 を返し Stripe に再送させる。
+  // Session 保存後の再送で正常確定する（正常決済を永久未確定にしない）。
+  if (!reservation.stripeCheckoutSessionId) {
+    throw new SessionIdPendingError();
+  }
+  if (reservation.stripeCheckoutSessionId !== session.id) {
     return { mismatch: 'session_id_mismatch', expectedAmount };
   }
 
@@ -566,6 +581,11 @@ export class StripeWebhookController {
       if (err instanceof OwnershipLostError) {
         this.logger.warn(`[Connect] Ownership lost for event ${event.id} — redelivery needed`);
         throw new ServiceUnavailableException('Webhook ownership lost — redelivery needed');
+      }
+      if (err instanceof SessionIdPendingError) {
+        this.logger.log(`[Connect] Session not yet stored for event ${event.id} — marking failed for Stripe retry`);
+        await markEventFailed(this.prisma, event.id, accountKey, ownerToken, 'session_id_pending');
+        throw new ServiceUnavailableException('Checkout session not yet stored — will retry');
       }
       const msg = err instanceof Error ? err.message : String(err);
       await markEventFailed(this.prisma, event.id, accountKey, ownerToken, msg);
@@ -1239,6 +1259,11 @@ export class StripeWebhookController {
       if (err instanceof OwnershipLostError) {
         this.logger.warn(`[Direct] Ownership lost for event ${event.id} tenant=${tenantId}`);
         throw new ServiceUnavailableException('Webhook ownership lost — redelivery needed');
+      }
+      if (err instanceof SessionIdPendingError) {
+        this.logger.log(`[Direct] Session not yet stored for event ${event.id} tenant=${tenantId} — marking failed for Stripe retry`);
+        await markEventFailed(this.prisma, event.id, accountKey, ownerToken, 'session_id_pending');
+        throw new ServiceUnavailableException('Checkout session not yet stored — will retry');
       }
       const msg = err instanceof Error ? err.message : String(err);
       await markEventFailed(this.prisma, event.id, accountKey, ownerToken, msg);

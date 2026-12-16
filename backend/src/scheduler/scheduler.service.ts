@@ -1,4 +1,5 @@
-﻿import { Injectable, Logger } from '@nestjs/common';
+﻿import { randomUUID } from 'crypto';
+import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -437,6 +438,19 @@ export class SchedulerService {
         continue;
       }
 
+      // P2: Retry Key が未設定の場合は生成して永続化する（scheduler がwebhookの初回送信より先に実行された場合）
+      let retryKey: string = (r as Record<string, unknown>).paymentNotifyRetryKey as string | undefined ?? '';
+      if (!retryKey) {
+        retryKey = randomUUID();
+        await this.prisma.reservation.update({
+          where: { id: r.id },
+          data: {
+            paymentNotifyRetryKey: retryKey,
+            paymentNotifyRetryKeyCreatedAt: now,
+          },
+        });
+      }
+
       // A6-04: Retry Key が23h超の場合は結果不明として管理者確認対象にする
       if (r.paymentNotifyRetryKeyCreatedAt) {
         const age = now.getTime() - r.paymentNotifyRetryKeyCreatedAt.getTime();
@@ -460,6 +474,7 @@ export class SchedulerService {
           r.event.title,
           r.finalPrice ?? 0,
           r.event.paymentNotifyTemplate,
+          retryKey,
         );
         await this.prisma.reservation.update({
           where: { id: r.id },
