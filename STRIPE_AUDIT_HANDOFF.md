@@ -456,3 +456,50 @@ stripe listen --forward-to localhost:3021/api/stripe/connect
 - Webhook�p�����E�ƍ��E�r������
 - SUB-CANCEL-17/18
 - �ԋ�TOCTOU�E�p����
+
+
+---
+
+## Phase 4: Stripe Sandbox 実決済試験結果
+
+**実施日:** 2026-12-16  
+**基準SHA:** 876cd3b58ba219dfdcf29a761522f735e131922b  
+**環境:** comiu.link Sandbox (acct_1UirheDYYDuH3s4Z) / DB: stripe_audit_db (port 5435)
+
+### 試験結果
+
+| # | 試験項目 | 結果 | 備考 |
+|---|---------|------|------|
+| S-01 | Checkout Session 作成→決済完了 | BLOCKED | 予約DBレコードなし（テスト用予約データ未作成） |
+| S-02 | checkout.session.completed Webhook 受信 | **PASS** | DB記録確認 (livemode=false, status=done) |
+| S-03 | 金額不一致 Webhook | BLOCKED | 実予約レコード必要 |
+| S-04 | 署名無効テスト | **PASS** | HTTP 400 返却確認 |
+| S-05 | 管理者返金実行 | BLOCKED | 実予約レコード必要 |
+| S-06 | 返金後 Webhook (charge.refunded) | **PASS** | stripe trigger charge.refunded → DB記録確認 |
+| S-07 | Connect 経由決済 | BLOCKED | STRIPE_CONNECT_CLIENT_ID 未設定 |
+| S-08 | サブスクリプション契約 | BLOCKED | Price ID 未設定 |
+| S-09 | サブスクリプション更新 | BLOCKED | S-08 未実施 |
+| S-10 | サブスクリプション解約 | BLOCKED | S-08 未実施 |
+| S-11 | Webhook 重複配信 | **PASS** | events resend で再配信 → "Already processed" ログ・DB 1行維持 |
+| S-12 | LINE 決済完了通知 | BLOCKED | LINE_CHANNEL_ACCESS_TOKEN 未設定 |
+
+### PASS 4件 / BLOCKED 8件
+
+**BLOCKED 理由まとめ:**
+- S-01/03/05: 実予約レコード（reservations テーブル）が必要。Frontend + 認証フローが必要。
+- S-07/08/09/10: STRIPE_CONNECT_CLIENT_ID と Price ID の設定が必要。
+- S-12: LINE テスト用チャネルアクセストークンが必要。
+
+### DB 最終状態
+
+`
+event_type                 | status | livemode | count
+checkout.session.completed | done   | f        | 2
+payment_intent.succeeded   | done   | f        | 3
+charge.refunded            | done   | f        | 1
+`
+
+### livemode 分離確認
+
+全イベント livemode=false のみ。本番データなし。
+
