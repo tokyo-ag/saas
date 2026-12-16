@@ -75,7 +75,7 @@ function makeStripe(accountOverrides?: Record<string, unknown>, shouldThrow = fa
     exchangeOAuthCode: jest.fn().mockResolvedValue('acct_oauth_789'),
     buildOAuthAuthorizeUrl: jest.fn().mockReturnValue('https://connect.stripe.com/oauth/authorize?test'),
     getConnectAccount: getConnectAccountMock,
-    getPlatformClient: jest.fn().mockReturnValue({ accounts: { retrieve: getConnectAccountMock } }),
+    getConnectPlatformClient: jest.fn().mockReturnValue({ accounts: { retrieve: getConnectAccountMock } }),
   };
 }
 

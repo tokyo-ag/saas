@@ -43,8 +43,15 @@ export class StripeService {
     return new Stripe(key, { apiVersion: '2026-04-22.dahlia' });
   }
 
+  // Connect プラットフォーム専用クライアント（Billing とは別アカウント）
+  getConnectPlatformClient() {
+    const key = process.env.STRIPE_CONNECT_SECRET_KEY;
+    if (!key) throw new Error('STRIPE_CONNECT_SECRET_KEY が未設定です');
+    return new Stripe(key, { apiVersion: '2026-04-22.dahlia' });
+  }
+
   async createConnectAccount(email: string, tenantId: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.accounts.create({
       type: 'express',
       country: 'JP',
@@ -56,7 +63,7 @@ export class StripeService {
   }
 
   async createOnboardingLink(accountId: string, returnUrl: string, refreshUrl: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.accountLinks.create({
       account: accountId,
       return_url: returnUrl,
@@ -66,7 +73,7 @@ export class StripeService {
   }
 
   async getConnectAccount(accountId: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.accounts.retrieve(accountId);
   }
 
@@ -74,7 +81,7 @@ export class StripeService {
     accountId: string,
     opts: { label: string; amount: number; tenantId: string; applicationFeeAmount?: number; paymentMethodTypes?: string[] },
   ) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     const product = await stripe.products.create(
       { name: opts.label },
       { stripeAccount: accountId },
@@ -112,7 +119,7 @@ export class StripeService {
       paymentMethodTypes?: string[];
     },
   ) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.checkout.sessions.create(
       {
         line_items: [
@@ -142,7 +149,7 @@ export class StripeService {
   }
 
   async deactivateConnectPaymentLink(accountId: string, paymentLinkId: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.paymentLinks.update(
       paymentLinkId,
       { active: false },
@@ -151,7 +158,7 @@ export class StripeService {
   }
 
   async listConnectCharges(accountId: string, startingAfter?: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     const page = await stripe.charges.list(
       { limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) },
       { stripeAccount: accountId },
@@ -181,7 +188,7 @@ export class StripeService {
   }
 
   async retrieveCheckoutSessionConnect(accountId: string, sessionId: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.checkout.sessions.retrieve(sessionId, {}, { stripeAccount: accountId });
   }
 
@@ -205,7 +212,7 @@ export class StripeService {
   }
 
   async exchangeOAuthCode(code: string): Promise<string> {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     const response = await stripe.oauth.token({
       grant_type: 'authorization_code',
       code,
@@ -220,7 +227,7 @@ export class StripeService {
     accountId: string,
     opts: { name: string; description?: string },
   ) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.products.create(
       { name: opts.name, description: opts.description },
       { stripeAccount: accountId },
@@ -231,7 +238,7 @@ export class StripeService {
     accountId: string,
     opts: { productId: string; monthlyPrice: number },
   ) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.prices.create(
       {
         currency: 'jpy',
@@ -257,7 +264,7 @@ export class StripeService {
       paymentMethodTypes?: string[];
     },
   ) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.checkout.sessions.create(
       {
         mode: 'subscription',
@@ -291,7 +298,7 @@ export class StripeService {
   }
 
   async cancelSubscription(accountId: string, subscriptionId: string, opts?: { idempotencyKey?: string }) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (stripe.subscriptions as any).cancel(
       subscriptionId,
@@ -301,7 +308,7 @@ export class StripeService {
   }
 
   async retrieveSubscription(accountId: string, subscriptionId: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (stripe.subscriptions as any).retrieve(subscriptionId, { stripeAccount: accountId });
   }
@@ -313,7 +320,7 @@ export class StripeService {
   ): Promise<{ id: string; status: string }> {
     const idempotencyKey = opts.idempotencyKey;
     if (opts.stripeAccount) {
-      const stripe = this.getPlatformClient();
+      const stripe = this.getConnectPlatformClient();
       const refund = await stripe.refunds.create(
         { payment_intent: paymentIntentId, amount },
         { stripeAccount: opts.stripeAccount, idempotencyKey },
@@ -331,7 +338,7 @@ export class StripeService {
   }
 
   async listConnectInvoices(accountId: string, limit = 50) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.invoices.list({ limit }, { stripeAccount: accountId });
   }
 
@@ -339,7 +346,7 @@ export class StripeService {
     paymentIntentId: string,
     accountId: string,
   ): Promise<{ stripeFeeAmount: number | null; balanceTxnId: string | null; applicationFeeId: string | null }> {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     try {
       const pi = await stripe.paymentIntents.retrieve(
         paymentIntentId,
@@ -368,7 +375,7 @@ export class StripeService {
     amount: number,
     opts: { idempotencyKey?: string } = {},
   ): Promise<{ id: string; status: string }> {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     const refund = await stripe.applicationFees.createRefund(
       applicationFeeId,
       { amount },
@@ -379,13 +386,13 @@ export class StripeService {
   }
 
   async getConnectAccountCapabilities(accountId: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     const account = await stripe.accounts.retrieve(accountId, { expand: ['capabilities'] });
     return account.capabilities ?? {};
   }
 
   async requestPaypayCapability(accountId: string) {
-    const stripe = this.getPlatformClient();
+    const stripe = this.getConnectPlatformClient();
     return stripe.accounts.update(accountId, {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       capabilities: { paypay_payments: { requested: true } } as any,
@@ -399,7 +406,7 @@ export class StripeService {
     stripeRefundId: string,
   ) {
     if (accountId) {
-      const platform = this.getPlatformClient();
+      const platform = this.getConnectPlatformClient();
       return platform.refunds.retrieve(stripeRefundId, undefined, { stripeAccount: accountId });
     }
     if (secretKey) {

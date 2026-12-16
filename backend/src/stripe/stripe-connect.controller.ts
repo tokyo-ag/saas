@@ -199,7 +199,7 @@ export class StripeConnectController {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let account: any;
     try {
-      const stripe = this.stripe.getPlatformClient();
+      const stripe = this.stripe.getConnectPlatformClient();
       account = await stripe.accounts.retrieve(tenant.stripeAccountId);
     } catch (err: unknown) {
       this.logger.error(`Stripe account retrieve failed for tenant ${tenantId}`, err);
