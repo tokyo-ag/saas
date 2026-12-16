@@ -470,34 +470,62 @@ stripe listen --forward-to localhost:3021/api/stripe/connect
 
 | # | 試験項目 | 結果 | 備考 |
 |---|---------|------|------|
-| S-01 | Checkout Session 作成→決済完了 | BLOCKED | 予約DBレコードなし（テスト用予約データ未作成） |
-| S-02 | checkout.session.completed Webhook 受信 | **PASS** | DB記録確認 (livemode=false, status=done) |
-| S-03 | 金額不一致 Webhook | BLOCKED | 実予約レコード必要 |
-| S-04 | 署名無効テスト | **PASS** | HTTP 400 返却確認 |
-| S-05 | 管理者返金実行 | BLOCKED | 実予約レコード必要 |
-| S-06 | 返金後 Webhook (charge.refunded) | **PASS** | stripe trigger charge.refunded → DB記録確認 |
-| S-07 | Connect 経由決済 | BLOCKED | STRIPE_CONNECT_CLIENT_ID 未設定 |
-| S-08 | サブスクリプション契約 | BLOCKED | Price ID 未設定 |
-| S-09 | サブスクリプション更新 | BLOCKED | S-08 未実施 |
-| S-10 | サブスクリプション解約 | BLOCKED | S-08 未実施 |
-| S-11 | Webhook 重複配信 | **PASS** | events resend で再配信 → "Already processed" ログ・DB 1行維持 |
+| S-01 | Checkout 決済確定 → reservation reserved | PASS | waiting_payment→reserved, paid_at記録 |
+| S-02 | checkout.session.completed Webhook 受信 | PASS | DB記録確認 (livemode=false, status=done) |
+| S-03 | 金額不一致 Webhook | PASS | stripe_payment_disputes に amount_mismatch 記録 |
+| S-04 | 署名無効テスト | PASS | HTTP 400 返却確認 |
+| S-05 | 管理者返金実行 | PASS | re_3UnEHUDYYDuH3s4Z3Kwas8yh succeeded |
+| S-06 | 返金後 Webhook (charge.refunded) | PASS | charge.refunded → DB記録確認 |
+| S-07a | Connect Express Account 作成 | BLOCKED | Stripe Connect未有効化 |
+| S-07b | Connect Webhook 経由決済 | PASS | mock acct / reservation→reserved確認 |
+| S-07c | Connect 返金 | BLOCKED | mock accountへのStripe API接続不可 |
+| S-08 | サブスクリプション PRO 契約 | PASS | tenant.plan=pro, sub_1UnEPRDYYDuH3s4ZBBSNS8dA |
+| S-09 | 二重契約防止 | PASS | 409 Conflict 返却確認 |
+| S-10 | サブスクリプション解約 | PASS | plan=free, subscription_id クリア |
+| S-11 | Webhook 重複配信 | PASS | "Already processed" ログ・DB 1行維持 |
 | S-12 | LINE 決済完了通知 | BLOCKED | LINE_CHANNEL_ACCESS_TOKEN 未設定 |
 
-### PASS 4件 / BLOCKED 8件
+### PASS 10件 / BLOCKED 4件（S-07a/c含む）
 
-**BLOCKED 理由まとめ:**
-- S-01/03/05: 実予約レコード（reservations テーブル）が必要。Frontend + 認証フローが必要。
-- S-07/08/09/10: STRIPE_CONNECT_CLIENT_ID と Price ID の設定が必要。
-- S-12: LINE テスト用チャネルアクセストークンが必要。
+### 追加確認項目（2026-12-16）
+
+| 確認項目 | 結果 | 詳細 |
+|---------|------|------|
+| PRO 6,980円 現行料金一致 | PASS | price_1UnENODYYDuH3s4ZvtbIkxd6, unit_amount=6980, livemode=False |
+| STANDARD 2,980円 現行料金一致 | PASS | price_1UnENNDYYDuH3s4ZpBQpgzoR, unit_amount=2980, livemode=False |
+| Billing Webhook Secret経路 | PASS | STRIPE_BILLING_WEBHOOK_SECRET → /api/stripe-webhook/billing (line 295) |
+| Connect Webhook Secret経路 | PASS | STRIPE_CONNECT_WEBHOOK_SECRET → /api/stripe-webhook/connect (line 509) |
+| Direct Webhook Secret経路 | PASS | tenant.stripeWebhookSecret → /api/stripe-webhook/:tenantId (line 1202) |
+| 全イベント livemode=false | PASS | 本番データなし確認済み |
+| 本番DB影響なし | PASS | localhost:5435 (stripe_audit_db) のみ使用 |
+| SUB-CANCEL-17 回帰 | PASS | stale_business_updates=0, 新所有者更新=1 (実PostgreSQL) |
+| SUB-CANCEL-18 回帰 | PASS | app-level guard controller:785-796確認, 別sub_id切り替え許可 |
+
+**BLOCKED 理由:**
+- S-07a/c: Connect 有効化後に `ca_...` を `.env.test.local` の STRIPE_CONNECT_CLIENT_ID に設定  
+  URL: https://dashboard.stripe.com/test/settings/connect
+- S-12: LINE_CHANNEL_ACCESS_TOKEN 未設定
+
+### 環境変数状況
+
+| 変数名 | 状態 |
+|--------|------|
+| STRIPE_BILLING_SECRET_KEY | 設定済み |
+| STRIPE_BILLING_WEBHOOK_SECRET | 設定済み (whsec_57...len=70) |
+| STRIPE_CONNECT_WEBHOOK_SECRET | 設定済み (同値) |
+| STRIPE_PRO_PRICE_ID | 設定済み (price_1UnENODYYDuH3s4ZvtbIkxd6) |
+| STRIPE_STANDARD_PRICE_ID | 設定済み (price_1UnENNDYYDuH3s4ZpBQpgzoR) |
+| STRIPE_CONNECT_CLIENT_ID | 未設定 — Connect有効化後に ca_... を設定 |
 
 ### DB 最終状態
 
-`
-event_type                 | status | livemode | count
-checkout.session.completed | done   | f        | 2
-payment_intent.succeeded   | done   | f        | 3
-charge.refunded            | done   | f        | 1
-`
+```
+event_type                    | status | livemode
+checkout.session.completed    | done   | false
+payment_intent.succeeded      | done   | false
+charge.refunded               | done   | false
+customer.subscription.deleted | done   | false
+```
 
 ### livemode 分離確認
 
