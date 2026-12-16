@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+﻿import { ServiceUnavailableException } from '@nestjs/common';
 import { Plan, ReservationStatus } from '@prisma/client';
 import { StripeWebhookController } from './stripe-webhook.controller';
 
@@ -562,7 +562,11 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
 
   it('TC-012: confirms event reservation on checkout.session.completed with valid reservationId', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club A' }, updateMany);
+    const ctrl = makeConnectCtrl(
+      { id: 'tenant-1', name: 'Club A' },
+      updateMany,
+      makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_connect' }),
+    );
     const req = withEvent({
       id: 'evt_connect_ok',
       livemode: false,
@@ -597,6 +601,38 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
         stripePaymentIntentId: 'pi_connect_123',
       }),
     });
+  });
+
+  it('TC-012b: returns 503 when stripeCheckoutSessionId is null (session not yet stored)', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const ctrl = makeConnectCtrl(
+      { id: 'tenant-1', name: 'Club A' },
+      updateMany,
+      makeReservationFindFirst({ stripeCheckoutSessionId: null }),
+    );
+    const req = withEvent({
+      id: 'evt_connect_pending',
+      livemode: false,
+      type: 'checkout.session.completed',
+      account: 'acct_connect_123',
+      data: {
+        object: {
+          id: 'cs_connect_pending',
+          payment_status: 'paid',
+          amount_total: 2000,
+          currency: 'jpy',
+          payment_intent: 'pi_pending',
+          metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
+        },
+      },
+    });
+
+    await expect(ctrl.handleConnectWebhook(req as never, 'sig'))
+      .rejects.toThrow(ServiceUnavailableException);
+    // updateMany で reserved に遷移しない
+    expect(updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: ReservationStatus.reserved }) }),
+    );
   });
 
   it('TC-013: records dispute and does NOT confirm when session ID mismatches stored value', async () => {
@@ -755,7 +791,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
     const ctrl = makeCtrl({
       ...idempotencyPrisma,
       tenant: { findFirst: jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'Club A' }) },
-      reservation: { updateMany, findFirst: makeReservationFindFirst() },
+      reservation: { updateMany, findFirst: makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_dup' }) },
     });
     const event = {
       id: 'evt_dup_connect',
@@ -784,10 +820,14 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
   it('TC-022: different event IDs for same reservation do not double-confirm', async () => {
     // 2つの異なるEvent IDで同じreservationIdを処理しようとする
     // 2回目のupdateManyはwaiting_payment条件を満たさないため count=0
-    const updateMany = jest.fn()
-      .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValueOnce({ count: 0 });
-    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club A' }, updateMany);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    // P1: 予約に保存済みのSession IDを設定。cs_event1 と一致するので1件目は確定。
+    // 2件目は cs_event2 ≠ cs_event1 → session_id_mismatch → updateMany 未呼び出し。
+    const ctrl = makeConnectCtrl(
+      { id: 'tenant-1', name: 'Club A' },
+      updateMany,
+      makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_event1' }),
+    );
     const baseObject = {
       payment_status: 'paid',
       amount_total: 2000,
@@ -796,7 +836,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
       metadata: { reservationId: VALID_UUID, tenantId: 'tenant-1' },
     };
 
-    // Event1: cs_event1
+    // Event1: cs_event1 (session ID 一致 → 確定)
     await ctrl.handleConnectWebhook(withEvent({
       id: 'evt_first',
       livemode: false,
@@ -805,7 +845,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
       data: { object: { id: 'cs_event1', ...baseObject } },
     }) as never, 'sig');
 
-    // Event2: 別のEvent IDで同じreservationId（再送ではなく異なるイベント）
+    // Event2: cs_event2 (session ID 不一致 → dispute、updateMany 未呼び出し)
     await ctrl.handleConnectWebhook(withEvent({
       id: 'evt_second',
       livemode: false,
@@ -814,9 +854,8 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
       data: { object: { id: 'cs_event2', ...baseObject } },
     }) as never, 'sig');
 
-    expect(updateMany).toHaveBeenCalledTimes(2);
-    // 2回目はcount=0: waiting_payment条件を満たさないため上書きされない
-    expect(updateMany.mock.results[1].value).resolves.toEqual({ count: 0 });
+    // 1回目のみ確定。2回目は session_id_mismatch で updateMany に到達しない。
+    expect(updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('skips reservation update on checkout.session.completed without reservationId (COMIUペイ)', async () => {
@@ -849,7 +888,7 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
     const ctrl = makeConnectCtrl(
       { id: 'tenant-1', name: 'Club B' },
       updateMany,
-      makeReservationFindFirst({ finalPrice: 3000 }),
+      makeReservationFindFirst({ finalPrice: 3000, stripeCheckoutSessionId: 'cs_async' }),
     );
     const req = withEvent({
       id: 'evt_connect_async',
@@ -961,7 +1000,11 @@ describe('StripeWebhookController Connect webhook - event reservation handling',
     const updateMany = jest.fn()
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });
-    const ctrl = makeConnectCtrl({ id: 'tenant-1', name: 'Club A' }, updateMany);
+    const ctrl = makeConnectCtrl(
+      { id: 'tenant-1', name: 'Club A' },
+      updateMany,
+      makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_dup' }),
+    );
     const event = {
       id: 'evt_connect_dup',
       livemode: false,
@@ -1082,6 +1125,8 @@ describe('StripeWebhookController FONE webhook', () => {
 
   it('confirms reservation on checkout.session.completed with valid reservationId', async () => {
     const prisma = makeFonePrisma();
+    // P1: stripeCheckoutSessionId must match webhook session.id for confirmation
+    prisma.reservation.findFirst = makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_fone' });
     const ctrl = makeFoneCtrl(prisma);
     const req = withEvent({
       id: 'evt_fone_ok',
@@ -1114,6 +1159,7 @@ describe('StripeWebhookController FONE webhook', () => {
 
   it('A-3: stores cs_ in stripeCheckoutSessionId, NOT in stripePaymentIntentId', async () => {
     const prisma = makeFonePrisma();
+    prisma.reservation.findFirst = makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_fone_only' });
     const ctrl = makeFoneCtrl(prisma);
     // payment_intent が null (cs_ しか来ない古いケース)
     const req = withEvent({
@@ -1146,6 +1192,7 @@ describe('StripeWebhookController FONE webhook', () => {
 
   it('A-3: does NOT store cs_ in stripePaymentIntentId when payment_intent is cs_', async () => {
     const prisma = makeFonePrisma();
+    prisma.reservation.findFirst = makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_fone_v2' });
     const ctrl = makeFoneCtrl(prisma);
     // 旧実装の問題: payment_intent フィールドに cs_ が入ってくるケース
     const req = withEvent({
@@ -1172,6 +1219,34 @@ describe('StripeWebhookController FONE webhook', () => {
           stripePaymentIntentId: null,  // cs_ prefix → null に変換
         }),
       }),
+    );
+  });
+
+  it('TC-012b(Direct): returns 503 when stripeCheckoutSessionId is null (session not yet stored)', async () => {
+    const prisma = makeFonePrisma();
+    // null session ID — Webhook arrived before Checkout Session was saved
+    prisma.reservation.findFirst = makeReservationFindFirst({ stripeCheckoutSessionId: null });
+    const ctrl = makeFoneCtrl(prisma);
+    const req = withEvent({
+      id: 'evt_fone_pending',
+      livemode: false,
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_fone_pending',
+          payment_status: 'paid',
+          currency: 'jpy',
+          amount_total: 2000,
+          metadata: { reservationId: VALID_UUID },
+          payment_intent: 'pi_fone_pending',
+        },
+      },
+    });
+
+    await expect(ctrl.handleWebhook('tenant-fone', req as never, 'sig'))
+      .rejects.toThrow(ServiceUnavailableException);
+    expect(prisma.reservation.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: ReservationStatus.reserved }) }),
     );
   });
 
@@ -1243,7 +1318,7 @@ describe('StripeWebhookController FONE webhook', () => {
           stripeWebhookSecret: 'whsec_fone_test',
         }),
       },
-      reservation: { updateMany },
+      reservation: { updateMany, findFirst: makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_fone_dup' }) },
     };
     const ctrl = makeFoneCtrl(prisma);
     const event = {
@@ -1271,7 +1346,7 @@ describe('StripeWebhookController FONE webhook', () => {
           stripeWebhookSecret: 'whsec_fone_test',
         }),
       },
-      reservation: { updateMany },
+      reservation: { updateMany, findFirst: makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_guard' }) },
     };
     const ctrl = makeFoneCtrl(prisma);
     const event = {
@@ -1300,7 +1375,7 @@ describe('StripeWebhookController FONE webhook', () => {
           stripeWebhookSecret: 'whsec_b_test',
         }),
       },
-      reservation: { updateMany },
+      reservation: { updateMany, findFirst: makeReservationFindFirst({ stripeCheckoutSessionId: 'cs_cross' }) },
     };
     const ctrl = makeFoneCtrl(prisma);
     const req = withEvent({
