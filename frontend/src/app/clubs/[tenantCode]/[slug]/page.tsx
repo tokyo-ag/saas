@@ -319,16 +319,16 @@ export async function generateMetadata({
   const seoProfile = needsAutoSeo && !isComiu ? await fetchTenantSeoProfile(canonicalCode) : null;
   const isBell = canonicalCode === '11221185';
   const isFone = canonicalCode === '45801967';
-  const title = isBell
+  const title = page.seoTitle || (isBell
     ? 'インカレサークルBELL公式サイト｜東京の学生交流・スポーツサークル'
-    : page.seoTitle || (isComiu
+    : isComiu
       ? 'サークルのホームページを無料作成｜集客・LINE予約・会員管理ならCOMIU'
       : isFone
         ? '社会人サークル F-ONE | 東京・新宿のインカレコミュニティ'
         : buildAutoSeoTitle(tenantName, seoProfile));
-  const description = isBell
+  const description = page.seoDescription || (isBell
     ? '東京を中心に活動するインカレサークルBELLの公式サイト。大学生・短大生・専門学生を対象に、学生交流会やスポーツイベントを開催。活動内容・口コミ・参加方法をご紹介します。'
-    : page.seoDescription || (isComiu
+    : isComiu
       ? 'COMIUはサークル・コミュニティのホームページを無料作成し、LINE予約・オンライン決済・自動リマインド・会員管理をまとめて管理できる運営SaaSです。スポーツ・趣味・社会人サークルのメンバー募集・集客・出欠管理に対応。初期費用¥0。'
       : isFone
         ? '東京の社会人サークルF-ONE。社会人と学生が一緒に楽しめるインカレコミュニティです。交流パーティー・スポーツ・ポーカーなど月複数回開催。一人参加・初参加大歓迎、18歳以上なら学生・社会人・性別問わず参加OK。参加費1,000〜5,000円。公式LINEで最新イベント情報を配信中。'
