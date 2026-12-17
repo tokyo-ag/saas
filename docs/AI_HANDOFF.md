@@ -4,6 +4,22 @@ This file is the shared, repository-tracked handoff between Codex and Claude
 Code. Both agents must read it before development and update it before pausing
 or finishing.
 
+## Stripe final acceptance (2026-12-18, Codex)
+
+- Final SHA: `006403016a521cd906bc3876a1bcc2f71b473b6b`.
+- Local development excluding external integrations: complete.
+- Codex independent acceptance: PASS; no major remaining issue in the verified scope.
+- E-03 migration atomicity: PASS with unmodified committed SQL and actual
+  `prisma migrate deploy` against isolated PostgreSQL.
+  - No duplicates: migration applied successfully.
+  - Existing duplicates: migration failed safely; the old index and existing
+    rows remained unchanged.
+  - Explicit `BEGIN`/`COMMIT` present; no UTF-8 BOM.
+- Blocked: external-auth-dependent checks and production DB duplicate inspection.
+- No application code, production operation, push, merge, or deployment was performed.
+- Next action: retain the current development artifacts. Production work requires
+  a separate authorized operation.
+
 ## Current objective
 
 **特商法キャッシュ対策 完了・稼働中（2026-12-10）**
