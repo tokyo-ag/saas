@@ -272,7 +272,7 @@ function buildJsonLd(event: EventDetail, tenantSlug: string | undefined) {
         },
         organizer: event.tenantCode === '11221185'
           ? {
-              '@type': 'SportsClub',
+              '@type': 'Organization',
               '@id': `${SITE_URL}/clubs/11221185/bell#organization`,
               name: event.tenantName,
               url: `${SITE_URL}/clubs/11221185/bell`,
