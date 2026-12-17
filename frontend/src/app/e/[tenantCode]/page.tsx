@@ -207,7 +207,7 @@ function eventJsonLd(event: UnifiedScheduleEvent, tenantCode: string, tenantName
     },
     image: [image],
     organizer: tenantCode === '11221185'
-      ? { '@type': 'SportsClub', '@id': `${SITE_URL}/clubs/11221185/bell#organization`, name: tenantName }
+      ? { '@type': 'Organization', '@id': `${SITE_URL}/clubs/11221185/bell#organization`, name: tenantName }
       : { '@type': 'Organization', name: tenantName },
     ...(offers && { offers }),
     url,

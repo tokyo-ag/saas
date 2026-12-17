@@ -17,6 +17,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  MaxLength,
 } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeService } from '../stripe/stripe.service';
@@ -106,8 +107,8 @@ export class UpdateTenantDto {
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsString() reviewsSeoDescription?: string;
-  @IsOptional() @IsString() eventsSeoTitle?: string;
-  @IsOptional() @IsString() eventsSeoDescription?: string;
+  @IsOptional() @IsString() @MaxLength(160) eventsSeoTitle?: string;
+  @IsOptional() @IsString() @MaxLength(320) eventsSeoDescription?: string;
   @IsOptional() @IsString() publicBlogUrl?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) tags?: string[];
   @IsOptional() @IsArray() @IsString({ each: true }) typeTags?: string[];
