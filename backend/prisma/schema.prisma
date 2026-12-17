@@ -34,6 +34,7 @@ model Tenant {
   name                       String    @db.VarChar(100)
   description                String?   @db.Text
   reviewsSeoDescription      String?   @map("reviews_seo_description") @db.VarChar(300)
+  eventsSeoTitle             String?   @map("events_seo_title") @db.VarChar(160)
   eventsSeoDescription       String?   @map("events_seo_description") @db.VarChar(300)
   requireName                Boolean   @default(true) @map("require_name")
   requireGrade               Boolean   @default(false) @map("require_grade")
