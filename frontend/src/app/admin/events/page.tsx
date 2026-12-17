@@ -7,6 +7,7 @@ import { api, formatDate } from '@/lib/api';
 import { getToken } from '@/lib/auth';
 import { SITE_URL } from '@/lib/config';
 import { EventStatusBadge } from '@/components/ui/StatusBadge';
+import { TenantSeoTextSection } from '@/components/admin/TenantSeoTextSection';
 import type { Event } from '@/lib/api';
 
 // ========== 変更通知モーダル ==========
@@ -337,6 +338,8 @@ export default function EventsPage() {
   const [tab, setTab] = useState<Tab>('upcoming');
 
   const [tenantId, setTenantId] = useState<string>('');
+  const [eventsSeoTitle, setEventsSeoTitle] = useState('');
+  const [eventsSeoDescription, setEventsSeoDescription] = useState('');
   const [copiedPublic, setCopiedPublic] = useState(false);
   const [publicPageId, setPublicPageId] = useState<string | null>(null);
   const [publicPageData, setPublicPageData] = useState<import('@/lib/api').PublicPage | null>(null);
@@ -374,6 +377,8 @@ export default function EventsPage() {
     load();
     api.tenant.get().then((t) => {
       setTenantId(t.code ?? t.id);
+      setEventsSeoTitle(t.eventsSeoTitle ?? '');
+      setEventsSeoDescription(t.eventsSeoDescription ?? '');
       setReserveViewStyle(
         ['calendar', 'card', 'thread', 'media'].includes(t.liffEventView ?? '')
           ? t.liffEventView!
@@ -936,6 +941,28 @@ export default function EventsPage() {
         </div>
       </div>
     )}
+
+    <div className="px-4 pb-6 md:px-6 max-w-5xl">
+      <p className="mb-3 text-sm font-bold text-gray-700">予約ページのSEO設定</p>
+      <p className="mb-4 text-xs text-gray-500">イベント一覧ページ（予約ページ）のGoogle検索表示を設定します。団体WEBサイトとは独立した設定です。</p>
+      <TenantSeoTextSection
+        field="eventsSeoTitle"
+        title="SEOタイトル（予約ページ）"
+        helpText="Google検索に表示されるタイトルです。未設定の場合は自動生成されます。最大160文字。"
+        placeholder="例: イベント予約・開催スケジュール｜サークル名"
+        initialValue={eventsSeoTitle}
+        onSaved={(v) => setEventsSeoTitle(v)}
+      />
+      <TenantSeoTextSection
+        field="eventsSeoDescription"
+        title="メタディスクリプション（予約ページ）"
+        helpText="Google検索に表示される説明文です。未設定の場合は団体紹介文が使われます。最大300文字。"
+        placeholder="例: サークル名のイベント予約ページ。開催日程・参加料金・空き状況を確認してイベントへの参加予約ができます。"
+        initialValue={eventsSeoDescription}
+        onSaved={(v) => setEventsSeoDescription(v)}
+      />
+      <p className="text-[10px] text-gray-400">※ 検索結果の表示はGoogleの判断によるため保証できません。</p>
+    </div>
 
     {changeNotifTarget && (
       <ChangeNotificationModal
