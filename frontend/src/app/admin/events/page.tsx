@@ -8,7 +8,6 @@ import { getToken } from '@/lib/auth';
 import { SITE_URL } from '@/lib/config';
 import { EventStatusBadge } from '@/components/ui/StatusBadge';
 import type { Event } from '@/lib/api';
-import { TenantSeoTextSection } from '@/components/admin/TenantSeoTextSection';
 
 // ========== 変更通知モーダル ==========
 
@@ -357,8 +356,6 @@ export default function EventsPage() {
   const [savingStaffView, setSavingStaffView] = useState(false);
   const [staffViewCopied, setStaffViewCopied] = useState(false);
   const [changeNotifTarget, setChangeNotifTarget] = useState<{ id: string; title: string } | null>(null);
-  const [eventsSeoTitle, setEventsSeoTitle] = useState('');
-  const [eventsSeoDescription, setEventsSeoDescription] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -387,8 +384,6 @@ export default function EventsPage() {
       setReviewCollectTiming(t.reviewCollectTiming ?? 'next_19');
       setStaffViewEnabled(!!t.staffViewEnabled);
       setStaffViewToken(t.staffViewToken ?? null);
-      setEventsSeoTitle(t.eventsSeoTitle ?? '');
-      setEventsSeoDescription(t.eventsSeoDescription ?? '');
     }).catch(() => {});
     api.publicPages.list().then((pages) => {
       const first = pages[0];
@@ -941,33 +936,6 @@ export default function EventsPage() {
         </div>
       </div>
     )}
-
-    {/* 予約ページSEO設定 */}
-    <div className="px-4 pb-6 md:px-6 max-w-5xl">
-      <div className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
-        <p className="mb-1 text-sm font-bold text-gray-700">予約ページのSEO設定</p>
-        <p className="mb-4 text-xs leading-relaxed text-gray-500">
-          Google検索結果に表示されるタイトル・説明文を設定できます。未入力の場合は「団体名のイベント・予約一覧」が自動で使われます。
-          ※実際の検索結果表示はGoogleが決定するため保証はできません。
-        </p>
-        <TenantSeoTextSection
-          field="eventsSeoTitle"
-          title="SEOタイトル（予約ページ）"
-          helpText="Google検索結果に表示されるタイトルです。最大160文字。未入力の場合は自動生成されます。"
-          placeholder="例: イベント予約・開催スケジュール｜インカレサークルBELL"
-          initialValue={eventsSeoTitle}
-          onSaved={(v) => setEventsSeoTitle(v)}
-        />
-        <TenantSeoTextSection
-          field="eventsSeoDescription"
-          title="メタディスクリプション（予約ページ）"
-          helpText="Google検索結果に表示される説明文です。最大320文字。未入力の場合は団体説明文が使われます。"
-          placeholder="例: インカレサークルBELLのイベント予約ページ。交流会・バスケ・バドミントンなどの開催日程、参加料金、空き状況を確認して参加予約できます。"
-          initialValue={eventsSeoDescription}
-          onSaved={(v) => setEventsSeoDescription(v)}
-        />
-      </div>
-    </div>
 
     {changeNotifTarget && (
       <ChangeNotificationModal

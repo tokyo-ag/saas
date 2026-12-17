@@ -1368,7 +1368,6 @@ export class PublicController {
       name: tenant.name,
       description: tenant.description,
       reviewsSeoDescription: tenant.reviewsSeoDescription,
-      eventsSeoTitle: tenant.eventsSeoTitle,
       eventsSeoDescription: tenant.eventsSeoDescription,
       showEventsIntroText: tenant.showEventsIntroText,
       tags: tenant.tags,

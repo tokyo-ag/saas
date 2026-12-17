@@ -114,7 +114,6 @@ describe('PublicController', () => {
         lineDisplayName: null,
         description: null,
         reviewsSeoDescription: null,
-        eventsSeoTitle: null,
         eventsSeoDescription: null,
         showEventsIntroText: false,
         liffId: null,

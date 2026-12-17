@@ -1344,7 +1344,6 @@ export interface Tenant {
   name: string;
   description?: string;
   reviewsSeoDescription?: string | null;
-  eventsSeoTitle?: string | null;
   eventsSeoDescription?: string | null;
   publicBlogUrl?: string;
   tags?: string[];
@@ -1411,7 +1410,6 @@ export interface TenantInput {
   name: string;
   description?: string;
   reviewsSeoDescription?: string;
-  eventsSeoTitle?: string;
   eventsSeoDescription?: string;
   publicBlogUrl?: string;
   tags?: string[];

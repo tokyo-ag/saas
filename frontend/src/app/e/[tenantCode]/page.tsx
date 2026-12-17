@@ -19,7 +19,6 @@ type TenantEventsData = {
   code?: string | null;
   name: string;
   description?: string | null;
-  eventsSeoTitle?: string | null;
   eventsSeoDescription?: string | null;
   showEventsIntroText?: boolean | null;
   lineDisplayName?: string | null;
@@ -135,11 +134,13 @@ export async function generateMetadata({
   }
   const canonicalCode = tenant.code || tenantCode;
   const name = tenant.lineDisplayName || tenant.name;
-  const title = tenant.eventsSeoTitle?.trim()
-    || `${name}のイベント・予約一覧`;
+  const isBell = canonicalCode === '11221185';
+  const title = isBell
+    ? 'イベント予約・開催スケジュール｜インカレサークルBELL'
+    : `${name}のイベント・予約一覧`;
   const bio = eventsMetaDescriptionSource(tenant);
-  const description = tenant.eventsSeoDescription?.trim()
-    ? tenant.eventsSeoDescription.trim()
+  const description = isBell
+    ? 'インカレサークルBELLのイベント予約ページ。学生交流会、バスケ、バドミントンなどの開催日程・参加料金・空き状況を確認し、イベントへの参加予約ができます。'
     : bio
       ? `${bio}／${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`
       : `${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`;
@@ -207,7 +208,7 @@ function eventJsonLd(event: UnifiedScheduleEvent, tenantCode: string, tenantName
     },
     image: [image],
     organizer: tenantCode === '11221185'
-      ? { '@type': 'Organization', '@id': `${SITE_URL}/clubs/11221185/bell#organization`, name: tenantName }
+      ? { '@type': 'SportsClub', '@id': `${SITE_URL}/clubs/11221185/bell#organization`, name: tenantName }
       : { '@type': 'Organization', name: tenantName },
     ...(offers && { offers }),
     url,
