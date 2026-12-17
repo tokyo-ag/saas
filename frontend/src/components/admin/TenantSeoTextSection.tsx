@@ -3,7 +3,13 @@
 import { useEffect, useState } from 'react';
 import { api, TenantInput } from '@/lib/api';
 
-type SeoTextField = Extract<keyof TenantInput, 'reviewsSeoDescription' | 'eventsSeoDescription'>;
+type SeoTextField = Extract<keyof TenantInput, 'reviewsSeoDescription' | 'eventsSeoTitle' | 'eventsSeoDescription'>;
+
+const MAX_LENGTH: Record<SeoTextField, number> = {
+  reviewsSeoDescription: 300,
+  eventsSeoTitle: 160,
+  eventsSeoDescription: 320,
+};
 
 export function TenantSeoTextSection({
   field,
@@ -24,6 +30,7 @@ export function TenantSeoTextSection({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const maxLength = MAX_LENGTH[field];
 
   useEffect(() => {
     setValue(initialValue);
@@ -51,13 +58,13 @@ export function TenantSeoTextSection({
       <textarea
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        rows={3}
-        maxLength={300}
+        rows={field === 'eventsSeoTitle' ? 2 : 3}
+        maxLength={maxLength}
         placeholder={placeholder}
         className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#06C755] focus:outline-none"
       />
       <div className="mt-2 flex items-center justify-between">
-        <p className="text-[11px] text-gray-400">{value.length}/300</p>
+        <p className={`text-[11px] ${value.length > maxLength * 0.9 ? 'text-orange-500' : 'text-gray-400'}`}>{value.length}/{maxLength}</p>
         <div className="flex items-center gap-2">
           {error && <span className="text-xs text-red-600">{error}</span>}
           <button
