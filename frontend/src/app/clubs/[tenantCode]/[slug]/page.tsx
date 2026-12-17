@@ -19,9 +19,7 @@ const ReservationButton = dynamic(() =>
 const SnsBlock = dynamic(() =>
   import('@/components/public/SnsBlock').then((m) => ({ default: m.SnsBlock }))
 );
-const BellSchoolBreakdownSections = dynamic(() =>
-  import('@/components/public/BellSchoolBreakdownSections').then((m) => ({ default: m.BellSchoolBreakdownSections }))
-);
+
 import { buildAutoSeoTitle, buildAutoSeoDescription, buildSeoProfileFromTenant, type TenantSeoProfile } from '@/lib/tenantSeo';
 import { isLightHexColor } from '@/lib/color';
 import { ComiuPublicPage } from '@/components/public/ComiuPublicPage';
@@ -322,14 +320,14 @@ export async function generateMetadata({
   const isBell = canonicalCode === '11221185';
   const isFone = canonicalCode === '45801967';
   const title = page.seoTitle || (isBell
-    ? 'インカレサークルBELL｜東京No.1インカレ・初参加歓迎'
+    ? 'インカレサークルBELL公式サイト｜東京の学生交流・スポーツサークル'
     : isComiu
       ? 'サークルのホームページを無料作成｜集客・LINE予約・会員管理ならCOMIU'
       : isFone
         ? '社会人サークル F-ONE | 東京・新宿のインカレコミュニティ'
         : buildAutoSeoTitle(tenantName, seoProfile));
   const description = page.seoDescription || (isBell
-    ? '東京No.1インカレサークルBELL。国公立・私立・女子大・専門学校など100校以上から参加。初参加・1人参加大歓迎、ノンアル参加OK。東京・埼玉・千葉・神奈川エリアの大学生が集まるインカレサークル。'
+    ? '東京を中心に活動するインカレサークルBELLの公式サイト。大学生・短大生・専門学生を対象に、学生交流会やバスケ、バドミントンなどを開催。活動内容、参加方法、口コミ、開催情報をご紹介します。'
     : isComiu
       ? 'COMIUはサークル・コミュニティのホームページを無料作成し、LINE予約・オンライン決済・自動リマインド・会員管理をまとめて管理できる運営SaaSです。スポーツ・趣味・社会人サークルのメンバー募集・集客・出欠管理に対応。初期費用¥0。'
       : isFone
@@ -583,7 +581,23 @@ export default async function ClubCmsPage({
   );
 
   const instagramUrl = sectionCopy.instagram?.trim() || '';
-  const jsonLd = {
+  const isBellJsonLd = canonicalTenantCode === '11221185';
+  const orgId = isBellJsonLd
+    ? `${SITE_URL}/clubs/11221185/bell#organization`
+    : `${SITE_URL}/clubs/${canonicalTenantCode}/${page.slug}#organization`;
+  const jsonLd = isBellJsonLd ? {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${SITE_URL}/clubs/11221185/bell`,
+    url: `${SITE_URL}/clubs/11221185/bell`,
+    name: 'インカレサークルBELL公式サイト｜東京の学生交流・スポーツサークル',
+    description: '東京を中心に活動するインカレサークルBELLの公式サイト。大学生・短大生・専門学生を対象に、学生交流会やバスケ、バドミントンなどを開催。活動内容、参加方法、口コミ、開催情報をご紹介します。',
+    mainEntity: { '@id': orgId },
+    breadcrumb: { '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: 'インカレサークルBELL', item: `${SITE_URL}/clubs/11221185/bell` },
+    ]},
+  } : {
     '@context': 'https://schema.org',
     '@type': 'SportsOrganization',
     name: tenantName,
@@ -592,6 +606,19 @@ export default async function ClubCmsPage({
     ...(image ? { image, logo: image } : {}),
     ...(instagramUrl ? { sameAs: [instagramUrl] } : {}),
   };
+
+  const bellOrgJsonLd = isBellJsonLd ? {
+    '@context': 'https://schema.org',
+    '@type': 'SportsClub',
+    '@id': orgId,
+    name: 'インカレサークルBELL',
+    alternateName: 'BELL',
+    url: `${SITE_URL}/clubs/11221185/bell`,
+    description: '東京を中心に活動するインカレサークルBELLの公式サイト。大学生・短大生・専門学生を対象に、学生交流会やバスケ、バドミントンなどを開催。',
+    areaServed: { '@type': 'Place', name: '東京都' },
+    ...(image ? { logo: image } : {}),
+    ...(instagramUrl ? { sameAs: [instagramUrl] } : {}),
+  } : null;
 
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -843,6 +870,9 @@ export default async function ClubCmsPage({
     <main className="min-h-screen sm:bg-gray-200" style={{ fontFamily, backgroundColor: bgColor }} {...(hasCustomCss ? { 'data-comiu': '1' } : {})}>
       <div className="mx-auto w-full max-w-[480px] sm:my-8 sm:overflow-hidden sm:rounded-3xl sm:shadow-2xl" style={{ backgroundColor: bgColor, minHeight: '100dvh' }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      {bellOrgJsonLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(bellOrgJsonLd).replace(/</g, '\\u003c') }} />
+      )}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
       {faqJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
@@ -1018,14 +1048,7 @@ export default async function ClubCmsPage({
               <ul className="sr-only">
                 {reserveEvents.map((event) => (
                   <li key={event.id}>
-                    <a href={`/e/${page.tenant.code ?? tenantCode}/${event.id}`}>
-                      {event.title}
-                      {event.heldAt && `　${new Date(event.heldAt).toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}`}
-                      {(event.locationHint || event.location) && `　${event.locationHint || event.location}`}
-                      {event.category && `　${event.category}`}
-                      {event.price != null && (event.priceMale == null || event.priceFemale == null) && `　参加費${event.price}円`}
-                      {event.priceMale != null && event.priceFemale != null && `　男性${event.priceMale}円・女性${event.priceFemale}円`}
-                    </a>
+                    <a href={`/e/${page.tenant.code ?? tenantCode}/${event.id}`}>{event.title}</a>
                   </li>
                 ))}
               </ul>
@@ -1057,7 +1080,7 @@ export default async function ClubCmsPage({
               className="mt-4 inline-flex items-center gap-1 text-xs font-bold hover:underline"
               style={{ color: accentColor }}
             >
-              予約スケジュール一覧を見る →
+              {canonicalTenantCode === '11221185' ? 'イベント予約・開催スケジュール →' : '予約スケジュール一覧を見る →'}
             </Link>
           </div>
         </div>
@@ -1210,8 +1233,6 @@ export default async function ClubCmsPage({
           })()}
         </div>}
       </article>
-
-      {tenantCode === '11221185' && <BellSchoolBreakdownSections />}
 
       {/* Footer */}
       {(() => {

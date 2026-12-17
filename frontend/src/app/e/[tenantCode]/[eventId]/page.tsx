@@ -270,17 +270,24 @@ function buildJsonLd(event: EventDetail, tenantSlug: string | undefined) {
             },
           }),
         },
-        organizer: {
-          '@type': 'Organization',
-          name: event.tenantName,
-          ...(event.tenantCode
-            ? {
-                url: tenantSlug
-                  ? `${SITE_URL}/clubs/${event.tenantCode}/${tenantSlug}`
-                  : `${SITE_URL}/e/${event.tenantCode}`,
-              }
-            : {}),
-        },
+        organizer: event.tenantCode === '11221185'
+          ? {
+              '@type': 'SportsClub',
+              '@id': `${SITE_URL}/clubs/11221185/bell#organization`,
+              name: event.tenantName,
+              url: `${SITE_URL}/clubs/11221185/bell`,
+            }
+          : {
+              '@type': 'Organization',
+              name: event.tenantName,
+              ...(event.tenantCode
+                ? {
+                    url: tenantSlug
+                      ? `${SITE_URL}/clubs/${event.tenantCode}/${tenantSlug}`
+                      : `${SITE_URL}/e/${event.tenantCode}`,
+                  }
+                : {}),
+            },
         url: eventUrl,
         eventStatus: event.isEnded
           ? 'https://schema.org/EventCompleted'

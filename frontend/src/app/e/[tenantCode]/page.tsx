@@ -136,11 +136,11 @@ export async function generateMetadata({
   const name = tenant.lineDisplayName || tenant.name;
   const isBell = canonicalCode === '11221185';
   const title = isBell
-    ? '【初参加歓迎】インカレサークルBELL｜イベント参加・予約一覧'
+    ? 'イベント予約・開催スケジュール｜インカレサークルBELL'
     : `${name}のイベント・予約一覧`;
   const bio = eventsMetaDescriptionSource(tenant);
   const description = isBell
-    ? '東京No.1インカレサークルBELLのイベント一覧。ハロウィン・クリスマスなど季節イベント多数。初参加・1人参加OK、ノンアル参加可。国公立・私立・専門学校など100校以上から参加する東京のインカレサークル。'
+    ? 'インカレサークルBELLのイベント予約ページ。学生交流会、バスケ、バドミントンなどの開催日程・参加料金・空き状況を確認し、イベントへの参加予約ができます。'
     : bio
       ? `${bio}／${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`
       : `${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`;
@@ -207,7 +207,9 @@ function eventJsonLd(event: UnifiedScheduleEvent, tenantCode: string, tenantName
       }),
     },
     image: [image],
-    organizer: { '@type': 'Organization', name: tenantName },
+    organizer: tenantCode === '11221185'
+      ? { '@type': 'SportsClub', '@id': `${SITE_URL}/clubs/11221185/bell#organization`, name: tenantName }
+      : { '@type': 'Organization', name: tenantName },
     ...(offers && { offers }),
     url,
   };
@@ -253,7 +255,28 @@ export default async function TenantEventsPage({
   const icon = tenant.linePictureUrl;
   const events = tenant.events ?? [];
   const eventsJsonLd = events.map((event) => eventJsonLd(event, canonicalCode, name, icon));
-  const jsonLd = [breadcrumbJsonLd(canonicalCode, name, slug), ...eventsJsonLd];
+  const bellOrgId = `${SITE_URL}/clubs/11221185/bell#organization`;
+  const bellCollectionPageJsonLd = isBell ? {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${SITE_URL}/e/11221185`,
+    url: `${SITE_URL}/e/11221185`,
+    name: 'イベント予約・開催スケジュール｜インカレサークルBELL',
+    description: 'インカレサークルBELLのイベント予約ページ。学生交流会、バスケ、バドミントンなどの開催日程・参加料金・空き状況を確認し、イベントへの参加予約ができます。',
+    about: { '@id': bellOrgId },
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: events.slice(0, 20).map((event, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        url: `${SITE_URL}/e/11221185/${event.id}`,
+        name: event.title,
+      })),
+    },
+  } : null;
+  const jsonLd = isBell
+    ? [breadcrumbJsonLd(canonicalCode, name, slug), bellCollectionPageJsonLd]
+    : [breadcrumbJsonLd(canonicalCode, name, slug), ...eventsJsonLd];
 
   return (
     <div className={`min-h-screen w-full min-w-0 max-w-[100vw] overflow-x-hidden sm:bg-gray-200${isFone ? ' fone-theme' : ''}`} style={{ backgroundColor }}>
@@ -283,7 +306,7 @@ export default async function TenantEventsPage({
               )}
               <span className="min-w-0">
                 <span className="block truncate text-[18px] font-bold leading-tight tracking-tight" style={{ color: textColor }}>{name}</span>
-                <span className="block text-[10px] leading-tight" style={{ color: textColor }}>団体説明</span>
+                <span className="block text-[10px] leading-tight" style={{ color: textColor }}>{isBell ? 'インカレサークルBELL公式サイト' : '団体説明'}</span>
               </span>
             </Link>
             {reservationColors.reserveActionStyle !== 'line' && (
