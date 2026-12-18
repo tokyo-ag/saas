@@ -91,9 +91,6 @@ function GooglePreview({
           {displayDesc.slice(0, 160)}{displayDesc.length > 160 ? '...' : ''}
         </p>
       </div>
-      {!title.trim() && (
-        <p className="mt-2 text-[11px] text-orange-500">※ 未設定：自動生成値を表示中</p>
-      )}
     </div>
   );
 }
@@ -422,7 +419,7 @@ export default function AdminSeoPage() {
             title={pageSeo.seoTitle}
             url={websiteUrl}
             description={pageSeo.seoDescription}
-            titlePlaceholder={`${tenantName}（自動生成）`}
+            titlePlaceholder={`${tenantName}`}
             descPlaceholder="団体紹介文から自動生成されます"
           />
 
@@ -479,7 +476,7 @@ export default function AdminSeoPage() {
             title={eventsSeo.seoTitle}
             url={eventsUrl}
             description={eventsSeo.seoDescription}
-            titlePlaceholder={`${tenantName}のイベント・予約一覧（自動生成）`}
+            titlePlaceholder={`${tenantName}のイベント・予約一覧`}
             descPlaceholder="団体紹介文から自動生成されます"
           />
 
@@ -571,7 +568,7 @@ export default function AdminSeoPage() {
             title=""
             url={reviewsUrl}
             description={reviewsSeo.seoDescription}
-            titlePlaceholder={`${tenantName}の口コミ・評判（自動生成）`}
+            titlePlaceholder={`${tenantName}の口コミ・評判`}
             descPlaceholder="団体紹介文から自動生成されます"
           />
 
