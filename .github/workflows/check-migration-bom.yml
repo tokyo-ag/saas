@@ -1,0 +1,32 @@
+name: Check Migration BOM
+
+on:
+  push:
+    paths:
+      - 'backend/prisma/migrations/**'
+  pull_request:
+    paths:
+      - 'backend/prisma/migrations/**'
+
+jobs:
+  bom-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect BOM in migration SQL files
+        run: |
+          found=0
+          while IFS= read -r -d '' f; do
+            if head -c 3 "$f" | od -An -tx1 | grep -qE 'ef *bb *bf'; then
+              echo "BOM detected: $f"
+              found=1
+            fi
+          done < <(find backend/prisma/migrations -name "*.sql" -print0)
+          if [ $found -eq 1 ]; then
+            echo ""
+            echo "ERROR: BOM (UTF-8 BOM, U+FEFF) found in migration SQL file(s)."
+            echo "This causes PostgreSQL syntax error 42601."
+            echo "Save the file as UTF-8 without BOM."
+            exit 1
+          fi
+          echo "All migration SQL files: BOM-free OK"
