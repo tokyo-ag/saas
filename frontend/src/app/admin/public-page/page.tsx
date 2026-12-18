@@ -1587,33 +1587,10 @@ export default function AdminPublicPage() {
             </button>
           </div>
         </div>
-        {tenantCode && (
-          <div className="mt-2 flex items-center gap-1 text-xs text-gray-500">
-            <span className="shrink-0">URL：{SITE_URL}/clubs/{tenantCode}/</span>
-            {form.slugLocked ? (
-              <span className="min-w-0 flex-1 truncate rounded border border-gray-100 bg-gray-50 px-2 py-1 text-xs text-gray-700">
-                {form.slug}
-              </span>
-            ) : (
-              <input type="text" value={form.slug ?? ''}
-                onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
-                onBlur={(e) => setForm((p) => ({ ...p, slug: slugify(e.target.value) }))}
-                placeholder={generatedSlug}
-                className="min-w-0 flex-1 rounded border border-gray-200 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-[#06C755]" />
-            )}
-            {form.slugLocked && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm('URLを変更すると、既存のリンクやQRコードが使えなくなります。変更しますか？')) {
-                    setForm((p) => ({ ...p, slugLocked: false }));
-                  }
-                }}
-                className="shrink-0 rounded border border-gray-200 px-2 py-1 text-[10px] text-gray-500 hover:border-gray-300 hover:text-gray-700"
-              >
-                変更する
-              </button>
-            )}
+{tenantCode && (
+          <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
+            <span className="truncate font-mono">{SITE_URL}/clubs/{tenantCode}/{form.slug || generatedSlug}</span>
+            <a href="/admin/seo" className="shrink-0 text-[11px] text-[#06C755] hover:underline whitespace-nowrap">URL変更はSEO設定 →</a>
           </div>
         )}
       </div>
