@@ -135,23 +135,15 @@ export async function generateMetadata({
   }
   const canonicalCode = tenant.code || tenantCode;
   const name = tenant.lineDisplayName || tenant.name;
-  const isBell = canonicalCode === '11221185';
-  // Phase 1-A: DB値が設定済みならDB値を優先。未設定時は既存ハードコードにフォールバック（後方互換）。
   const dbSeoTitle = tenant.eventsSeoTitle?.trim();
-  const title = dbSeoTitle
-    ? dbSeoTitle
-    : isBell
-      ? 'イベント予約・開催スケジュール｜インカレサークルBELL'
-      : `${name}のイベント・予約一覧`;
+  const title = dbSeoTitle || `${name}のイベント・予約一覧`;
   const bio = eventsMetaDescriptionSource(tenant);
   const dbSeoDescription = tenant.eventsSeoDescription?.trim();
   const description = dbSeoDescription
     ? dbSeoDescription
-    : isBell
-      ? 'インカレサークルBELLのイベント予約ページ。学生交流会、バスケ、バドミントンなどの開催日程・参加料金・空き状況を確認し、イベントへの参加予約ができます。'
-      : bio
-        ? `${bio}／${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`
-        : `${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`;
+    : bio
+      ? `${bio}／${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`
+      : `${name}が開催するイベントの予約スケジュール一覧です。LINEなしでもご覧いただけます。`;
   const image = imgUrl(tenant.linePictureUrl, IMAGE_BASE_URL) ?? `${SITE_URL}/opengraph-image`;
   return {
     title,
