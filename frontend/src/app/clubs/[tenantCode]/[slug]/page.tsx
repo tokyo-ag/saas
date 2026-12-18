@@ -651,7 +651,17 @@ export default async function ClubCmsPage({
   const cardBorderStyle: CSSProperties = { borderRadius: globalRadius, borderWidth: globalBorderWidth, borderColor: globalBorderColor, borderStyle: 'solid' };
   const blogPostCardBg = sectionCopy.blogPostCardBg?.trim() || navBg;
   const blogPostTitleColor = sectionCopy.blogPostTitleColor?.trim() || textColor;
-  const reserveActionStyle = sectionCopy.reserveActionStyle === 'line' ? 'line' : 'comiu';
+  // Phase 2-B: 専用カラム reserveSettings を優先し、footerText をフォールバックとする
+  const reserveActionStyle = (() => {
+    const rs = (page as any).reserveSettings;
+    if (rs && typeof rs.reserveActionStyle === 'string') return rs.reserveActionStyle === 'line' ? 'line' : 'comiu';
+    return sectionCopy.reserveActionStyle === 'line' ? 'line' : 'comiu';
+  })();
+  const resolvedReserveLineUrl = (() => {
+    const rs = (page as any).reserveSettings;
+    if (rs && typeof rs.reserveLineUrl === 'string' && rs.reserveLineUrl.trim()) return rs.reserveLineUrl.trim();
+    return sectionCopy.reserveLineUrl?.trim() || sectionCopy.line?.trim() || null;
+  })();
   const df = sectionCopy.displayFields ?? {};
   const showLocation = df.location !== false;
   const showPrice = df.price !== false;
@@ -659,7 +669,7 @@ export default async function ClubCmsPage({
   const showDescription = df.description !== false;
   const navAboutUrl = sectionCopy.aboutUrl?.trim() || '#about';
   const configuredReserveUrl = sectionCopy.reserveUrl?.trim();
-  const configuredLineUrl = sectionCopy.reserveLineUrl?.trim() || sectionCopy.line?.trim();
+  const configuredLineUrl = resolvedReserveLineUrl || sectionCopy.reserveLineUrl?.trim() || sectionCopy.line?.trim();
   const lineReserveUrl = configuredLineUrl || configuredReserveUrl || '#contact';
   const navReserveUrl = reserveActionStyle === 'line' ? lineReserveUrl : (configuredReserveUrl || reserveHref);
   const navBlogUrl = sectionCopy.blogUrl?.trim() || '#blog';

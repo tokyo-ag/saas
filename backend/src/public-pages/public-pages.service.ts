@@ -315,6 +315,9 @@ export class UpsertPublicPageDto {
   footerText?: string;
 
   @IsOptional()
+  reserveSettings?: { reserveActionStyle?: string; reserveLineUrl?: string | null } | null;
+
+  @IsOptional()
   @IsIn(PAGE_STATUS)
   status?: PageStatus;
 }
@@ -437,6 +440,9 @@ export class PublicPagesService {
         : null,
       headerText: dto.headerText?.trim() || null,
       footerText: dto.footerText?.trim() || null,
+      reserveSettings: dto.reserveSettings !== undefined
+        ? (dto.reserveSettings ?? Prisma.JsonNull)
+        : undefined,
       seoTitle: dto.seoTitle?.trim() || null,
       seoDescription: dto.seoDescription?.trim() || null,
       orgNameDisplayType: dto.orgNameDisplayType ?? 'text',

@@ -178,6 +178,7 @@ model PublicPage {
   buttonOpacity       Int?      @map("button_opacity")
   headerText          String?   @map("header_text") @db.Text
   footerText          String?   @map("footer_text") @db.Text
+  reserveSettings     Json?     @map("reserve_settings")
   rendererType        String?   @map("renderer_type") @db.VarChar(40)
   seoTitle            String?   @map("seo_title") @db.VarChar(160)
   seoDescription      String?   @map("seo_description") @db.VarChar(300)

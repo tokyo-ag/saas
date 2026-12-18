@@ -64,6 +64,7 @@ type TenantPageStyle = {
   navOpacity?: number | null;
   textColor?: string | null;
   footerText?: string | null;
+  reserveSettings?: { reserveActionStyle?: string; reserveLineUrl?: string | null } | null;
 };
 
 function hexToRgba(hex: string, opacityPercent: number) {
@@ -87,11 +88,17 @@ function parseReservationColors(page: TenantPageStyle | null) {
     if (typeof settings.reserveButtonBgColor === 'string' && settings.reserveButtonBgColor.trim()) {
       reserveButtonColor = settings.reserveButtonBgColor.trim();
     }
-    if (typeof settings.reserveActionStyle === 'string') {
+    // Phase 2-B: 専用カラム reserveSettings を優先
+    if (page?.reserveSettings && typeof page.reserveSettings.reserveActionStyle === 'string') {
+      reserveActionStyle = page.reserveSettings.reserveActionStyle;
+    } else if (typeof settings.reserveActionStyle === 'string') {
       reserveActionStyle = settings.reserveActionStyle;
     }
   } catch {
     // Older pages may contain plain footer text rather than JSON settings.
+    if (page?.reserveSettings && typeof page.reserveSettings.reserveActionStyle === 'string') {
+      reserveActionStyle = page.reserveSettings.reserveActionStyle;
+    }
   }
   return { eventCardBg, reserveButtonColor, reserveActionStyle };
 }

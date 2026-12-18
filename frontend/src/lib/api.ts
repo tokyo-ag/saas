@@ -1837,6 +1837,7 @@ export interface PublicPage {
   buttonSize?: number | null;
   headerText?: string | null;
   footerText?: string | null;
+  reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
   orgNameDisplayType?: string | null;
@@ -1901,6 +1902,7 @@ export interface PublicPageInput {
   buttonSize?: number;
   headerText?: string;
   footerText?: string;
+  reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   footerTextColor?: string;
   footerContact?: string;
   footerContactColor?: string;
@@ -2085,6 +2087,7 @@ export interface PublicCmsPage {
   buttonSize?: number | null;
   headerText?: string | null;
   footerText?: string | null;
+  reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
   orgNameDisplayType?: string | null;

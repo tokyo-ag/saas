@@ -1068,8 +1068,16 @@ export default function AdminPublicPage() {
                   globalBorderColor: fd.globalBorderColor ?? '',
                   globalRadius: Number.isFinite(fd.globalRadius) ? fd.globalRadius : 12,
                   globalBorderWidth: Number.isFinite(fd.globalBorderWidth) ? fd.globalBorderWidth : 1,
-                  reserveActionStyle: fd.reserveActionStyle === 'line' ? 'line' : 'comiu',
-                  reserveLineUrl: fd.reserveLineUrl ?? fd.line ?? '',
+                  reserveActionStyle: (() => {
+                    const rs = (first as any).reserveSettings;
+                    if (rs && typeof rs.reserveActionStyle === 'string') return rs.reserveActionStyle === 'line' ? 'line' : 'comiu';
+                    return fd.reserveActionStyle === 'line' ? 'line' : 'comiu';
+                  })(),
+                  reserveLineUrl: (() => {
+                    const rs = (first as any).reserveSettings;
+                    if (rs && typeof rs.reserveLineUrl === 'string') return rs.reserveLineUrl;
+                    return fd.reserveLineUrl ?? fd.line ?? '';
+                  })(),
                   blogPostCardBg: fd.blogPostCardBg ?? '',
                   blogPostTitleColor: fd.blogPostTitleColor ?? '',
                   blogTitle: fd.blogTitle ?? '',
@@ -1523,6 +1531,10 @@ export default function AdminPublicPage() {
       // Leave blank as empty when the organizer hasn't typed one - the public page generates a
       // richer fallback at render time from the tenant's name/area/category/audience instead of
       // baking in just the display title here.
+      reserveSettings: {
+        reserveActionStyle: reserveActionStyle as 'comiu' | 'line',
+        reserveLineUrl: form.reserveLineUrl?.trim() || null,
+      },
       seoTitle: form.seoTitle?.trim() || '',
       seoDescription: form.seoDescription?.trim() || '',
       orgNameDisplayType: form.orgNameDisplayType || 'text',

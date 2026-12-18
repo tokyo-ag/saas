@@ -437,13 +437,24 @@ export default async function PublicEventPage({
       return {};
     }
   })();
-  const configuredLineUrl = footerSettings.reserveLineUrl?.trim() || footerSettings.line?.trim();
+  // Phase 2-B: 専用カラム reserveSettings を優先し、footerText をフォールバックとする
+  const resolvedReserveActionStyle = (() => {
+    const rs = (event as any).reserveSettings;
+    if (rs && typeof rs.reserveActionStyle === 'string') return rs.reserveActionStyle;
+    return footerSettings.reserveActionStyle;
+  })();
+  const resolvedReserveLineUrl = (() => {
+    const rs = (event as any).reserveSettings;
+    if (rs && typeof rs.reserveLineUrl === 'string' && rs.reserveLineUrl.trim()) return rs.reserveLineUrl.trim();
+    return footerSettings.reserveLineUrl?.trim() || footerSettings.line?.trim();
+  })();
+  const configuredLineUrl = resolvedReserveLineUrl || footerSettings.reserveLineUrl?.trim() || footerSettings.line?.trim();
   // このページはSEO向けの詳細ページ。ボタンからはLINEログインを経由しつつ、
   // ログイン後はこのイベントの予約ページへ直接着地させる。auto=1は
   // 「予約する」のクリックで既に意思表示済みという合図で、遷移先の
   // 予約ページで再度ボタンを押させず自動で予約を確定させる。
   const loginPath = `/liff/${event.tenantCode}/events/${event.id}/reserve?auto=1`;
-  const effectiveActionStyle = event.reserveActionStyle || footerSettings.reserveActionStyle;
+  const effectiveActionStyle = event.reserveActionStyle || resolvedReserveActionStyle;
   const isExternalLineUrl = effectiveActionStyle === 'line' && !!configuredLineUrl;
   const reserveUrl = isExternalLineUrl
     ? configuredLineUrl!

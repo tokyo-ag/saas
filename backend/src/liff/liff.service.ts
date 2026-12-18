@@ -101,12 +101,14 @@ export class LiffService {
         bannedAt: null,
       },
       include: {
-        publicPages: { take: 1, select: { footerText: true } },
+        publicPages: { take: 1, select: { footerText: true, reserveSettings: true } },
       },
     });
     if (!tenant) throw new NotFoundException('テナントが見つかりません');
+    const page = tenant.publicPages[0];
     const reserveSettings = this.parseReserveSettings(
-      tenant.publicPages[0]?.footerText,
+      page?.reserveSettings as Record<string, unknown> | null | undefined,
+      page?.footerText,
     );
     return {
       id: tenant.id,
@@ -134,7 +136,25 @@ export class LiffService {
     };
   }
 
-  private parseReserveSettings(footerText?: string | null) {
+  private parseReserveSettings(
+    reserveSettings?: Record<string, unknown> | null,
+    footerText?: string | null,
+  ) {
+    // 優先順位1: 専用カラム reserveSettings (Phase 2-B)
+    if (reserveSettings && typeof reserveSettings === 'object') {
+      const rs = reserveSettings;
+      const reserveLineUrl =
+        typeof rs.reserveLineUrl === 'string' && rs.reserveLineUrl.trim()
+          ? rs.reserveLineUrl.trim()
+          : null;
+      const reserveActionStyle =
+        typeof rs.reserveActionStyle === 'string' ? rs.reserveActionStyle : null;
+      // contactUrlはfooterTextから引き続き読む（Phase 2-Cで分離予定）
+      const contactUrl = this.parseContactUrlFromFooter(footerText);
+      return { reserveActionStyle, reserveLineUrl, contactUrl };
+    }
+
+    // 優先順位2: footerText JSON フォールバック（後方互換）
     try {
       const raw = JSON.parse(footerText ?? '{}') as unknown;
       const parsed: Record<string, unknown> =
@@ -146,14 +166,7 @@ export class LiffService {
           : typeof parsed.line === 'string' && parsed.line.trim()
             ? parsed.line.trim()
             : null;
-      // 公開サイトの「お問い合わせ」リンク。contactUrlが現行フィールド名だが、
-      // リネーム前のcontactキーで保存された既存データも読めるようにする。
-      const contactUrl =
-        typeof parsed.contactUrl === 'string' && parsed.contactUrl.trim()
-          ? parsed.contactUrl.trim()
-          : typeof parsed.contact === 'string' && parsed.contact.trim()
-            ? parsed.contact.trim()
-            : null;
+      const contactUrl = this.parseContactUrlFromFooter(footerText);
       return {
         reserveActionStyle:
           typeof parsed.reserveActionStyle === 'string'
@@ -168,6 +181,21 @@ export class LiffService {
         reserveLineUrl: null,
         contactUrl: null,
       };
+    }
+  }
+
+  private parseContactUrlFromFooter(footerText?: string | null): string | null {
+    try {
+      const raw = JSON.parse(footerText ?? '{}') as unknown;
+      const parsed: Record<string, unknown> =
+        raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+      return typeof parsed.contactUrl === 'string' && parsed.contactUrl.trim()
+        ? parsed.contactUrl.trim()
+        : typeof parsed.contact === 'string' && parsed.contact.trim()
+          ? parsed.contact.trim()
+          : null;
+    } catch {
+      return null;
     }
   }
 
