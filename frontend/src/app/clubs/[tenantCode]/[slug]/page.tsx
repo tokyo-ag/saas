@@ -314,7 +314,9 @@ export async function generateMetadata({
   const tenantName = page.tenant.name || page.tenant.lineDisplayName || '';
   const canonicalCode = page.tenant.code ?? tenantCode;
   const metaConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
-  const isComiu = metaConfig.customRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalCode);
+  const resolvedRenderer = (page as { rendererType?: string | null }).rendererType?.trim() ||
+    (typeof metaConfig.customRenderer === 'string' ? metaConfig.customRenderer : null);
+  const isComiu = resolvedRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalCode);
   const needsAutoSeo = !page.seoTitle || !page.seoDescription;
   const seoProfile = needsAutoSeo && !isComiu ? await fetchTenantSeoProfile(canonicalCode) : null;
   const title = page.seoTitle?.trim() || buildAutoSeoTitle(tenantName, seoProfile);
@@ -369,14 +371,17 @@ export default async function ClubCmsPage({
   const canonicalTenantCode = page.tenant.code ?? tenantCode;
   if (canonicalTenantCode !== tenantCode) permanentRedirect(`/clubs/${canonicalTenantCode}/${slug}`);
 
-  // カスタムレンダラー判定: DB側 footerText.customRenderer で制御（コード変更不要）
-  // フォールバックとしてハードコードの COMIU_TENANT_CODES も維持
-  const earlyConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
-  const customRenderer = typeof earlyConfig.customRenderer === 'string' ? earlyConfig.customRenderer : null;
-  if (customRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalTenantCode)) {
+  // カスタムレンダラー判定:
+  // 優先順位1: PublicPage.rendererType (専用カラム)
+  // 優先順位2: footerText.customRenderer (旧形式、後方互換)
+  // 優先順位3: ハードコードフォールバック (COMIU_TENANT_CODES / F-ONE tenantCode)
+  const footerConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const rendererType = (page as { rendererType?: string | null }).rendererType?.trim() ||
+    (typeof footerConfig.customRenderer === 'string' ? footerConfig.customRenderer : null);
+  if (rendererType === 'comiu' || COMIU_TENANT_CODES.has(canonicalTenantCode)) {
     return <ComiuPublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
   }
-  if (customRenderer === 'fone' || canonicalTenantCode === '45801967') {
+  if (rendererType === 'fone' || canonicalTenantCode === '45801967') {
     return <FonePublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
   }
 

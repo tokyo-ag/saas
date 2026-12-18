@@ -1504,6 +1504,7 @@ export class PublicController {
       subtitleMarginTop: page.subtitleMarginTop,
       headerText: page.headerText,
       footerText: page.footerText,
+      rendererType: (page as { rendererType?: string | null }).rendererType ?? null,
       seoTitle: page.seoTitle,
       seoDescription: page.seoDescription,
       orgNameDisplayType: page.orgNameDisplayType,
