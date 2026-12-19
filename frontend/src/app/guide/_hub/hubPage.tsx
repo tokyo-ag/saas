@@ -457,7 +457,8 @@ export async function buildHubMetadata(category: string, area: string): Promise<
     : `${category}に関する記事と、COMIUに実際に登録されている団体をまとめて紹介しています。`);
   const url = `${SITE_URL}${buildCategoryAreaPath(category, area || undefined)}`;
 
-  const hasContent = circles.length > 0 || hasAreaRelevantArticle;
+  // Phase 9: noindex sparse categories (< 2 tenants) unless overridden by admin setting or has articles
+  const hasContent = circles.length >= 2 || hasAreaRelevantArticle;
   const indexable = setting?.indexable ?? hasContent;
 
   return {
