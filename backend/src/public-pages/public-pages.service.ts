@@ -523,6 +523,12 @@ export class PublicPagesService {
     if (!slug) throw new BadRequestException('slug is required');
     await this.ensureUniqueSlug(tenantId, slug, id);
 
+    if (slug !== current.slug) {
+      await this.prisma.tenantSlugHistory.create({
+        data: { tenantId, pageId: id, oldSlug: current.slug, newSlug: slug },
+      });
+    }
+
     const updated = await this.prisma.publicPage.update({
       where: { id },
       data: {

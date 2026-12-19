@@ -73,6 +73,7 @@ export class UpdateTenantDto {
   @IsOptional() @IsString() @MinLength(8) password?: string;
   @IsOptional() isIndexAllowed?: boolean;
   @IsOptional() portalListed?: boolean;
+  @IsOptional() indexExempt?: boolean;
   @IsOptional() @IsArray() @IsString({ each: true }) tenantAttributes?: string[];
 }
 
@@ -198,6 +199,7 @@ export class SuperadminService implements OnApplicationBootstrap {
         paypayEnabled: true,
         isIndexAllowed: true,
         portalListed: true,
+        indexExempt: true,
         tenantAttributes: true,
         _count: { select: { members: true } },
         organizerAccounts: { select: { email: true }, take: 1 },
@@ -349,9 +351,10 @@ export class SuperadminService implements OnApplicationBootstrap {
         ...(dto.liffId !== undefined && { liffId: dto.liffId || null }),
         ...(dto.isIndexAllowed !== undefined && { isIndexAllowed: dto.isIndexAllowed }),
         ...(dto.portalListed !== undefined && { portalListed: dto.portalListed }),
+        ...(dto.indexExempt !== undefined && { indexExempt: dto.indexExempt }),
         ...(dto.tenantAttributes !== undefined && { tenantAttributes: dto.tenantAttributes }),
       },
-      select: { id: true, name: true, code: true, plan: true, updatedAt: true, lineChannelId: true, liffId: true, isIndexAllowed: true, portalListed: true, tenantAttributes: true },
+      select: { id: true, name: true, code: true, plan: true, updatedAt: true, lineChannelId: true, liffId: true, isIndexAllowed: true, portalListed: true, indexExempt: true, tenantAttributes: true },
     });
   }
 

@@ -5,21 +5,44 @@ import { API_URL, SITE_URL } from '@/lib/config';
 
 export const revalidate = 60;
 
-type PublicTenant = {
+type PortalTenant = {
   id: string;
   code: string;
   name: string;
-  description: string | null;
+  lineDisplayName: string | null;
   linePictureUrl: string | null;
-  memberCount: number;
-  eventCount: number;
-  accessCount: number;
-  pages?: Array<{ slug: string }>;
+  iconUrl: string | null;
+  description: string | null;
+  activityTags: string[];
+  tenantAttributes: string[];
+  typeTags: string[];
+  tags: string[];
+  plan: string;
 };
 
-async function fetchTenants(): Promise<PublicTenant[]> {
+type PickupTenantItem = {
+  id: string;
+  itemType: string;
+  itemId: string | null;
+  sortOrder: number;
+  tenant: { id: string; code: string | null; name: string; linePictureUrl: string | null; iconUrl: string | null } | null;
+};
+
+async function fetchPortalTenants(): Promise<PortalTenant[]> {
   try {
-    const res = await fetch(`${API_URL}/api/public/tenants`, {
+    const res = await fetch(`${API_URL}/api/public/portal-tenants`, {
+      next: { revalidate },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
+async function fetchPickupItems(): Promise<PickupTenantItem[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/public/pickup-items`, {
       next: { revalidate },
     });
     if (!res.ok) return [];
@@ -50,9 +73,38 @@ function excerpt(text: string | null, len = 80): string {
   return clean.length > len ? clean.slice(0, len) + '…' : clean;
 }
 
-export default async function FindPage() {
-  const tenants = await fetchTenants();
-  const listed = tenants.filter((t) => t.name && t.eventCount > 0);
+const SPORT_FILTERS = ['バドミントン', 'フットサル', 'バスケ', 'バレー', '交流会', '卓球'] as const;
+const ATTRIBUTE_FILTERS = ['インカレ', '社会人向け', '初心者歓迎', '1人参加OK'] as const;
+
+export default async function FindPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sport?: string; attr?: string }>;
+}) {
+  const { sport, attr } = await searchParams;
+  const [allTenants, pickupItems] = await Promise.all([
+    fetchPortalTenants(),
+    fetchPickupItems(),
+  ]);
+
+  const filtered = allTenants.filter((t) => {
+    if (sport && !t.activityTags.includes(sport)) return false;
+    if (attr && !t.tenantAttributes.includes(attr)) return false;
+    return true;
+  });
+
+  const pickupTenantIds = new Set(
+    pickupItems
+      .filter((p) => p.itemType === 'tenant' && p.tenant)
+      .map((p) => p.tenant!.id),
+  );
+
+  const pickupTenants = pickupItems
+    .filter((p) => p.itemType === 'tenant' && p.tenant)
+    .map((p) => p.tenant!);
+
+  const activeSport = sport ?? null;
+  const activeAttr = attr ?? null;
 
   return (
     <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
@@ -65,7 +117,10 @@ export default async function FindPage() {
           </Link>
           <nav className="ml-auto flex items-center gap-4 text-sm font-bold text-gray-500">
             <Link href="/guide" className="hover:text-gray-900">ガイド</Link>
-            <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-sm font-bold text-white hover:opacity-90">
+            <Link
+              href="/register"
+              className="rounded-lg bg-[#06C755] px-4 py-2 text-sm font-bold text-white hover:opacity-90"
+            >
               コミュニティを登録
             </Link>
           </nav>
@@ -83,63 +138,142 @@ export default async function FindPage() {
             大学のサークルがなくても大丈夫。専門学校生・短大生・通信大学生・社会人でも参加できる、
             オープンなスポーツ・交流コミュニティを掲載しています。
           </p>
-          <div className="mt-6 flex flex-wrap gap-2 text-xs">
-            {['初心者歓迎', '一人参加OK', '社会人OK', '専門学校生OK', '通信大学生OK'].map((tag) => (
-              <span key={tag} className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-gray-600">
-                {tag}
-              </span>
-            ))}
+
+          {/* Sport filter */}
+          <div className="mt-6">
+            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">種目</p>
+            <div className="flex flex-wrap gap-2 text-sm">
+              <Link
+                href="/find"
+                className={`rounded-full px-4 py-1.5 font-medium transition ${!activeSport ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
+              >
+                すべて
+              </Link>
+              {SPORT_FILTERS.map((tag) => (
+                <Link
+                  key={tag}
+                  href={`/find?sport=${encodeURIComponent(tag)}${activeAttr ? `&attr=${encodeURIComponent(activeAttr)}` : ''}`}
+                  className={`rounded-full px-4 py-1.5 font-medium transition ${activeSport === tag ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
+                >
+                  {tag}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Attribute filter */}
+          <div className="mt-4">
+            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">対象</p>
+            <div className="flex flex-wrap gap-2 text-sm">
+              {ATTRIBUTE_FILTERS.map((tag) => (
+                <Link
+                  key={tag}
+                  href={activeAttr === tag
+                    ? (activeSport ? `/find?sport=${encodeURIComponent(activeSport)}` : '/find')
+                    : `/find?${activeSport ? `sport=${encodeURIComponent(activeSport)}&` : ''}attr=${encodeURIComponent(tag)}`}
+                  className={`rounded-full px-4 py-1.5 font-medium transition ${activeAttr === tag ? 'bg-gray-800 text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-800'}`}
+                >
+                  {tag}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
+      {/* Pickup */}
+      {pickupTenants.length > 0 && !activeSport && !activeAttr && (
+        <section className="border-b border-gray-200 bg-white">
+          <div className="mx-auto max-w-6xl px-5 py-6">
+            <p className="text-xs font-bold text-[#06C755] uppercase tracking-wide">PICKUP</p>
+            <div className="mt-3 flex gap-4 overflow-x-auto pb-2">
+              {pickupTenants.slice(0, 6).map((t) => {
+                const imgSrc = t.linePictureUrl ?? t.iconUrl;
+                return (
+                  <Link
+                    key={t.id}
+                    href={`/e/${t.code}`}
+                    className="flex min-w-[160px] flex-col items-center rounded-xl border border-gray-200 bg-gray-50 p-4 text-center hover:border-[#06C755]/50"
+                  >
+                    {imgSrc ? (
+                      <img src={imgSrc} alt={t.name} className="h-14 w-14 rounded-xl object-cover" />
+                    ) : (
+                      <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#06C755]/10 text-xl font-bold text-[#06C755]">
+                        {t.name.slice(0, 1)}
+                      </div>
+                    )}
+                    <p className="mt-2 line-clamp-2 text-xs font-bold text-gray-900">{t.name}</p>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Community list */}
       <section className="mx-auto max-w-6xl px-5 py-8">
-        {listed.length === 0 ? (
+        <p className="mb-4 text-sm text-gray-400">
+          {filtered.length}件のコミュニティ
+          {activeSport ? ` ／ ${activeSport}` : ''}
+          {activeAttr ? ` ／ ${activeAttr}` : ''}
+        </p>
+
+        {filtered.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-5 py-14 text-center text-sm text-gray-400">
-            現在掲載中のコミュニティはありません。
+            条件に合うコミュニティが見つかりませんでした。
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {listed.map((t) => (
-              <Link
-                key={t.id}
-                href={t.pages?.[0]?.slug ? `/clubs/${t.code}/${t.pages[0].slug}` : `/e/${t.code}`}
-                className="group flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                {/* Avatar + name */}
-                <div className="flex items-center gap-3">
-                  {t.linePictureUrl ? (
-                    <img
-                      src={t.linePictureUrl}
-                      alt={t.name}
-                      className="h-12 w-12 rounded-xl object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#06C755]/10 text-lg font-bold text-[#06C755]">
-                      {t.name.slice(0, 1)}
+            {filtered.map((t) => {
+              const isPickup = pickupTenantIds.has(t.id);
+              const imgSrc = t.linePictureUrl ?? t.iconUrl;
+              return (
+                <Link
+                  key={t.id}
+                  href={`/e/${t.code}`}
+                  className="group relative flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  {isPickup && (
+                    <span className="absolute right-3 top-3 rounded-full bg-[#06C755]/10 px-2 py-0.5 text-[10px] font-bold text-[#06C755]">
+                      PICKUP
+                    </span>
+                  )}
+                  <div className="flex items-center gap-3">
+                    {imgSrc ? (
+                      <img src={imgSrc} alt={t.name} className="h-12 w-12 rounded-xl object-cover" />
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#06C755]/10 text-lg font-bold text-[#06C755]">
+                        {t.name.slice(0, 1)}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-gray-900">{t.lineDisplayName ?? t.name}</p>
+                      {t.activityTags.length > 0 && (
+                        <p className="mt-0.5 truncate text-xs text-gray-400">{t.activityTags.join(' · ')}</p>
+                      )}
+                    </div>
+                  </div>
+                  {t.description && (
+                    <p className="mt-3 line-clamp-3 flex-1 text-sm leading-7 text-gray-500">
+                      {excerpt(t.description, 120)}
+                    </p>
+                  )}
+                  {t.tenantAttributes.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {t.tenantAttributes.slice(0, 3).map((a) => (
+                        <span key={a} className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-500">
+                          {a}
+                        </span>
+                      ))}
                     </div>
                   )}
-                  <div className="min-w-0">
-                    <p className="truncate font-bold text-gray-900">{t.name}</p>
-                    <p className="text-xs text-gray-400">
-                      イベント {t.eventCount}件
-                    </p>
-                  </div>
-                </div>
-
-                {/* Description */}
-                {t.description && (
-                  <p className="mt-3 line-clamp-3 flex-1 text-sm leading-7 text-gray-500">
-                    {excerpt(t.description, 120)}
+                  <p className="mt-4 text-xs font-bold text-[#06C755] group-hover:underline">
+                    詳細を見る →
                   </p>
-                )}
-
-                <p className="mt-4 text-xs font-bold text-[#06C755] group-hover:underline">
-                  詳細を見る →
-                </p>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         )}
 

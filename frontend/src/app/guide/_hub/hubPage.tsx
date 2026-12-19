@@ -457,8 +457,9 @@ export async function buildHubMetadata(category: string, area: string): Promise<
     : `${category}に関する記事と、COMIUに実際に登録されている団体をまとめて紹介しています。`);
   const url = `${SITE_URL}${buildCategoryAreaPath(category, area || undefined)}`;
 
-  // Phase 9: noindex sparse categories (< 2 tenants) unless overridden by admin setting or has articles
-  const hasContent = circles.length >= 2 || hasAreaRelevantArticle;
+  // 主力4カテゴリーは常にインデックス許可、その他は3団体以上でインデックス
+  const PRIMARY_CATEGORIES = new Set(['バドミントン', 'フットサル', 'バスケ', 'バレー']);
+  const hasContent = PRIMARY_CATEGORIES.has(category) || circles.length >= 3 || hasAreaRelevantArticle;
   const indexable = setting?.indexable ?? hasContent;
 
   return {

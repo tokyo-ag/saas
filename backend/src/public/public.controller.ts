@@ -9,7 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { Prisma, ReservationStatus } from '@prisma/client';
+import { Plan, Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { BlogService } from '../blog/blog.service';
 import {
@@ -916,7 +916,7 @@ export class PublicController {
         status: 'open',
         heldAt: { gte: new Date() },
         collabReadOnly: false,
-        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, isIndexAllowed: true },
+        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, ...this.indexableWhere() },
       },
       select: {
         id: true,
@@ -941,7 +941,7 @@ export class PublicController {
         deletedAt: null,
         bannedAt: null,
         code: { not: null },
-        isIndexAllowed: true,
+        ...this.indexableWhere(),
       },
       select: { code: true, updatedAt: true },
       orderBy: { updatedAt: 'desc' },
@@ -957,7 +957,7 @@ export class PublicController {
     const pages = await this.prisma.publicPage.findMany({
       where: {
         status: 'published',
-        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, isIndexAllowed: true },
+        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, ...this.indexableWhere() },
       },
       select: {
         slug: true,
@@ -981,7 +981,7 @@ export class PublicController {
     const posts = await this.prisma.blogPost.findMany({
       where: {
         status: 'published',
-        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, isIndexAllowed: true },
+        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, ...this.indexableWhere() },
       },
       select: {
         slug: true,
@@ -1214,7 +1214,7 @@ export class PublicController {
         bannedAt: null,
         code: { not: null },
         portalListed: true,
-        isIndexAllowed: true,
+        ...this.indexableWhere(),
       },
       select: {
         id: true,
@@ -1233,6 +1233,32 @@ export class PublicController {
       orderBy: { updatedAt: 'desc' },
     });
     return tenants;
+  }
+
+  @Get('pickup-items')
+  async getPublicPickupItems() {
+    const items = await this.prisma.pickupItem.findMany({
+      where: { active: true },
+      orderBy: { sortOrder: 'asc' },
+    });
+    const tenantIds = items
+      .filter((i) => i.itemType === 'tenant' && i.itemId)
+      .map((i) => i.itemId as string);
+    const tenantMap = new Map<string, { id: string; code: string | null; name: string; linePictureUrl: string | null; iconUrl: string | null }>();
+    if (tenantIds.length > 0) {
+      const tenants = await this.prisma.tenant.findMany({
+        where: { id: { in: tenantIds }, deletedAt: null, bannedAt: null },
+        select: { id: true, code: true, name: true, linePictureUrl: true, iconUrl: true },
+      });
+      for (const t of tenants) tenantMap.set(t.id, t);
+    }
+    return items.map((item) => ({
+      id: item.id,
+      itemType: item.itemType,
+      itemId: item.itemId,
+      sortOrder: item.sortOrder,
+      tenant: item.itemType === 'tenant' ? (tenantMap.get(item.itemId ?? '') ?? null) : null,
+    }));
   }
 
   @Get('tenants')
@@ -1388,6 +1414,22 @@ export class PublicController {
     };
   }
 
+  /** プランによる強制noindexを含む実効インデックス判定条件 */
+  private indexableWhere() {
+    return {
+      isIndexAllowed: true,
+      OR: [
+        { plan: { not: Plan.free } },
+        { indexExempt: true },
+      ],
+    } as Prisma.TenantWhereInput;
+  }
+
+  /** tenant.isIndexAllowed の実効値を計算（plan強制noindex + 例外考慮） */
+  private effectiveIsIndexAllowed(tenant: { isIndexAllowed: boolean; plan: Plan; indexExempt: boolean }): boolean {
+    return tenant.indexExempt || (tenant.plan !== Plan.free && tenant.isIndexAllowed);
+  }
+
   @Get('tenants/:tenantCode')
   async getTenantByCode(@Param('tenantCode') tenantCode: string) {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -1460,7 +1502,7 @@ export class PublicController {
       liffId: tenant.liffId,
       liffEventView: tenant.liffEventView,
       pages: tenant.publicPages,
-      isIndexAllowed: tenant.isIndexAllowed,
+      isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: tenant.isIndexAllowed, plan: tenant.plan, indexExempt: (tenant as { indexExempt?: boolean }).indexExempt ?? false }),
       plan: tenant.plan,
     };
 
@@ -1523,6 +1565,7 @@ export class PublicController {
             iconUrl: true,
             liffId: true,
             isIndexAllowed: true,
+            indexExempt: true,
             plan: true,
           },
         },
@@ -1606,6 +1649,7 @@ export class PublicController {
       tenant: {
         ...page.tenant,
         linePictureUrl: page.tenant.linePictureUrl ?? page.tenant.iconUrl,
+        isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: page.tenant.isIndexAllowed, plan: page.tenant.plan, indexExempt: page.tenant.indexExempt }),
       },
     };
   }

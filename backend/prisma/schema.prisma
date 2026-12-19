@@ -106,12 +106,15 @@ model Tenant {
   // SEO/ポータル制御（COMIU運営承認制）
   isIndexAllowed   Boolean  @default(false) @map("is_index_allowed")
   portalListed     Boolean  @default(false) @map("portal_listed")
+  // プランに関わらずインデックスを許可する明示的例外（COMIUプラットフォーム自身など）
+  indexExempt      Boolean  @default(false) @map("index_exempt")
   // 団体属性（インカレ・社会人向け等）複数選択
   tenantAttributes String[] @default([]) @map("tenant_attributes")
 
   events              Event[]
   members             Member[]
   organizerAccounts   OrganizerAccount[]
+  slugHistory         TenantSlugHistory[]
   liffAccesses        TenantLiffAccess[]
   paymentLinks        PaymentLink[]
   publicPages         PublicPage[]
@@ -297,6 +300,22 @@ model AreaHubSetting {
 
   @@unique([category, area])
   @@map("area_hub_settings")
+}
+
+// スラッグ変更履歴（リダイレクト対応・監査用）
+model TenantSlugHistory {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  pageId    String   @map("page_id")
+  oldSlug   String   @map("old_slug") @db.VarChar(80)
+  newSlug   String   @map("new_slug") @db.VarChar(80)
+  changedAt DateTime @default(now()) @map("changed_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([oldSlug])
+  @@map("tenant_slug_history")
 }
 
 // COMIU運営ピックアップ管理（団体・記事・タグ）

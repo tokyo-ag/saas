@@ -516,11 +516,12 @@ export default async function ClubCmsPage({
   );
 
   const instagramUrl = sectionCopy.instagram?.trim() || '';
+  const isFreeplan = page.tenant.plan === 'free';
   const isBellJsonLd = canonicalTenantCode === '11221185';
   const orgId = isBellJsonLd
     ? `${SITE_URL}/clubs/11221185/bell#organization`
     : `${SITE_URL}/clubs/${canonicalTenantCode}/${page.slug}#organization`;
-  const jsonLd = isBellJsonLd ? {
+  const jsonLd = isFreeplan ? null : isBellJsonLd ? {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     '@id': `${SITE_URL}/clubs/11221185/bell`,
@@ -819,13 +820,13 @@ export default async function ClubCmsPage({
   return (
     <main className="min-h-screen sm:bg-gray-200" style={{ fontFamily, backgroundColor: bgColor }} {...(hasCustomCss ? { 'data-comiu': '1' } : {})}>
       <div className="mx-auto w-full max-w-[480px] sm:my-8 sm:overflow-hidden sm:rounded-3xl sm:shadow-2xl" style={{ backgroundColor: bgColor, minHeight: '100dvh' }}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      {jsonLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      )}
       {bellOrgJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(bellOrgJsonLd).replace(/</g, '\\u003c') }} />
       )}
-      {!isBellJsonLd && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
-      )}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
       {faqJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
       )}

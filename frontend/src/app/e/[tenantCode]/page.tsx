@@ -282,7 +282,10 @@ export default async function TenantEventsPage({
       })),
     },
   };
-  const jsonLd = [breadcrumbJsonLd(canonicalCode, name, slug), collectionPageJsonLd, ...eventsJsonLd];
+  const isFreeplan = tenant.plan === 'free';
+  const jsonLd = isFreeplan
+    ? [breadcrumbJsonLd(canonicalCode, name, slug)]
+    : [breadcrumbJsonLd(canonicalCode, name, slug), collectionPageJsonLd, ...eventsJsonLd];
 
   return (
     <div className={`min-h-screen w-full min-w-0 max-w-[100vw] overflow-x-hidden sm:bg-gray-200${isFone ? ' fone-theme' : ''}`} style={{ backgroundColor }}>
