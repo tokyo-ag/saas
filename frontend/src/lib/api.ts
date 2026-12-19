@@ -1838,11 +1838,11 @@ export interface PublicPage {
   headerText?: string | null;
   footerText?: string | null;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
+  contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
   orgNameDisplayType?: string | null;
   orgLogoWordmarkUrl?: string | null;
-  orgLogoWordmarkAlt?: string | null;
   orgLogoWordmarkSize?: number | null;
   titleLogoLayout?: 'stacked' | 'inline';
   status: 'draft' | 'published';
@@ -1903,6 +1903,7 @@ export interface PublicPageInput {
   headerText?: string;
   footerText?: string;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
+  contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
   footerTextColor?: string;
   footerContact?: string;
   footerContactColor?: string;
@@ -2088,6 +2089,7 @@ export interface PublicCmsPage {
   headerText?: string | null;
   footerText?: string | null;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
+  contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
   orgNameDisplayType?: string | null;

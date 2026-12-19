@@ -884,6 +884,7 @@ export class PublicController {
             navOpacity: true,
             footerText: true,
             reserveSettings: true,
+            contactSettings: true,
           },
         },
       },
@@ -898,6 +899,7 @@ export class PublicController {
       navOpacity: page?.navOpacity ?? null,
       footerText: page?.footerText ?? null,
       reserveSettings: (page as { reserveSettings?: unknown } | null)?.reserveSettings ?? null,
+      contactSettings: (page as { contactSettings?: unknown } | null)?.contactSettings ?? null,
     };
   }
 
@@ -1082,7 +1084,7 @@ export class PublicController {
             eventSocialProofSettings: true,
             publicPages: {
               take: 1,
-              select: { footerText: true, reserveSettings: true },
+              select: { footerText: true, reserveSettings: true, contactSettings: true },
             },
           },
         },
@@ -1155,6 +1157,7 @@ export class PublicController {
       tenantIconUrl: event.tenant.linePictureUrl ?? event.tenant.iconUrl,
       footerText: event.tenant.publicPages[0]?.footerText ?? null,
       reserveSettings: (event.tenant.publicPages[0] as { reserveSettings?: unknown } | undefined)?.reserveSettings ?? null,
+      contactSettings: (event.tenant.publicPages[0] as { contactSettings?: unknown } | undefined)?.contactSettings ?? null,
       reserveActionStyle: event.reserveActionStyle,
       isEnded,
     };
@@ -1508,6 +1511,7 @@ export class PublicController {
       headerText: page.headerText,
       footerText: page.footerText,
       reserveSettings: (page as { reserveSettings?: unknown }).reserveSettings ?? null,
+      contactSettings: (page as { contactSettings?: unknown }).contactSettings ?? null,
       rendererType: (page as { rendererType?: string | null }).rendererType ?? null,
       seoTitle: page.seoTitle,
       seoDescription: page.seoDescription,

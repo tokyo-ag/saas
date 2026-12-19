@@ -101,7 +101,7 @@ export class LiffService {
         bannedAt: null,
       },
       include: {
-        publicPages: { take: 1, select: { footerText: true, reserveSettings: true } },
+        publicPages: { take: 1, select: { footerText: true, reserveSettings: true, contactSettings: true } },
       },
     });
     if (!tenant) throw new NotFoundException('テナントが見つかりません');
@@ -109,6 +109,7 @@ export class LiffService {
     const reserveSettings = this.parseReserveSettings(
       page?.reserveSettings as Record<string, unknown> | null | undefined,
       page?.footerText,
+      page?.contactSettings as Record<string, unknown> | null | undefined,
     );
     return {
       id: tenant.id,
@@ -139,6 +140,7 @@ export class LiffService {
   private parseReserveSettings(
     reserveSettings?: Record<string, unknown> | null,
     footerText?: string | null,
+    contactSettings?: Record<string, unknown> | null,
   ) {
     // 優先順位1: 専用カラム reserveSettings (Phase 2-B)
     if (reserveSettings && typeof reserveSettings === 'object') {
@@ -149,8 +151,8 @@ export class LiffService {
           : null;
       const reserveActionStyle =
         typeof rs.reserveActionStyle === 'string' ? rs.reserveActionStyle : null;
-      // contactUrlはfooterTextから引き続き読む（Phase 2-Cで分離予定）
-      const contactUrl = this.parseContactUrlFromFooter(footerText);
+      // Phase 2-C: contactSettings 専用カラム優先
+      const contactUrl = this.parseContactUrl(contactSettings, footerText);
       return { reserveActionStyle, reserveLineUrl, contactUrl };
     }
 
@@ -166,7 +168,7 @@ export class LiffService {
           : typeof parsed.line === 'string' && parsed.line.trim()
             ? parsed.line.trim()
             : null;
-      const contactUrl = this.parseContactUrlFromFooter(footerText);
+      const contactUrl = this.parseContactUrl(contactSettings, footerText);
       return {
         reserveActionStyle:
           typeof parsed.reserveActionStyle === 'string'
@@ -184,7 +186,16 @@ export class LiffService {
     }
   }
 
-  private parseContactUrlFromFooter(footerText?: string | null): string | null {
+  private parseContactUrl(
+    contactSettings?: Record<string, unknown> | null,
+    footerText?: string | null,
+  ): string | null {
+    // 優先順位1: 専用カラム contactSettings (Phase 2-C)
+    if (contactSettings && typeof contactSettings === 'object') {
+      const cs = contactSettings;
+      if (typeof cs.contactUrl === 'string' && cs.contactUrl.trim()) return cs.contactUrl.trim();
+    }
+    // 優先順位2: footerText フォールバック
     try {
       const raw = JSON.parse(footerText ?? '{}') as unknown;
       const parsed: Record<string, unknown> =

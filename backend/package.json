@@ -21,6 +21,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "data:migrate:renderer-type": "node prisma/data-migrations/backfill-renderer-type.cjs",
     "data:migrate:reserve-settings": "node prisma/data-migrations/backfill-reserve-settings.cjs",
+    "data:migrate:contact-settings": "node prisma/data-migrations/backfill-contact-settings.cjs",
     "normalize:blog-slugs": "ts-node prisma/normalize-blog-slugs.ts",
     "normalize:public-page-slugs": "ts-node prisma/normalize-public-page-slugs.ts"
   },

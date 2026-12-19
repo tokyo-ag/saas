@@ -1096,7 +1096,11 @@ export default function AdminPublicPage() {
                   navAboutUrl: fd.aboutUrl ?? '',
                   navReserveUrl: fd.reserveUrl ?? '',
                   navBlogUrl: fd.blogUrl ?? '',
-                  navContactUrl: fd.contactUrl ?? '',
+                  navContactUrl: (() => {
+                    const cs = (first as any).contactSettings;
+                    if (cs && typeof cs.contactUrl === 'string') return cs.contactUrl;
+                    return fd.contactUrl ?? '';
+                  })(),
                   subtitleHeroX: fd.subtitleHeroX ?? 5,
                   subtitleHeroY: fd.subtitleHeroY ?? null,
                   sectionOrder: Array.isArray(fd.sectionOrder) ? normalizeSectionOrder(fd.sectionOrder) : [...DEFAULT_SECTION_ORDER],
@@ -1534,6 +1538,9 @@ export default function AdminPublicPage() {
       reserveSettings: {
         reserveActionStyle: reserveActionStyle as 'comiu' | 'line',
         reserveLineUrl: form.reserveLineUrl?.trim() || null,
+      },
+      contactSettings: {
+        contactUrl: form.navContactUrl?.trim() || null,
       },
       seoTitle: form.seoTitle?.trim() || '',
       seoDescription: form.seoDescription?.trim() || '',

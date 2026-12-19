@@ -674,7 +674,11 @@ export default async function ClubCmsPage({
   const navReserveUrl = reserveActionStyle === 'line' ? lineReserveUrl : (configuredReserveUrl || reserveHref);
   const navBlogUrl = sectionCopy.blogUrl?.trim() || '#blog';
   const navReviewsUrl = `/clubs/${page.tenant.code ?? tenantCode}/reviews`;
-  const navContactUrl = sectionCopy.contactUrl?.trim() || '#contact';
+  const navContactUrl = (() => {
+    const cs = (page as any).contactSettings;
+    if (cs && typeof cs.contactUrl === 'string' && cs.contactUrl.trim()) return cs.contactUrl.trim();
+    return sectionCopy.contactUrl?.trim() || '#contact';
+  })();
   // 予約・ブログ・口コミは、コンテンツが0件でも「準備中」の案内を出して必ず表示する
   // （新規団体が初めて公開した直後に、機能自体が無いように見えてしまうのを防ぐため）。
   const hasReserveSection = true;
