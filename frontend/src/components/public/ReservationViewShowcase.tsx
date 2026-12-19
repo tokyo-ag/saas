@@ -688,6 +688,7 @@ export function ReservationViewShowcase({
   className = '',
   viewStyle = 'calendar',
   events,
+  lineMode,
   showLocation,
   showPrice,
   showCapacity,
@@ -709,20 +710,29 @@ export function ReservationViewShowcase({
     ? (viewStyle === 'slider' ? 'card' : viewStyle)
     : 'calendar';
   const fieldProps = { showLocation, showPrice, showCapacity, showDescription };
+  // LINE mode: cards link to LINE add-friend URL, not LIFF event pages
+  const effectiveLinkToLiff = lineMode ? false : linkToLiff;
+  const effectiveFallbackHref = lineMode ? href : href;
 
   return (
     <div className={`space-y-4 ${className}`}>
       {selectedView === 'calendar' ? (
-        <CalendarPreview accentColor={accentColor} events={events} fallbackHref={href} tenantCode={tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} cardBg={eventCardBg} linkToLiff={linkToLiff} liffId={liffId} linkToEventList={linkToEventList} />
+        <CalendarPreview accentColor={accentColor} events={events} fallbackHref={effectiveFallbackHref} tenantCode={lineMode ? undefined : tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} cardBg={eventCardBg} linkToLiff={effectiveLinkToLiff} liffId={liffId} linkToEventList={lineMode ? true : linkToEventList} />
       ) : (
         <div className="rounded-xl">
-          {selectedView === 'card' && <CardMini accentColor={accentColor} events={events} fallbackHref={href} tenantCode={tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={linkToLiff} liffId={liffId} linkToEventList={linkToEventList} horizontalCards={horizontalCards} {...fieldProps} />}
-          {selectedView === 'thread' && <ThreadMini accentColor={accentColor} events={events} fallbackHref={href} tenantCode={tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={linkToLiff} liffId={liffId} linkToEventList={linkToEventList} {...fieldProps} />}
-          {selectedView === 'media' && <MediaMini accentColor={accentColor} events={events} fallbackHref={href} tenantCode={tenantCode} eventTitleColor={eventTitleColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={linkToLiff} liffId={liffId} linkToEventList={linkToEventList} {...fieldProps} />}
+          {selectedView === 'card' && <CardMini accentColor={accentColor} events={events} fallbackHref={effectiveFallbackHref} tenantCode={lineMode ? undefined : tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={effectiveLinkToLiff} liffId={liffId} linkToEventList={lineMode ? true : linkToEventList} horizontalCards={horizontalCards} {...fieldProps} />}
+          {selectedView === 'thread' && <ThreadMini accentColor={accentColor} events={events} fallbackHref={effectiveFallbackHref} tenantCode={lineMode ? undefined : tenantCode} eventTitleColor={eventTitleColor} eventDateColor={eventDateColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={effectiveLinkToLiff} liffId={liffId} linkToEventList={lineMode ? true : linkToEventList} {...fieldProps} />}
+          {selectedView === 'media' && <MediaMini accentColor={accentColor} events={events} fallbackHref={effectiveFallbackHref} tenantCode={lineMode ? undefined : tenantCode} eventTitleColor={eventTitleColor} eventMetaColor={eventMetaColor} cardBg={eventCardBg} linkToLiff={effectiveLinkToLiff} liffId={liffId} linkToEventList={lineMode ? true : linkToEventList} {...fieldProps} />}
         </div>
       )}
       {showButton && selectedView !== 'card' && (
-        <ReservationButton buttonLabel={buttonLabel} href={href} buttonBgColor={buttonBgColor} buttonTextColor={buttonTextColor} buttonBorderColor={buttonBorderColor} />
+        <ReservationButton
+          buttonLabel={buttonLabel}
+          href={href}
+          buttonBgColor={lineMode ? '#06C755' : buttonBgColor}
+          buttonTextColor={lineMode ? '#ffffff' : buttonTextColor}
+          buttonBorderColor={lineMode ? '#06C755' : buttonBorderColor}
+        />
       )}
     </div>
   );

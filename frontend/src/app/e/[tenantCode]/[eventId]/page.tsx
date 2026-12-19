@@ -269,32 +269,18 @@ function buildJsonLd(event: EventDetail, tenantSlug: string | undefined) {
           '@type': 'Place',
           name: event.locationHint || event.location,
           ...(!event.locationHint && event.locationUrl ? { url: event.locationUrl } : {}),
-          ...(event.tenantCode === '11221185' && {
-            address: {
-              '@type': 'PostalAddress',
-              addressLocality: '豊島区',
-              addressRegion: '東京都',
-              addressCountry: 'JP',
-            },
-          }),
         },
-        organizer: event.tenantCode === '11221185'
+        organizer: tenantSlug
           ? {
               '@type': 'Organization',
-              '@id': `${SITE_URL}/clubs/11221185/bell#organization`,
+              '@id': `${SITE_URL}/clubs/${event.tenantCode}/${tenantSlug}#organization`,
               name: event.tenantName,
-              url: `${SITE_URL}/clubs/11221185/bell`,
+              url: `${SITE_URL}/clubs/${event.tenantCode}/${tenantSlug}`,
             }
           : {
               '@type': 'Organization',
               name: event.tenantName,
-              ...(event.tenantCode
-                ? {
-                    url: tenantSlug
-                      ? `${SITE_URL}/clubs/${event.tenantCode}/${tenantSlug}`
-                      : `${SITE_URL}/e/${event.tenantCode}`,
-                  }
-                : {}),
+              ...(event.tenantCode ? { url: `${SITE_URL}/e/${event.tenantCode}` } : {}),
             },
         url: eventUrl,
         eventStatus: event.isEnded

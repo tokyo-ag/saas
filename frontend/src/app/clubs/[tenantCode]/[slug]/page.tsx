@@ -535,6 +535,7 @@ export default async function ClubCmsPage({
   } : {
     '@context': 'https://schema.org',
     '@type': 'SportsOrganization',
+    '@id': orgId,
     name: tenantName,
     description: descriptionFromPage(page),
     url: `${SITE_URL}/clubs/${canonicalTenantCode}/${page.slug}`,

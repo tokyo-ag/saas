@@ -185,7 +185,7 @@ function toJstIso(utcStr: string): string {
   return jst.toISOString().replace('Z', '+09:00');
 }
 
-function eventJsonLd(event: UnifiedScheduleEvent, tenantCode: string, tenantName: string, tenantIcon: string | null | undefined) {
+function eventJsonLd(event: UnifiedScheduleEvent, tenantCode: string, tenantName: string, tenantIcon: string | null | undefined, slug?: string | null) {
   const isFull = event.capacity != null && (event.reservedCount ?? 0) >= event.capacity;
   const url = `${SITE_URL}/e/${tenantCode}/${event.id}`;
   const offers =
@@ -198,6 +198,7 @@ function eventJsonLd(event: UnifiedScheduleEvent, tenantCode: string, tenantName
         ? { '@type': 'Offer', price: String(event.price), priceCurrency: 'JPY', availability: isFull ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock', url }
         : undefined;
   const image = imgUrl(event.imageUrl, IMAGE_BASE_URL) ?? imgUrl(tenantIcon, IMAGE_BASE_URL) ?? `${SITE_URL}/opengraph-image`;
+  const orgId = slug ? `${SITE_URL}/clubs/${tenantCode}/${slug}#organization` : null;
 
   return {
     '@context': 'https://schema.org',
@@ -210,18 +211,10 @@ function eventJsonLd(event: UnifiedScheduleEvent, tenantCode: string, tenantName
     location: {
       '@type': 'Place',
       name: event.locationHint || event.location || tenantName,
-      ...(tenantCode === '11221185' && {
-        address: {
-          '@type': 'PostalAddress',
-          addressLocality: '豊島区',
-          addressRegion: '東京都',
-          addressCountry: 'JP',
-        },
-      }),
     },
     image: [image],
-    organizer: tenantCode === '11221185'
-      ? { '@type': 'Organization', '@id': `${SITE_URL}/clubs/11221185/bell#organization`, name: tenantName }
+    organizer: orgId
+      ? { '@type': 'Organization', '@id': orgId, name: tenantName }
       : { '@type': 'Organization', name: tenantName },
     ...(offers && { offers }),
     url,
@@ -267,29 +260,29 @@ export default async function TenantEventsPage({
   const name = tenant.lineDisplayName || tenant.name;
   const icon = tenant.linePictureUrl;
   const events = tenant.events ?? [];
-  const eventsJsonLd = events.map((event) => eventJsonLd(event, canonicalCode, name, icon));
-  const bellOrgId = `${SITE_URL}/clubs/11221185/bell#organization`;
-  const bellCollectionPageJsonLd = isBell ? {
+  const eventsJsonLd = events.map((event) => eventJsonLd(event, canonicalCode, name, icon, slug));
+  const orgId = slug ? `${SITE_URL}/clubs/${canonicalCode}/${slug}#organization` : null;
+  const collectionTitle = tenant.eventsSeoTitle?.trim() || `イベント予約・開催スケジュール｜${name}`;
+  const collectionDesc = tenant.eventsSeoDescription?.trim() || tenant.description?.trim() || undefined;
+  const collectionPageJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    '@id': `${SITE_URL}/e/11221185`,
-    url: `${SITE_URL}/e/11221185`,
-    name: 'イベント予約・開催スケジュール｜インカレサークルBELL',
-    description: 'インカレサークルBELLのイベント予約ページ。学生交流会、バスケ、バドミントンなどの開催日程・参加料金・空き状況を確認し、イベントへの参加予約ができます。',
-    about: { '@id': bellOrgId },
+    '@id': `${SITE_URL}/e/${canonicalCode}`,
+    url: `${SITE_URL}/e/${canonicalCode}`,
+    name: collectionTitle,
+    ...(collectionDesc && { description: collectionDesc }),
+    ...(orgId && { about: { '@id': orgId } }),
     mainEntity: {
       '@type': 'ItemList',
       itemListElement: events.slice(0, 20).map((event, i) => ({
         '@type': 'ListItem',
         position: i + 1,
-        url: `${SITE_URL}/e/11221185/${event.id}`,
+        url: `${SITE_URL}/e/${canonicalCode}/${event.id}`,
         name: event.title,
       })),
     },
-  } : null;
-  const jsonLd = isBell
-    ? [breadcrumbJsonLd(canonicalCode, name, slug), bellCollectionPageJsonLd]
-    : [breadcrumbJsonLd(canonicalCode, name, slug), ...eventsJsonLd];
+  };
+  const jsonLd = [breadcrumbJsonLd(canonicalCode, name, slug), collectionPageJsonLd, ...eventsJsonLd];
 
   return (
     <div className={`min-h-screen w-full min-w-0 max-w-[100vw] overflow-x-hidden sm:bg-gray-200${isFone ? ' fone-theme' : ''}`} style={{ backgroundColor }}>
