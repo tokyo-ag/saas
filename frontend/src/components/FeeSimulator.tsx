@@ -48,7 +48,7 @@ export default function FeeSimulator({
   const comiuTotal = stripeBaseRate + appFeePercent;
 
   const comiuEntry: ServiceEntry = {
-    name: '放課後ばすけ',
+    name: 'サンプルサークル',
     totalRatePercent: comiuTotal,
     note: `Stripe ${stripeBaseRate}%（税込）+ プラットフォーム ${appFeePercent.toFixed(2)}%`,
     isComiu: true,
@@ -163,7 +163,7 @@ export default function FeeSimulator({
       </div>
 
       <p className="text-xs text-gray-400">
-        ※ 手数料は概算です。放課後ばすけのStripe手数料は2026年4月1日以降の消費税込み料率（3.6%×1.1=3.96%）に基づきます。
+        ※ 手数料は概算です。COMIUのStripe手数料は2026年4月1日以降の消費税込み料率（3.6%×1.1=3.96%）に基づきます。
         競合他社の手数料は各社公式情報を元にした参考値です（税込/税抜の表記は各行を参照）。
         ご契約の条件・国際カード・PayPay等により実際の手数料率が異なる場合があります。
         各サービスの最新情報は公式サイトでご確認ください。

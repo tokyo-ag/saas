@@ -51,6 +51,8 @@ type EventDetail = {
   socialSettings?: Record<string, unknown> | null;
   reserveActionStyle?: string | null;
   collabReadOnly?: boolean | null;
+  collabCanonicalEventId?: string | null;
+  collabCanonicalTenantCode?: string | null;
 };
 
 async function fetchEvent(eventId: string): Promise<EventDetail | null> {
@@ -376,6 +378,10 @@ export async function generateMetadata({
       ((event.descriptionMale?.trim().length ?? 0) + (event.descriptionFemale?.trim().length ?? 0) >= 80),
   );
 
+  const collabCanonical = event.collabReadOnly && event.collabCanonicalTenantCode && event.collabCanonicalEventId
+    ? `${SITE_URL}/e/${event.collabCanonicalTenantCode}/${event.collabCanonicalEventId}`
+    : null;
+
   return {
     title: `${event.title}｜${titleContext(event)}｜${event.tenantName}`,
     description,
@@ -385,7 +391,7 @@ export async function generateMetadata({
         ? { robots: { index: false, follow: true } }
         : {}),
     alternates: {
-      canonical: `${SITE_URL}/e/${event.tenantCode}/${event.id}`,
+      canonical: collabCanonical ?? `${SITE_URL}/e/${event.tenantCode}/${event.id}`,
     },
     openGraph: {
       title: event.title,

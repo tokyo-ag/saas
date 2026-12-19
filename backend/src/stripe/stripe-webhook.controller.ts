@@ -433,7 +433,7 @@ export class StripeWebhookController {
       ) {
         await tx.tenant.updateMany({
           where: { stripeCustomerId: customerId, stripeSubscriptionId: sub.id },
-          data: { plan: Plan.free, stripeSubscriptionId: null },
+          data: { plan: Plan.free, stripeSubscriptionId: null, isIndexAllowed: false, portalListed: false },
         });
       } else if (plan && customerId) {
         await tx.tenant.updateMany({
@@ -489,7 +489,7 @@ export class StripeWebhookController {
             stripeCustomerId: customerId,
             stripeSubscriptionId: subscription.id,
           },
-          data: { plan: Plan.free, stripeSubscriptionId: null },
+          data: { plan: Plan.free, stripeSubscriptionId: null, isIndexAllowed: false, portalListed: false },
         });
       }
     }

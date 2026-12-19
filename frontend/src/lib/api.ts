@@ -299,6 +299,7 @@ export const api = {
       return request<PublicTenant[]>(`/public/tenants${qs ? `?${qs}` : ''}`);
     },
     tenant: (tenantCode: string) => request<PublicTenant>(`/public/tenants/${tenantCode}`),
+    portalTenants: () => request<Array<{ id: string; code: string | null; name: string; lineDisplayName: string | null; linePictureUrl: string | null; iconUrl: string | null; description: string | null; tags: string[]; typeTags: string[]; activityTags: string[]; tenantAttributes: string[]; plan: string }>>('/public/portal-tenants'),
     sitemapPages: () =>
       request<PublicSitemapPage[]>(`/public/sitemap-pages?t=${Date.now()}`, {
         cache: 'no-store',
@@ -572,6 +573,9 @@ export const api = {
         code?: string;
         email?: string;
         password?: string;
+        isIndexAllowed?: boolean;
+        portalListed?: boolean;
+        tenantAttributes?: string[];
       },
     ) =>
       request<Tenant>(`/superadmin/tenants/${id}`, {
@@ -716,6 +720,12 @@ export const api = {
     getOperatorInfo: () => request<OperatorInfo>('/superadmin/operator-info'),
     updateOperatorInfo: (data: OperatorInfoInput) =>
       request<OperatorInfo>('/superadmin/operator-info', { method: 'PUT', body: JSON.stringify(data) }),
+    listPickupItems: () => request<PickupItem[]>('/superadmin/pickup-items'),
+    createPickupItem: (data: { itemType: string; itemId?: string; sortOrder?: number }) =>
+      request<PickupItem>('/superadmin/pickup-items', { method: 'POST', body: JSON.stringify(data) }),
+    updatePickupItem: (id: string, data: { active?: boolean; sortOrder?: number; itemId?: string }) =>
+      request<PickupItem>(`/superadmin/pickup-items/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deletePickupItem: (id: string) => request<void>(`/superadmin/pickup-items/${id}`, { method: 'DELETE' }),
   },
   comiuPay: {
     listLinks: () => request<PaymentLink[]>('/admin/comiu-pay/links'),
@@ -1405,6 +1415,19 @@ export interface TenantWithStats extends Tenant {
   stripeSubscriptionId?: string | null;
   paypayEnabled?: boolean;
   lineConfigured?: boolean;
+  isIndexAllowed?: boolean;
+  portalListed?: boolean;
+  tenantAttributes?: string[];
+}
+
+export interface PickupItem {
+  id: string;
+  itemType: 'tenant' | 'article' | 'tag';
+  itemId?: string | null;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface TenantInput {

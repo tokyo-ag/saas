@@ -50,6 +50,8 @@ const FREE_FEATURES: PlanFeature[] = [
   { label: 'LINEウェブフック', value: '✅' },
   { label: 'LIFF（参加者画面）', value: '✅' },
   { label: 'CSVエクスポート', value: '✅' },
+  { label: 'Google検索インデックス', value: '✗', dim: true },
+  { label: 'COMIUポータル掲載', value: '✗', dim: true },
   { label: 'リマインド通知', value: '✗', dim: true },
   { label: 'LINE API設定', value: '✗', dim: true },
   { label: 'COMIU PAY', value: '✗', dim: true },

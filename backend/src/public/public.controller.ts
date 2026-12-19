@@ -1101,6 +1101,25 @@ export class PublicController {
           },
           select: { id: true, member: { select: { gender: true } } },
         },
+        collabLink: {
+          select: {
+            collabGroup: {
+              select: {
+                eventLinks: {
+                  select: {
+                    event: {
+                      select: {
+                        id: true,
+                        collabReadOnly: true,
+                        tenant: { select: { code: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
     if (!event) throw new NotFoundException('Event not found');
@@ -1171,8 +1190,49 @@ export class PublicController {
       socialSettings: (event.tenant.publicPages[0] as { socialSettings?: unknown } | undefined)?.socialSettings ?? null,
       reserveActionStyle: event.reserveActionStyle,
       collabReadOnly: event.collabReadOnly,
+      collabCanonicalEventId: (() => {
+        if (!event.collabReadOnly || !event.collabLink) return null;
+        const siblings = event.collabLink.collabGroup.eventLinks;
+        const parent = siblings.find((l) => !l.event.collabReadOnly && l.event.id !== event.id);
+        return parent?.event.id ?? null;
+      })(),
+      collabCanonicalTenantCode: (() => {
+        if (!event.collabReadOnly || !event.collabLink) return null;
+        const siblings = event.collabLink.collabGroup.eventLinks;
+        const parent = siblings.find((l) => !l.event.collabReadOnly && l.event.id !== event.id);
+        return parent?.event.tenant?.code ?? null;
+      })(),
       isEnded,
     };
+  }
+
+  @Get('portal-tenants')
+  async getPortalTenants() {
+    const tenants = await this.prisma.tenant.findMany({
+      where: {
+        deletedAt: null,
+        bannedAt: null,
+        code: { not: null },
+        portalListed: true,
+        isIndexAllowed: true,
+      },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        lineDisplayName: true,
+        linePictureUrl: true,
+        iconUrl: true,
+        description: true,
+        tags: true,
+        typeTags: true,
+        activityTags: true,
+        tenantAttributes: true,
+        plan: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return tenants;
   }
 
   @Get('tenants')

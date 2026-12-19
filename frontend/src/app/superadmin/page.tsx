@@ -87,6 +87,7 @@ export default function SuperadminPage() {
           <Link href="/superadmin/fees" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">手数料設定</Link>
           <Link href="/superadmin/competitors" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">他社比較</Link>
           <Link href="/superadmin/feature-definitions" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">比較項目</Link>
+          <Link href="/superadmin/pickup" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">ピックアップ</Link>
           <Link href="/superadmin/operator-info" className="text-sm text-gray-500 hover:text-gray-700 shrink-0">COMIU事業者情報</Link>
           {tab === 'tenants' ? (
             <button
@@ -213,6 +214,32 @@ export default function SuperadminPage() {
                         }}
                         className={`text-xs px-2 py-0.5 rounded border ${t.paypayEnabled ? 'border-blue-400 text-blue-600 bg-blue-50' : 'border-gray-300 text-gray-400'}`}
                       >PayPay {t.paypayEnabled ? 'ON' : 'OFF'}</button>
+                    )}
+                    {!isBanned && !t.deletedAt && (
+                      <button
+                        onClick={async () => {
+                          const next = !t.isIndexAllowed;
+                          if (!confirm(`「${t.name}」のGoogle検索インデックスを${next ? '許可' : '禁止'}しますか？`)) return;
+                          try {
+                            await api.superadmin.update(t.id, { isIndexAllowed: next });
+                            setTenants(prev => prev.map(x => x.id === t.id ? { ...x, isIndexAllowed: next } : x));
+                          } catch (e: any) { alert(e.message); }
+                        }}
+                        className={`text-xs px-2 py-0.5 rounded border ${t.isIndexAllowed ? 'border-blue-400 text-blue-600 bg-blue-50' : 'border-gray-300 text-gray-400'}`}
+                      >Index {t.isIndexAllowed ? 'ON' : 'OFF'}</button>
+                    )}
+                    {!isBanned && !t.deletedAt && (
+                      <button
+                        onClick={async () => {
+                          const next = !t.portalListed;
+                          if (!confirm(`「${t.name}」のCOMIUポータル掲載を${next ? '許可' : '禁止'}しますか？`)) return;
+                          try {
+                            await api.superadmin.update(t.id, { portalListed: next });
+                            setTenants(prev => prev.map(x => x.id === t.id ? { ...x, portalListed: next } : x));
+                          } catch (e: any) { alert(e.message); }
+                        }}
+                        className={`text-xs px-2 py-0.5 rounded border ${t.portalListed ? 'border-green-400 text-green-600 bg-green-50' : 'border-gray-300 text-gray-400'}`}
+                      >Portal {t.portalListed ? 'ON' : 'OFF'}</button>
                     )}
                     {!isBanned && <button onClick={() => setEditTarget(t)} className="text-sm text-gray-600 hover:underline">編集</button>}
                     {!isBanned && !t.deletedAt && (
