@@ -529,6 +529,8 @@ export default async function ClubCmsPage({
       return {};
     }
   })();
+  // Phase 2-D: merge dedicated setting columns (each takes priority over footerText values)
+  Object.assign(sectionCopy, page.navigationSettings ?? {}, page.designSettings ?? {}, page.sectionSettings ?? {}, page.socialSettings ?? {});
   const navLabels = {
     about: page.aboutLabel || '団体詳細',
     reserve: page.reserveLabel || '予約する',

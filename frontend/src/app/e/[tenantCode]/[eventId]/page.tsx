@@ -44,6 +44,11 @@ type EventDetail = {
   tenantIconUrl?: string | null;
   isEnded?: boolean;
   footerText?: string | null;
+  reserveSettings?: { reserveActionStyle?: string; reserveLineUrl?: string | null } | null;
+  navigationSettings?: Record<string, unknown> | null;
+  designSettings?: Record<string, unknown> | null;
+  sectionSettings?: Record<string, unknown> | null;
+  socialSettings?: Record<string, unknown> | null;
   reserveActionStyle?: string | null;
 };
 
@@ -427,12 +432,13 @@ export default async function PublicEventPage({
 
   const footerSettings = (() => {
     try {
-      return JSON.parse(event.footerText ?? '{}') as {
+      const ft = JSON.parse(event.footerText ?? '{}') as {
         reserveActionStyle?: string;
         reserveLineUrl?: string;
         line?: string;
         contact?: string;
       };
+      return { ...ft, ...(event.navigationSettings ?? {}), ...(event.designSettings ?? {}), ...(event.sectionSettings ?? {}), ...(event.socialSettings ?? {}) } as typeof ft;
     } catch {
       return {};
     }

@@ -1040,7 +1040,14 @@ export default function AdminPublicPage() {
             footerText: (first as any).footerText ?? '',
             ...(() => {
               try {
-                const fd = JSON.parse((first as any).footerText ?? '{}');
+                // Phase 2-D: 新カラムを優先し footerText をフォールバックとする
+                const fd = {
+                  ...JSON.parse((first as any).footerText ?? '{}'),
+                  ...((first as any).navigationSettings ?? {}),
+                  ...((first as any).designSettings ?? {}),
+                  ...((first as any).sectionSettings ?? {}),
+                  ...((first as any).socialSettings ?? {}),
+                };
                 return {
                   footerContact: fd.contact ?? '',
                   footerTextColor: normalizeFooterTextColor(fd.footerTextColor),

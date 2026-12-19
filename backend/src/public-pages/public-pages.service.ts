@@ -321,6 +321,18 @@ export class UpsertPublicPageDto {
   contactSettings?: object | null;
 
   @IsOptional()
+  navigationSettings?: object | null;
+
+  @IsOptional()
+  designSettings?: object | null;
+
+  @IsOptional()
+  sectionSettings?: object | null;
+
+  @IsOptional()
+  socialSettings?: object | null;
+
+  @IsOptional()
   @IsIn(PAGE_STATUS)
   status?: PageStatus;
 }
@@ -448,6 +460,18 @@ export class PublicPagesService {
         : undefined,
       contactSettings: dto.contactSettings !== undefined
         ? (dto.contactSettings as Prisma.InputJsonValue ?? Prisma.JsonNull)
+        : undefined,
+      navigationSettings: dto.navigationSettings !== undefined
+        ? (dto.navigationSettings as Prisma.InputJsonValue ?? Prisma.JsonNull)
+        : undefined,
+      designSettings: dto.designSettings !== undefined
+        ? (dto.designSettings as Prisma.InputJsonValue ?? Prisma.JsonNull)
+        : undefined,
+      sectionSettings: dto.sectionSettings !== undefined
+        ? (dto.sectionSettings as Prisma.InputJsonValue ?? Prisma.JsonNull)
+        : undefined,
+      socialSettings: dto.socialSettings !== undefined
+        ? (dto.socialSettings as Prisma.InputJsonValue ?? Prisma.JsonNull)
         : undefined,
       seoTitle: dto.seoTitle?.trim() || null,
       seoDescription: dto.seoDescription?.trim() || null,

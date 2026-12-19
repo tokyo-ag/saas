@@ -1839,6 +1839,10 @@ export interface PublicPage {
   footerText?: string | null;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
+  navigationSettings?: Record<string, unknown> | null;
+  designSettings?: Record<string, unknown> | null;
+  sectionSettings?: Record<string, unknown> | null;
+  socialSettings?: Record<string, unknown> | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
   orgNameDisplayType?: string | null;
@@ -1904,6 +1908,10 @@ export interface PublicPageInput {
   footerText?: string;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
+  navigationSettings?: Record<string, unknown> | null;
+  designSettings?: Record<string, unknown> | null;
+  sectionSettings?: Record<string, unknown> | null;
+  socialSettings?: Record<string, unknown> | null;
   footerTextColor?: string;
   footerContact?: string;
   footerContactColor?: string;
@@ -2090,6 +2098,10 @@ export interface PublicCmsPage {
   footerText?: string | null;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
+  navigationSettings?: Record<string, unknown> | null;
+  designSettings?: Record<string, unknown> | null;
+  sectionSettings?: Record<string, unknown> | null;
+  socialSettings?: Record<string, unknown> | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
   orgNameDisplayType?: string | null;

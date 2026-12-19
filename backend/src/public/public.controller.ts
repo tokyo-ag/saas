@@ -885,6 +885,10 @@ export class PublicController {
             footerText: true,
             reserveSettings: true,
             contactSettings: true,
+            navigationSettings: true,
+            designSettings: true,
+            sectionSettings: true,
+            socialSettings: true,
           },
         },
       },
@@ -900,6 +904,10 @@ export class PublicController {
       footerText: page?.footerText ?? null,
       reserveSettings: (page as { reserveSettings?: unknown } | null)?.reserveSettings ?? null,
       contactSettings: (page as { contactSettings?: unknown } | null)?.contactSettings ?? null,
+      navigationSettings: (page as { navigationSettings?: unknown } | null)?.navigationSettings ?? null,
+      designSettings: (page as { designSettings?: unknown } | null)?.designSettings ?? null,
+      sectionSettings: (page as { sectionSettings?: unknown } | null)?.sectionSettings ?? null,
+      socialSettings: (page as { socialSettings?: unknown } | null)?.socialSettings ?? null,
     };
   }
 
@@ -1084,7 +1092,7 @@ export class PublicController {
             eventSocialProofSettings: true,
             publicPages: {
               take: 1,
-              select: { footerText: true, reserveSettings: true, contactSettings: true },
+              select: { footerText: true, reserveSettings: true, contactSettings: true, navigationSettings: true, designSettings: true, sectionSettings: true, socialSettings: true },
             },
           },
         },
@@ -1158,6 +1166,10 @@ export class PublicController {
       footerText: event.tenant.publicPages[0]?.footerText ?? null,
       reserveSettings: (event.tenant.publicPages[0] as { reserveSettings?: unknown } | undefined)?.reserveSettings ?? null,
       contactSettings: (event.tenant.publicPages[0] as { contactSettings?: unknown } | undefined)?.contactSettings ?? null,
+      navigationSettings: (event.tenant.publicPages[0] as { navigationSettings?: unknown } | undefined)?.navigationSettings ?? null,
+      designSettings: (event.tenant.publicPages[0] as { designSettings?: unknown } | undefined)?.designSettings ?? null,
+      sectionSettings: (event.tenant.publicPages[0] as { sectionSettings?: unknown } | undefined)?.sectionSettings ?? null,
+      socialSettings: (event.tenant.publicPages[0] as { socialSettings?: unknown } | undefined)?.socialSettings ?? null,
       reserveActionStyle: event.reserveActionStyle,
       isEnded,
     };
@@ -1512,6 +1524,10 @@ export class PublicController {
       footerText: page.footerText,
       reserveSettings: (page as { reserveSettings?: unknown }).reserveSettings ?? null,
       contactSettings: (page as { contactSettings?: unknown }).contactSettings ?? null,
+      navigationSettings: (page as { navigationSettings?: unknown }).navigationSettings ?? null,
+      designSettings: (page as { designSettings?: unknown }).designSettings ?? null,
+      sectionSettings: (page as { sectionSettings?: unknown }).sectionSettings ?? null,
+      socialSettings: (page as { socialSettings?: unknown }).socialSettings ?? null,
       rendererType: (page as { rendererType?: string | null }).rendererType ?? null,
       seoTitle: page.seoTitle,
       seoDescription: page.seoDescription,

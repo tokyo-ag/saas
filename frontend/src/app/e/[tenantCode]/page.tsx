@@ -65,6 +65,7 @@ type TenantPageStyle = {
   textColor?: string | null;
   footerText?: string | null;
   reserveSettings?: { reserveActionStyle?: string; reserveLineUrl?: string | null } | null;
+  designSettings?: Record<string, unknown> | null;
 };
 
 function hexToRgba(hex: string, opacityPercent: number) {
@@ -81,7 +82,7 @@ function parseReservationColors(page: TenantPageStyle | null) {
   let reserveButtonColor: string | null = null;
   let reserveActionStyle: string | null = null;
   try {
-    const settings = JSON.parse(page?.footerText ?? '{}') as Record<string, unknown>;
+    const settings: Record<string, unknown> = { ...JSON.parse(page?.footerText ?? '{}'), ...(page?.designSettings ?? {}) };
     if (typeof settings.reserveEventCardBg === 'string' && settings.reserveEventCardBg.trim()) {
       eventCardBg = settings.reserveEventCardBg.trim();
     }
