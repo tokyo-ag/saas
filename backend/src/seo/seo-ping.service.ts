@@ -8,20 +8,9 @@ export class SeoPingService {
   private readonly logger = new Logger(SeoPingService.name);
 
   async pingSitemap(): Promise<void> {
-    const targets = [
-      `https://www.google.com/ping?sitemap=${encodeURIComponent(SITEMAP_URL)}`,
-      `https://www.bing.com/ping?sitemap=${encodeURIComponent(SITEMAP_URL)}`,
-    ];
-    await Promise.allSettled(
-      targets.map(async (url) => {
-        try {
-          const res = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(8000) });
-          this.logger.log(`Sitemap ping ${res.ok ? 'OK' : 'FAIL'} [${res.status}]: ${url}`);
-        } catch (err: unknown) {
-          this.logger.warn(`Sitemap ping error: ${url} — ${(err as Error).message}`);
-        }
-      }),
-    );
+    // Google /ping (404) and Bing /ping (410) are both deprecated endpoints.
+    // Sitemap is referenced in robots.txt and submitted via GSC manually.
+    this.logger.log(`Sitemap updated: ${SITEMAP_URL} (robots.txt reference active)`);
   }
 
   async notifyIndexing(pageUrl: string): Promise<void> {
