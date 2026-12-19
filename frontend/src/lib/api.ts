@@ -2116,6 +2116,8 @@ export interface PublicCmsPage {
     linePictureUrl?: string | null;
     iconUrl?: string | null;
     liffId?: string | null;
+    isIndexAllowed?: boolean | null;
+    plan?: string | null;
   };
 }
 

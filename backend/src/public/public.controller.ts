@@ -916,7 +916,7 @@ export class PublicController {
         status: 'open',
         heldAt: { gte: new Date() },
         collabReadOnly: false,
-        tenant: { deletedAt: null, bannedAt: null, code: { not: null } },
+        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, isIndexAllowed: true },
       },
       select: {
         id: true,
@@ -941,6 +941,7 @@ export class PublicController {
         deletedAt: null,
         bannedAt: null,
         code: { not: null },
+        isIndexAllowed: true,
       },
       select: { code: true, updatedAt: true },
       orderBy: { updatedAt: 'desc' },
@@ -956,7 +957,7 @@ export class PublicController {
     const pages = await this.prisma.publicPage.findMany({
       where: {
         status: 'published',
-        tenant: { deletedAt: null, bannedAt: null, code: { not: null } },
+        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, isIndexAllowed: true },
       },
       select: {
         slug: true,
@@ -980,7 +981,7 @@ export class PublicController {
     const posts = await this.prisma.blogPost.findMany({
       where: {
         status: 'published',
-        tenant: { deletedAt: null, bannedAt: null, code: { not: null } },
+        tenant: { deletedAt: null, bannedAt: null, code: { not: null }, isIndexAllowed: true },
       },
       select: {
         slug: true,
@@ -1169,6 +1170,7 @@ export class PublicController {
       sectionSettings: (event.tenant.publicPages[0] as { sectionSettings?: unknown } | undefined)?.sectionSettings ?? null,
       socialSettings: (event.tenant.publicPages[0] as { socialSettings?: unknown } | undefined)?.socialSettings ?? null,
       reserveActionStyle: event.reserveActionStyle,
+      collabReadOnly: event.collabReadOnly,
       isEnded,
     };
   }
@@ -1398,6 +1400,8 @@ export class PublicController {
       liffId: tenant.liffId,
       liffEventView: tenant.liffEventView,
       pages: tenant.publicPages,
+      isIndexAllowed: tenant.isIndexAllowed,
+      plan: tenant.plan,
     };
 
     return {
@@ -1458,6 +1462,8 @@ export class PublicController {
             linePictureUrl: true,
             iconUrl: true,
             liffId: true,
+            isIndexAllowed: true,
+            plan: true,
           },
         },
       },

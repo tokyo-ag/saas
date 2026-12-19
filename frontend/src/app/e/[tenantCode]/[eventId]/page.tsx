@@ -50,6 +50,7 @@ type EventDetail = {
   sectionSettings?: Record<string, unknown> | null;
   socialSettings?: Record<string, unknown> | null;
   reserveActionStyle?: string | null;
+  collabReadOnly?: boolean | null;
 };
 
 async function fetchEvent(eventId: string): Promise<EventDetail | null> {
@@ -378,9 +379,11 @@ export async function generateMetadata({
   return {
     title: `${event.title}｜${titleContext(event)}｜${event.tenantName}`,
     description,
-    ...(event.isEnded && !hasPastSearchValue
+    ...(event.collabReadOnly
       ? { robots: { index: false, follow: true } }
-      : {}),
+      : event.isEnded && !hasPastSearchValue
+        ? { robots: { index: false, follow: true } }
+        : {}),
     alternates: {
       canonical: `${SITE_URL}/e/${event.tenantCode}/${event.id}`,
     },

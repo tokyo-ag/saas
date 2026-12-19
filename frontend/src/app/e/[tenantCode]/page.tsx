@@ -28,6 +28,8 @@ type TenantEventsData = {
   liffEventView?: string | null;
   pages?: Array<{ slug: string }>;
   events: UnifiedScheduleEvent[];
+  isIndexAllowed?: boolean | null;
+  plan?: string | null;
 };
 
 // ページ上の表示用：改行はそのまま残し、行内の余分な空白だけ整える。
@@ -140,6 +142,9 @@ export async function generateMetadata({
   }
   if (!tenant) {
     return { title: '団体が見つかりません', robots: { index: false, follow: false } };
+  }
+  if (tenant.isIndexAllowed === false) {
+    return { robots: { index: false, follow: false } };
   }
   const canonicalCode = tenant.code || tenantCode;
   const name = tenant.lineDisplayName || tenant.name;

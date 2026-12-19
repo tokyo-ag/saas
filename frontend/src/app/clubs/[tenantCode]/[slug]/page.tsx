@@ -311,6 +311,10 @@ export async function generateMetadata({
     return primarySlug ? { robots: { index: false, follow: true } } : { robots: { index: false, follow: false } };
   }
 
+  if (page.tenant.isIndexAllowed === false) {
+    return { robots: { index: false, follow: false } };
+  }
+
   const tenantName = page.tenant.name || page.tenant.lineDisplayName || '';
   const canonicalCode = page.tenant.code ?? tenantCode;
   const metaConfig: Record<string, unknown> = {}; // Phase 3: customRenderer now in rendererType column

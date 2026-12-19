@@ -384,4 +384,29 @@ export class SuperadminController {
   }) {
     return this.service.updateOperatorInfo(body);
   }
+
+  // ─── Pickup Items (Phase 9) ─────────────────────────────────────────────────
+
+  @Get('pickup-items')
+  listPickupItems() {
+    return this.service.listPickupItems();
+  }
+
+  @Post('pickup-items')
+  createPickupItem(@Body() body: { itemType: string; itemId?: string; sortOrder?: number }) {
+    return this.service.createPickupItem(body);
+  }
+
+  @Patch('pickup-items/:id')
+  updatePickupItem(
+    @Param('id') id: string,
+    @Body() body: { active?: boolean; sortOrder?: number; itemId?: string },
+  ) {
+    return this.service.updatePickupItem(id, body);
+  }
+
+  @Delete('pickup-items/:id')
+  deletePickupItem(@Param('id') id: string) {
+    return this.service.deletePickupItem(id);
+  }
 }

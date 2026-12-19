@@ -71,6 +71,9 @@ export class UpdateTenantDto {
   @IsOptional() @IsString() liffId?: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() @MinLength(8) password?: string;
+  @IsOptional() isIndexAllowed?: boolean;
+  @IsOptional() portalListed?: boolean;
+  @IsOptional() @IsArray() @IsString({ each: true }) tenantAttributes?: string[];
 }
 
 export class BanUserDto {
@@ -193,6 +196,9 @@ export class SuperadminService implements OnApplicationBootstrap {
         stripeSubscriptionId: true,
         lineChannelAccessToken: true,
         paypayEnabled: true,
+        isIndexAllowed: true,
+        portalListed: true,
+        tenantAttributes: true,
         _count: { select: { members: true } },
         organizerAccounts: { select: { email: true }, take: 1 },
       },
@@ -341,8 +347,11 @@ export class SuperadminService implements OnApplicationBootstrap {
         ...(dto.lineChannelSecret !== undefined && { lineChannelSecret: dto.lineChannelSecret || null }),
         ...(dto.lineChannelAccessToken !== undefined && { lineChannelAccessToken: dto.lineChannelAccessToken || null }),
         ...(dto.liffId !== undefined && { liffId: dto.liffId || null }),
+        ...(dto.isIndexAllowed !== undefined && { isIndexAllowed: dto.isIndexAllowed }),
+        ...(dto.portalListed !== undefined && { portalListed: dto.portalListed }),
+        ...(dto.tenantAttributes !== undefined && { tenantAttributes: dto.tenantAttributes }),
       },
-      select: { id: true, name: true, code: true, plan: true, updatedAt: true, lineChannelId: true, liffId: true },
+      select: { id: true, name: true, code: true, plan: true, updatedAt: true, lineChannelId: true, liffId: true, isIndexAllowed: true, portalListed: true, tenantAttributes: true },
     });
   }
 
@@ -1270,5 +1279,41 @@ export class SuperadminService implements OnApplicationBootstrap {
       phonePublic: info.phonePublic,
       hasUndisclosedItems: !info.operatorNamePublic || !info.addressPublic || !info.phonePublic,
     };
+  }
+
+  // ─── Pickup Items (Phase 9) ─────────────────────────────────────────────────
+
+  async listPickupItems() {
+    return this.prisma.pickupItem.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  async createPickupItem(data: { itemType: string; itemId?: string; sortOrder?: number }) {
+    if (!['tenant', 'article', 'tag'].includes(data.itemType)) {
+      throw new BadRequestException('itemType must be tenant, article, or tag');
+    }
+    return this.prisma.pickupItem.create({
+      data: {
+        itemType: data.itemType,
+        itemId: data.itemId ?? null,
+        sortOrder: data.sortOrder ?? 0,
+      },
+    });
+  }
+
+  async updatePickupItem(id: string, data: { active?: boolean; sortOrder?: number; itemId?: string }) {
+    return this.prisma.pickupItem.update({
+      where: { id },
+      data: {
+        ...(data.active !== undefined && { active: data.active }),
+        ...(data.sortOrder !== undefined && { sortOrder: data.sortOrder }),
+        ...(data.itemId !== undefined && { itemId: data.itemId }),
+      },
+    });
+  }
+
+  async deletePickupItem(id: string) {
+    return this.prisma.pickupItem.delete({ where: { id } });
   }
 }
