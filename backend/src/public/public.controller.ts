@@ -881,9 +881,7 @@ export class PublicController {
             backgroundColor: true,
             backgroundOpacity: true,
             navColor: true,
-            navOpacity: true,
-            footerText: true,
-            reserveSettings: true,
+            navOpacity: true,            reserveSettings: true,
             contactSettings: true,
             navigationSettings: true,
             designSettings: true,
@@ -901,7 +899,7 @@ export class PublicController {
       backgroundOpacity: page?.backgroundOpacity ?? null,
       navColor: page?.navColor ?? null,
       navOpacity: page?.navOpacity ?? null,
-      footerText: page?.footerText ?? null,
+
       reserveSettings: (page as { reserveSettings?: unknown } | null)?.reserveSettings ?? null,
       contactSettings: (page as { contactSettings?: unknown } | null)?.contactSettings ?? null,
       navigationSettings: (page as { navigationSettings?: unknown } | null)?.navigationSettings ?? null,
@@ -1092,7 +1090,7 @@ export class PublicController {
             eventSocialProofSettings: true,
             publicPages: {
               take: 1,
-              select: { footerText: true, reserveSettings: true, contactSettings: true, navigationSettings: true, designSettings: true, sectionSettings: true, socialSettings: true },
+              select: { reserveSettings: true, contactSettings: true, navigationSettings: true, designSettings: true, sectionSettings: true, socialSettings: true },
             },
           },
         },
@@ -1163,7 +1161,7 @@ export class PublicController {
       liffId: event.tenant.liffId,
       tenantName: event.tenant.lineDisplayName ?? event.tenant.name,
       tenantIconUrl: event.tenant.linePictureUrl ?? event.tenant.iconUrl,
-      footerText: event.tenant.publicPages[0]?.footerText ?? null,
+
       reserveSettings: (event.tenant.publicPages[0] as { reserveSettings?: unknown } | undefined)?.reserveSettings ?? null,
       contactSettings: (event.tenant.publicPages[0] as { contactSettings?: unknown } | undefined)?.contactSettings ?? null,
       navigationSettings: (event.tenant.publicPages[0] as { navigationSettings?: unknown } | undefined)?.navigationSettings ?? null,
@@ -1521,7 +1519,7 @@ export class PublicController {
       buttonSize: (page as { buttonSize?: number | null }).buttonSize ?? null,
       subtitleMarginTop: page.subtitleMarginTop,
       headerText: page.headerText,
-      footerText: page.footerText,
+
       reserveSettings: (page as { reserveSettings?: unknown }).reserveSettings ?? null,
       contactSettings: (page as { contactSettings?: unknown }).contactSettings ?? null,
       navigationSettings: (page as { navigationSettings?: unknown }).navigationSettings ?? null,

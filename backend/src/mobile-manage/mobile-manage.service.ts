@@ -25,67 +25,28 @@ export class MobileManageService {
   private async getPublicPage(tenantId: string) {
     return this.prisma.publicPage.findFirst({
       where: { tenantId },
-      select: { id: true, footerText: true, reserveSettings: true },
+      select: { id: true, reserveSettings: true },
     });
   }
 
-  private async parseFooterSettings(tenantId: string): Promise<Record<string, any>> {
-    const page = await this.getPublicPage(tenantId);
-    try {
-      const parsed = JSON.parse(page?.footerText ?? '{}');
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      return {};
-    }
-  }
-
-  private async patchFooterSettings(tenantId: string, patch: Record<string, unknown>) {
-    const page = await this.getPublicPage(tenantId);
-    if (!page) return;
-    let parsed: Record<string, unknown> = {};
-    try {
-      parsed = JSON.parse(page.footerText ?? '{}');
-    } catch {
-      parsed = {};
-    }
-    Object.assign(parsed, patch);
-    await this.prisma.publicPage.update({
-      where: { id: page.id },
-      data: { footerText: JSON.stringify(parsed) },
-    });
-  }
 
   private async getReserveActionStyle(tenantId: string): Promise<'comiu' | 'line'> {
     const page = await this.getPublicPage(tenantId);
-    // 優先: reserveSettings 専用カラム
     const rs = page?.reserveSettings as Record<string, unknown> | null;
     if (rs && typeof rs === 'object' && typeof rs.reserveActionStyle === 'string') {
       return rs.reserveActionStyle === 'line' ? 'line' : 'comiu';
     }
-    // フォールバック: footerText
-    const parsed = await this.parseFooterSettings(tenantId);
-    return parsed.reserveActionStyle === 'line' ? 'line' : 'comiu';
+    return 'comiu';
   }
 
   private async setReserveActionStyle(tenantId: string, style: 'comiu' | 'line') {
     const page = await this.getPublicPage(tenantId);
     if (!page) return;
-    // reserveSettings 専用カラムに書き込む（後方互換のため footerText も更新）
     const existing = (page.reserveSettings as Record<string, unknown> | null) ?? {};
     const newReserveSettings = { ...existing, reserveActionStyle: style };
-    let footerParsed: Record<string, unknown> = {};
-    try {
-      footerParsed = JSON.parse(page.footerText ?? '{}');
-    } catch {
-      footerParsed = {};
-    }
-    footerParsed.reserveActionStyle = style;
     await this.prisma.publicPage.update({
       where: { id: page.id },
-      data: {
-        reserveSettings: newReserveSettings,
-        footerText: JSON.stringify(footerParsed),
-      },
+      data: { reserveSettings: newReserveSettings },
     });
   }
 

@@ -309,10 +309,6 @@ export class UpsertPublicPageDto {
   @MaxLength(8000)
   headerText?: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(8000)
-  footerText?: string;
 
   @IsOptional()
   reserveSettings?: { reserveActionStyle?: string; reserveLineUrl?: string | null } | null;
@@ -453,9 +449,7 @@ export class PublicPagesService {
       buttonOpacity: Number.isInteger(dto.buttonOpacity)
         ? dto.buttonOpacity
         : null,
-      headerText: dto.headerText?.trim() || null,
-      footerText: dto.footerText?.trim() || null,
-      reserveSettings: dto.reserveSettings !== undefined
+      headerText: dto.headerText?.trim() || null,      reserveSettings: dto.reserveSettings !== undefined
         ? (dto.reserveSettings ?? Prisma.JsonNull)
         : undefined,
       contactSettings: dto.contactSettings !== undefined

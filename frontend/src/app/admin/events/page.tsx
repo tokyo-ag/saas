@@ -285,15 +285,6 @@ const displayFieldOptions: { key: keyof DisplayFields; label: string; icon: stri
   { key: 'description', label: '説明文', icon: '📄' },
 ];
 
-function parseFooterSettings(raw?: string | null): Record<string, any> {
-  try {
-    const parsed = JSON.parse(raw ?? '{}');
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 function parseDisplayFields(settings: Record<string, any>): DisplayFields {
   const df = settings.displayFields;
   if (!df || typeof df !== 'object') return DEFAULT_DISPLAY_FIELDS;
@@ -305,20 +296,18 @@ function parseDisplayFields(settings: Record<string, any>): DisplayFields {
   };
 }
 
-function withFooterSettings(
+function withReserveSettings(
   page: import('@/lib/api').PublicPage,
   actionStyle: ReservationActionStyle,
   displayFields: DisplayFields,
   reserveLineUrl: string,
 ) {
+  const existingReserve = (page.reserveSettings as Record<string, unknown> | null) ?? {};
+  const existingSection = (page.sectionSettings as Record<string, unknown> | null) ?? {};
   return {
     ...page,
-    footerText: JSON.stringify({
-      ...parseFooterSettings(page.footerText),
-      reserveActionStyle: actionStyle,
-      reserveLineUrl: reserveLineUrl.trim(),
-      displayFields,
-    }),
+    reserveSettings: { ...existingReserve, reserveActionStyle: actionStyle, reserveLineUrl: reserveLineUrl.trim() || null },
+    sectionSettings: { ...existingSection, displayFields },
   };
 }
 
@@ -390,10 +379,11 @@ export default function EventsPage() {
       if (first) {
         setPublicPageId(first.id);
         setPublicPageData(first);
-        const footerSettings = parseFooterSettings(first.footerText);
-        setReservationActionStyle(footerSettings.reserveActionStyle === 'line' ? 'line' : 'comiu');
-        setReservationLineUrl((footerSettings.reserveLineUrl ?? footerSettings.line ?? '').trim());
-        setDisplayFields(parseDisplayFields(footerSettings));
+        const rs = (first.reserveSettings as Record<string, unknown> | null) ?? {};
+        const ss = (first.sectionSettings as Record<string, unknown> | null) ?? {};
+        setReservationActionStyle(rs.reserveActionStyle === 'line' ? 'line' : 'comiu');
+        setReservationLineUrl((typeof rs.reserveLineUrl === 'string' ? rs.reserveLineUrl : '').trim());
+        setDisplayFields(parseDisplayFields(ss));
       }
     }).catch(() => {});
   }, [load]);
@@ -421,7 +411,7 @@ export default function EventsPage() {
     if (!publicPageId || !publicPageData) return;
     setSavingStyle(true);
     try {
-      const updated = await api.publicPages.update(publicPageId, withFooterSettings(publicPageData, style, displayFields, reservationLineUrl) as any);
+      const updated = await api.publicPages.update(publicPageId, withReserveSettings(publicPageData, style, displayFields, reservationLineUrl) as any);
       setPublicPageData(updated);
       await revalidate(tenantId, updated.slug || publicPageData.slug);
     } catch { /* silent */ } finally {
@@ -444,7 +434,7 @@ export default function EventsPage() {
     setDisplayFields(next);
     if (!publicPageId || !publicPageData) return;
     try {
-      const updated = await api.publicPages.update(publicPageId, withFooterSettings(publicPageData, reservationActionStyle, next, reservationLineUrl) as any);
+      const updated = await api.publicPages.update(publicPageId, withReserveSettings(publicPageData, reservationActionStyle, next, reservationLineUrl) as any);
       setPublicPageData(updated);
     } catch { /* silent */ }
   }
@@ -466,7 +456,7 @@ export default function EventsPage() {
       const [, updated] = await Promise.all([
         api.tenant.update({ liffEventView: reserveViewStyle }),
         api.publicPages.update(publicPageId, {
-          ...withFooterSettings(publicPageData, reservationActionStyle, displayFields, reservationLineUrl),
+          ...withReserveSettings(publicPageData, reservationActionStyle, displayFields, reservationLineUrl),
           reserveViewStyle,
         } as any),
       ]);

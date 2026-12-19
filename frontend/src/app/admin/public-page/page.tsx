@@ -170,7 +170,6 @@ const emptyForm: PublicPageInput = {
   buttonBgOpacity: 100,
   buttonTextOpacity: 100,
   headerText: '',
-  footerText: '',
   footerTextColor: '#111827',
   footerContact: '',
   footerContactColor: '',
@@ -980,15 +979,10 @@ export default function AdminPublicPage() {
         if (first) {
           setSelectedId(first.id);
           setSavedSlug(first.slug || null);
-          try {
-            const footerSettings = JSON.parse((first as any).footerText ?? '{}');
-            setHiddenNavKeys(Array.isArray(footerSettings.navHiddenKeys)
-              ? footerSettings.navHiddenKeys.filter((key: unknown): key is string => typeof key === 'string')
-              : []);
-          } catch {
-            // Existing pages without this setting keep their current navigation unchanged.
-            setHiddenNavKeys([]);
-          }
+          const navS = (first as any).navigationSettings as Record<string, unknown> | null;
+          setHiddenNavKeys(Array.isArray(navS?.navHiddenKeys)
+            ? (navS.navHiddenKeys as unknown[]).filter((key): key is string => typeof key === 'string')
+            : []);
           const variant = first.layoutVariant;
           setForm({
             title: first.title?.trim() || tenantName, slug: first.slug || tenantSlug,
@@ -1037,12 +1031,10 @@ export default function AdminPublicPage() {
             buttonBgOpacity: first.buttonBgOpacity ?? 100,
             buttonTextOpacity: first.buttonTextOpacity ?? 100,
             headerText: (first as any).headerText ?? '',
-            footerText: (first as any).footerText ?? '',
             ...(() => {
               try {
-                // Phase 2-D: 新カラムを優先し footerText をフォールバックとする
-                const fd = {
-                  ...JSON.parse((first as any).footerText ?? '{}'),
+                // Phase 3: 専用カラムのみ使用
+                const fd: Record<string, any> = {
                   ...((first as any).navigationSettings ?? {}),
                   ...((first as any).designSettings ?? {}),
                   ...((first as any).sectionSettings ?? {}),
@@ -1050,17 +1042,17 @@ export default function AdminPublicPage() {
                 };
                 return {
                   footerContact: fd.contact ?? '',
-                  footerTextColor: normalizeFooterTextColor(fd.footerTextColor),
+                  footerTextColor: normalizeFooterTextColor(fd.footerTextColor as string | null | undefined),
                   footerContactColor: fd.contactColor ?? '',
-                  footerContactTextColor: normalizeFooterTextColor(fd.contactTextColor),
-                  bodyTextColor: fd.bodyTextColor ?? '',
+                  footerContactTextColor: normalizeFooterTextColor(fd.contactTextColor as string | null | undefined),
+                  bodyTextColor: typeof fd.bodyTextColor === 'string' ? fd.bodyTextColor : '',
                   navButtonTextColor: fd.navButtonTextColor ?? '',
                   contactTitle: fd.contactTitle ?? '',
                   contactLead: fd.contactLead ?? '',
                   contactMessage: fd.contactMessage ?? '',
                   contactTitleColor: fd.contactTitleColor ?? '',
                   contactLeadColor: fd.contactLeadColor ?? '',
-                  contactMessageColor: normalizeFooterTextColor(fd.contactMessageColor),
+                  contactMessageColor: normalizeFooterTextColor(fd.contactMessageColor as string | null | undefined),
                   reserveTitle: fd.reserveTitle ?? '',
                   reserveLead: fd.reserveLead ?? '',
                   reserveTitleColor: fd.reserveTitleColor ?? '',
@@ -1076,14 +1068,12 @@ export default function AdminPublicPage() {
                   globalRadius: Number.isFinite(fd.globalRadius) ? fd.globalRadius : 12,
                   globalBorderWidth: Number.isFinite(fd.globalBorderWidth) ? fd.globalBorderWidth : 1,
                   reserveActionStyle: (() => {
-                    const rs = (first as any).reserveSettings;
-                    if (rs && typeof rs.reserveActionStyle === 'string') return rs.reserveActionStyle === 'line' ? 'line' : 'comiu';
-                    return fd.reserveActionStyle === 'line' ? 'line' : 'comiu';
+                    const rs = (first as any).reserveSettings as Record<string, unknown> | null;
+                    return rs?.reserveActionStyle === 'line' ? 'line' : 'comiu';
                   })(),
                   reserveLineUrl: (() => {
-                    const rs = (first as any).reserveSettings;
-                    if (rs && typeof rs.reserveLineUrl === 'string') return rs.reserveLineUrl;
-                    return fd.reserveLineUrl ?? fd.line ?? '';
+                    const rs = (first as any).reserveSettings as Record<string, unknown> | null;
+                    return typeof rs?.reserveLineUrl === 'string' ? rs.reserveLineUrl : '';
                   })(),
                   blogPostCardBg: fd.blogPostCardBg ?? '',
                   blogPostTitleColor: fd.blogPostTitleColor ?? '',
@@ -1104,9 +1094,8 @@ export default function AdminPublicPage() {
                   navReserveUrl: fd.reserveUrl ?? '',
                   navBlogUrl: fd.blogUrl ?? '',
                   navContactUrl: (() => {
-                    const cs = (first as any).contactSettings;
-                    if (cs && typeof cs.contactUrl === 'string') return cs.contactUrl;
-                    return fd.contactUrl ?? '';
+                    const cs = (first as any).contactSettings as Record<string, unknown> | null;
+                    return typeof cs?.contactUrl === 'string' ? cs.contactUrl : '';
                   })(),
                   subtitleHeroX: fd.subtitleHeroX ?? 5,
                   subtitleHeroY: fd.subtitleHeroY ?? null,
@@ -1122,16 +1111,16 @@ export default function AdminPublicPage() {
                   heroOutsideKeys: Array.isArray(fd.heroOutsideKeys) ? fd.heroOutsideKeys : (first.heroNavPosition === 'inside' ? [] : ['nav']),
                   titleLogoLayout: fd.titleLogoLayout === 'inline' ? 'inline' : 'stacked',
                   displayFields: (fd.displayFields && typeof fd.displayFields === 'object') ? {
-                    location: fd.displayFields.location !== false,
-                    price: fd.displayFields.price !== false,
-                    capacity: fd.displayFields.capacity === true,
-                    description: fd.displayFields.description !== false,
+                    location: (fd.displayFields as any).location !== false,
+                    price: (fd.displayFields as any).price !== false,
+                    capacity: (fd.displayFields as any).capacity === true,
+                    description: (fd.displayFields as any).description !== false,
                   } : { location: true, price: true, capacity: false, description: true },
                   slugLocked: fd.slugLocked === true,
                 };
               } catch {
                 return {
-                  footerContact: (first as any).footerText ?? '',
+                  footerContact: '',
                   footerTextColor: '#111827',
                   footerContactColor: '',
                   footerContactTextColor: '#111827',
@@ -1477,67 +1466,7 @@ export default function AdminPublicPage() {
       buttonBgOpacity: form.buttonBgOpacity ?? 100,
       buttonTextOpacity: form.buttonTextOpacity ?? 100,
       blocks: blocks.length > 0 ? blocks.map(({ id: _id, ...rest }) => rest) : undefined,
-      footerText: JSON.stringify({
-        contact: form.footerContact?.trim() || '',
-        footerTextColor: form.footerTextColor?.trim() || '',
-        contactColor: form.footerContactColor?.trim() || '',
-        contactTextColor: form.footerContactTextColor?.trim() || '#111827',
-        bodyTextColor: form.bodyTextColor?.trim() || '',
-        navButtonTextColor: form.navButtonTextColor?.trim() || '',
-        contactTitle: form.contactTitle?.trim() || '',
-        contactLead: form.contactLead?.trim() || '',
-        contactMessage: form.contactMessage?.trim() || '',
-        contactTitleColor: form.contactTitleColor?.trim() || '',
-        contactLeadColor: form.contactLeadColor?.trim() || '',
-        contactMessageColor: form.contactMessageColor?.trim() || '#111827',
-        reserveTitle: form.reserveTitle?.trim() || '',
-        reserveLead: form.reserveLead?.trim() || '',
-        reserveTitleColor: form.reserveTitleColor?.trim() || '',
-        reserveLeadColor: form.reserveLeadColor?.trim() || '',
-        reserveEventTitleColor: form.reserveEventTitleColor?.trim() || '',
-        reserveEventDateColor: form.reserveEventDateColor?.trim() || '',
-        reserveEventMetaColor: form.reserveEventMetaColor?.trim() || '',
-        reserveEventCardBg: form.reserveEventCardBg?.trim() || '',
-        reserveButtonBgColor: form.reserveButtonBgColor?.trim() || '',
-        reserveButtonTextColor: form.reserveButtonTextColor?.trim() || '',
-        reserveButtonBorderColor: form.reserveButtonBorderColor?.trim() || '',
-        globalBorderColor: form.globalBorderColor?.trim() || '',
-        globalRadius: Number.isFinite(form.globalRadius) ? form.globalRadius : 12,
-        globalBorderWidth: Number.isFinite(form.globalBorderWidth) ? form.globalBorderWidth : 1,
-        reserveActionStyle,
-        reserveLineUrl: form.reserveLineUrl?.trim() || '',
-        blogPostCardBg: form.blogPostCardBg?.trim() || '',
-        blogPostTitleColor: form.blogPostTitleColor?.trim() || '',
-        blogTitle: form.blogTitle?.trim() || '',
-        blogLead: form.blogLead?.trim() || '',
-        blogTitleColor: form.blogTitleColor?.trim() || '',
-        blogLeadColor: form.blogLeadColor?.trim() || '',
-        reviewsEnabled: form.reviewsEnabled !== false,
-        reviewsLabel: form.reviewsLabel?.trim() || '',
-        reviewsTitle: form.reviewsTitle?.trim() || '',
-        reviewsLead: form.reviewsLead?.trim() || '',
-        reviewsTitleColor: form.reviewsTitleColor?.trim() || '',
-        reviewsLeadColor: form.reviewsLeadColor?.trim() || '',
-        footerLine: form.footerLine?.trim() || '',
-        instagram: form.footerInstagram?.trim() || '',
-        x: form.footerX?.trim() || '',
-        aboutUrl: form.navAboutUrl?.trim() || '',
-        reserveUrl: form.navReserveUrl?.trim() || '',
-        blogUrl: form.navBlogUrl?.trim() || '',
-        contactUrl: form.navContactUrl?.trim() || '',
-        subtitleHeroX: form.subtitleHeroX ?? 5,
-        subtitleHeroY: form.subtitleHeroY ?? null,
-        sectionOrder: form.sectionOrder ?? [...DEFAULT_SECTION_ORDER],
-        navOrder: form.navOrder ?? [...DEFAULT_NAV_ORDER],
-        navHiddenKeys: hiddenNavKeys,
-        customNavButtons: form.customNavButtons ?? [],
-        contentOrder: form.contentOrder ?? [...DEFAULT_CONTENT_ORDER],
-        blockOrder: form.blockOrder ?? [],
-        heroOutsideKeys: form.heroOutsideKeys ?? ['nav'],
-        titleLogoLayout,
-        displayFields: form.displayFields,
-        slugLocked: nextSlugLocked,
-      }),
+
       status: 'published',
       // Leave blank as empty when the organizer hasn't typed one - the public page generates a
       // richer fallback at render time from the tenant's name/area/category/audience instead of

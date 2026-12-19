@@ -330,23 +330,22 @@ const FAQ_ITEMS = [
 
 // ===== Main Component =====
 export function ComiuPublicPage({ page, reserveEvents, blogPosts, reviews, tenantCode }: Props) {
-  const sectionCopy = (() => {
-    try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; }
-    catch { return {} as Record<string, unknown>; }
-  })();
+  const sectionCopy: Record<string, unknown> = {
+    ...(page.navigationSettings as Record<string, unknown> ?? {}),
+    ...(page.designSettings as Record<string, unknown> ?? {}),
+    ...(page.sectionSettings as Record<string, unknown> ?? {}),
+    ...(page.socialSettings as Record<string, unknown> ?? {}),
+  };
 
   const navHiddenKeys = new Set<string>(
     Array.isArray(sectionCopy.navHiddenKeys) ? sectionCopy.navHiddenKeys as string[] : []
   );
 
-  // Build contact URL from footerText
-  const rawContact = typeof sectionCopy.contact === 'string' ? sectionCopy.contact : null;
-  const rawLine = typeof sectionCopy.line === 'string' ? sectionCopy.line : null;
-  const contactUrl = rawContact
-    ? (rawContact.startsWith('http') ? rawContact : `https://${rawContact}`)
-    : rawLine
-      ? (rawLine.startsWith('http') ? rawLine : `https://lin.ee/${rawLine}`)
-      : null;
+  // Build contact URL from contactSettings
+  const rawContact = (page.contactSettings as Record<string, unknown> | null)?.contactUrl;
+  const contactUrl = typeof rawContact === 'string' && rawContact.trim()
+    ? rawContact.trim()
+    : null;
 
   const blogLabel = page.blogLabel || 'お知らせ';
   const tenantName = page.tenant.name || page.tenant.lineDisplayName || 'COMIU';

@@ -492,10 +492,8 @@ export default function EventForm({
     api.publicPages.list().then((pages) => {
       const first = pages[0];
       if (!first) return;
-      try {
-        const footer = first.footerText ? JSON.parse(first.footerText) : {};
-        setTenantReserveActionStyle(footer.reserveActionStyle === 'line' ? 'line' : 'comiu');
-      } catch { /* ignore */ }
+      const rs = (first.reserveSettings as Record<string, unknown> | null) ?? {};
+      setTenantReserveActionStyle(rs.reserveActionStyle === 'line' ? 'line' : 'comiu');
     }).catch(() => {});
   }, [simplified]);
 

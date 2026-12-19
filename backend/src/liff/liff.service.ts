@@ -101,14 +101,13 @@ export class LiffService {
         bannedAt: null,
       },
       include: {
-        publicPages: { take: 1, select: { footerText: true, reserveSettings: true, contactSettings: true } },
+        publicPages: { take: 1, select: { reserveSettings: true, contactSettings: true } },
       },
     });
     if (!tenant) throw new NotFoundException('テナントが見つかりません');
     const page = tenant.publicPages[0];
     const reserveSettings = this.parseReserveSettings(
       page?.reserveSettings as Record<string, unknown> | null | undefined,
-      page?.footerText,
       page?.contactSettings as Record<string, unknown> | null | undefined,
     );
     return {
@@ -139,7 +138,6 @@ export class LiffService {
 
   private parseReserveSettings(
     reserveSettings?: Record<string, unknown> | null,
-    footerText?: string | null,
     contactSettings?: Record<string, unknown> | null,
   ) {
     // 優先順位1: 専用カラム reserveSettings (Phase 2-B)
@@ -152,62 +150,21 @@ export class LiffService {
       const reserveActionStyle =
         typeof rs.reserveActionStyle === 'string' ? rs.reserveActionStyle : null;
       // Phase 2-C: contactSettings 専用カラム優先
-      const contactUrl = this.parseContactUrl(contactSettings, footerText);
+      const contactUrl = this.parseContactUrl(contactSettings);
       return { reserveActionStyle, reserveLineUrl, contactUrl };
     }
 
-    // 優先順位2: footerText JSON フォールバック（後方互換）
-    try {
-      const raw = JSON.parse(footerText ?? '{}') as unknown;
-      const parsed: Record<string, unknown> =
-        raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-      const reserveLineUrl =
-        typeof parsed.reserveLineUrl === 'string' &&
-        parsed.reserveLineUrl.trim()
-          ? parsed.reserveLineUrl.trim()
-          : typeof parsed.line === 'string' && parsed.line.trim()
-            ? parsed.line.trim()
-            : null;
-      const contactUrl = this.parseContactUrl(contactSettings, footerText);
-      return {
-        reserveActionStyle:
-          typeof parsed.reserveActionStyle === 'string'
-            ? parsed.reserveActionStyle
-            : null,
-        reserveLineUrl,
-        contactUrl,
-      };
-    } catch {
-      return {
-        reserveActionStyle: null,
-        reserveLineUrl: null,
-        contactUrl: null,
-      };
-    }
+    return { reserveActionStyle: null, reserveLineUrl: null, contactUrl: null };
   }
 
   private parseContactUrl(
     contactSettings?: Record<string, unknown> | null,
-    footerText?: string | null,
   ): string | null {
-    // 優先順位1: 専用カラム contactSettings (Phase 2-C)
     if (contactSettings && typeof contactSettings === 'object') {
       const cs = contactSettings;
       if (typeof cs.contactUrl === 'string' && cs.contactUrl.trim()) return cs.contactUrl.trim();
     }
-    // 優先順位2: footerText フォールバック
-    try {
-      const raw = JSON.parse(footerText ?? '{}') as unknown;
-      const parsed: Record<string, unknown> =
-        raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-      return typeof parsed.contactUrl === 'string' && parsed.contactUrl.trim()
-        ? parsed.contactUrl.trim()
-        : typeof parsed.contact === 'string' && parsed.contact.trim()
-          ? parsed.contact.trim()
-          : null;
-    } catch {
-      return null;
-    }
+    return null;
   }
 
   // イベント一覧（status=open のものだけ）

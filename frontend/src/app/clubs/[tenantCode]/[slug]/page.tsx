@@ -313,7 +313,7 @@ export async function generateMetadata({
 
   const tenantName = page.tenant.name || page.tenant.lineDisplayName || '';
   const canonicalCode = page.tenant.code ?? tenantCode;
-  const metaConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const metaConfig: Record<string, unknown> = {}; // Phase 3: customRenderer now in rendererType column
   const resolvedRenderer = (page as { rendererType?: string | null }).rendererType?.trim() ||
     (typeof metaConfig.customRenderer === 'string' ? metaConfig.customRenderer : null);
   const isComiu = resolvedRenderer === 'comiu' || COMIU_TENANT_CODES.has(canonicalCode);
@@ -375,9 +375,7 @@ export default async function ClubCmsPage({
   // 優先順位1: PublicPage.rendererType (専用カラム)
   // 優先順位2: footerText.customRenderer (旧形式、後方互換)
   // 優先順位3: ハードコードフォールバック (COMIU_TENANT_CODES / F-ONE tenantCode)
-  const footerConfig = (() => { try { return JSON.parse(page.footerText ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
-  const rendererType = (page as { rendererType?: string | null }).rendererType?.trim() ||
-    (typeof footerConfig.customRenderer === 'string' ? footerConfig.customRenderer : null);
+  const rendererType = (page as { rendererType?: string | null }).rendererType?.trim() || null;
   if (rendererType === 'comiu' || COMIU_TENANT_CODES.has(canonicalTenantCode)) {
     return <ComiuPublicPage page={page} reserveEvents={reserveEvents} blogPosts={blogPosts} reviews={reviews} tenantCode={canonicalTenantCode} />;
   }
@@ -390,7 +388,7 @@ export default async function ClubCmsPage({
   const orgLogoUrl = (page as any).orgLogoWordmarkUrl as string | null;
   const orgLogoAlt = ((page as any).orgLogoWordmarkAlt as string | null) || tenantName;
   const orgLogoSize = ((page as any).orgLogoWordmarkSize as number | null) ?? 60;
-  const parsedFt = (() => { try { return JSON.parse(page.footerText ?? '{}'); } catch { return {}; } })();
+  const parsedFt = (page as any).sectionSettings as Record<string, any> ?? {};
   const subtitleHeroX: number = parsedFt.subtitleHeroX ?? 5;
   const subtitleHeroY: number | null = parsedFt.subtitleHeroY ?? null;
   const titleLogoLayout = parsedFt.titleLogoLayout === 'inline' ? 'inline' : 'stacked';
@@ -468,67 +466,7 @@ export default async function ClubCmsPage({
   const bodyFontSize = resolvePxSize(page.bodySize, 16, 12, 24, BODY_SIZE_LEGACY);
   const bodySizeClass = bodyLeadingClass(bodyFontSize);
   const bodyTextStyle = { fontSize: bodyFontSize };
-  const sectionCopy = (() => {
-    try {
-      return JSON.parse(page.footerText ?? '{}') as {
-        contact?: string;
-        footerTextColor?: string;
-        contactColor?: string;
-        contactTextColor?: string;
-        contactTitle?: string;
-        contactLead?: string;
-        contactMessage?: string;
-        contactTitleColor?: string;
-        contactLeadColor?: string;
-        contactMessageColor?: string;
-        reserveTitle?: string;
-        reserveLead?: string;
-        reserveTitleColor?: string;
-        reserveLeadColor?: string;
-        reserveEventTitleColor?: string;
-        reserveEventDateColor?: string;
-        reserveEventMetaColor?: string;
-        reserveEventCardBg?: string;
-        reserveButtonBgColor?: string;
-        reserveButtonTextColor?: string;
-        reserveButtonBorderColor?: string;
-        globalBorderColor?: string;
-        globalRadius?: number;
-        globalBorderWidth?: number;
-        reserveActionStyle?: string;
-        displayFields?: { location?: boolean; price?: boolean; capacity?: boolean; description?: boolean };
-        blogPostCardBg?: string;
-        blogPostTitleColor?: string;
-        blogTitle?: string;
-        blogLead?: string;
-        blogTitleColor?: string;
-        blogLeadColor?: string;
-        reviewsEnabled?: boolean;
-        reviewsLabel?: string;
-        reviewsTitle?: string;
-        reviewsLead?: string;
-        reviewsTitleColor?: string;
-        reviewsLeadColor?: string;
-        reserveLineUrl?: string;
-        line?: string;
-        footerLine?: string;
-        instagram?: string;
-        x?: string;
-        aboutUrl?: string;
-        reserveUrl?: string;
-        blogUrl?: string;
-        contactUrl?: string;
-        navOrder?: string[];
-        navHiddenKeys?: string[];
-        customNavButtons?: Array<{ id: string; label: string; url: string }>;
-        contentOrder?: string[];
-        blockOrder?: string[];
-        customCss?: string;
-      };
-    } catch {
-      return {};
-    }
-  })();
+  const sectionCopy: Record<string, any> = {}; // Phase 3: populated by dedicated columns below
   // Phase 2-D: merge dedicated setting columns (each takes priority over footerText values)
   Object.assign(sectionCopy, page.navigationSettings ?? {}, page.designSettings ?? {}, page.sectionSettings ?? {}, page.socialSettings ?? {});
   const navLabels = {

@@ -1120,7 +1120,7 @@ export class SuperadminService implements OnApplicationBootstrap {
       where: { tenant: { createdAt: { lt: THEME_SYNC_CUTOFF } } },
       select: {
         id: true,
-        footerText: true,
+        designSettings: true,
         blocks: true,
         navColor: true,
         buttonBgColor: true,
@@ -1130,12 +1130,10 @@ export class SuperadminService implements OnApplicationBootstrap {
     });
     let updated = 0;
     for (const page of pages) {
-      let footer: Record<string, unknown> = {};
-      try {
-        footer = page.footerText ? JSON.parse(page.footerText) : {};
-      } catch {
-        footer = {};
-      }
+      const footer: Record<string, unknown> =
+        page.designSettings && typeof page.designSettings === 'object'
+          ? { ...(page.designSettings as Record<string, unknown>) }
+          : {};
       let changed = false;
       if (!footer.blogPostCardBg || typeof footer.blogPostCardBg !== 'string' || !footer.blogPostCardBg.trim()) {
         footer.blogPostCardBg = '#ffffff';
@@ -1189,7 +1187,7 @@ export class SuperadminService implements OnApplicationBootstrap {
       await this.prisma.publicPage.update({
         where: { id: page.id },
         data: {
-          footerText: JSON.stringify(footer),
+          designSettings: footer as any,
           ...(blocks ? { blocks } : {}),
           ...(navColorFreeze ? { navColor: navColorFreeze } : {}),
           ...(buttonBgOpacityFreeze !== null ? { buttonBgOpacity: buttonBgOpacityFreeze } : {}),

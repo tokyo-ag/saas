@@ -177,7 +177,6 @@ model PublicPage {
   buttonLayout        String?   @map("button_layout") @db.VarChar(20)
   buttonOpacity       Int?      @map("button_opacity")
   headerText          String?   @map("header_text") @db.Text
-  footerText          String?   @map("footer_text") @db.Text
   reserveSettings     Json?     @map("reserve_settings")
   contactSettings     Json?     @map("contact_settings")
   navigationSettings  Json?     @map("navigation_settings")

@@ -1836,7 +1836,6 @@ export interface PublicPage {
   buttonRadius?: number | null;
   buttonSize?: number | null;
   headerText?: string | null;
-  footerText?: string | null;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
   navigationSettings?: Record<string, unknown> | null;
@@ -1905,7 +1904,6 @@ export interface PublicPageInput {
   buttonRadius?: number;
   buttonSize?: number;
   headerText?: string;
-  footerText?: string;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
   navigationSettings?: Record<string, unknown> | null;
@@ -2095,7 +2093,6 @@ export interface PublicCmsPage {
   buttonRadius?: number | null;
   buttonSize?: number | null;
   headerText?: string | null;
-  footerText?: string | null;
   reserveSettings?: { reserveActionStyle?: 'comiu' | 'line'; reserveLineUrl?: string | null } | null;
   contactSettings?: { contactUrl?: string | null; contactTitle?: string | null; contactLead?: string | null; contactMessage?: string | null } | null;
   navigationSettings?: Record<string, unknown> | null;

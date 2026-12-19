@@ -171,13 +171,9 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
   const reviewsHref = `/clubs/${canonicalCode}/reviews`;
   const catchCopy = page.subtitle?.trim() || '';
 
-  let lineHref: string | null = null;
-  try {
-    const fd = JSON.parse(page.footerText ?? '{}');
-    lineHref = (fd.reserveLineUrl ?? fd.line ?? '').trim() || null;
-  } catch {
-    // ignore
-  }
+  const rs = page.reserveSettings as Record<string, unknown> | null;
+  const lineHref: string | null =
+    (typeof rs?.reserveLineUrl === 'string' ? rs.reserveLineUrl.trim() : null) || null;
 
   const rawUrls = Array.isArray(page.imageUrls) ? page.imageUrls : [];
   const photos = rawUrls
