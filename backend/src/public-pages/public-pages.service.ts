@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { toRomaji } from '../common/romaji';
+import { SeoPingService } from '../seo/seo-ping.service';
 
 const PAGE_STATUS = ['draft', 'published'] as const;
 type PageStatus = (typeof PAGE_STATUS)[number];
@@ -335,7 +336,10 @@ export class UpsertPublicPageDto {
 
 @Injectable()
 export class PublicPagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly seoPing: SeoPingService,
+  ) {}
 
   private async normalizeSlug(input: string) {
     const romaji = input.trim() ? await toRomaji(input) : input;
@@ -502,13 +506,15 @@ export class PublicPagesService {
       (await this.slugFromTitle(dto.title));
     await this.ensureUniqueSlug(tenantId, slug);
 
-    return this.prisma.publicPage.create({
+    const created = await this.prisma.publicPage.create({
       data: {
         tenantId,
         slug,
         ...this.pageData(dto),
       },
     });
+    void this.seoPing.pingSitemap();
+    return created;
   }
 
   async update(tenantId: string, id: string, dto: UpsertPublicPageDto) {
@@ -517,13 +523,15 @@ export class PublicPagesService {
     if (!slug) throw new BadRequestException('slug is required');
     await this.ensureUniqueSlug(tenantId, slug, id);
 
-    return this.prisma.publicPage.update({
+    const updated = await this.prisma.publicPage.update({
       where: { id },
       data: {
         slug,
         ...this.pageData(dto, current.status),
       },
     });
+    void this.seoPing.pingSitemap();
+    return updated;
   }
 
   async remove(tenantId: string, id: string) {
