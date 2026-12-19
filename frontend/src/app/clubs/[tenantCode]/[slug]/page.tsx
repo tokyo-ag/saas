@@ -64,6 +64,19 @@ async function fetchPrimaryPageSlug(tenantCode: string): Promise<string | null> 
   }
 }
 
+async function resolveOldSlug(tenantCode: string, oldSlug: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}/resolve-slug/${encodeURIComponent(oldSlug)}`, {
+      next: { revalidate },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.newSlug ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchReserveEvents(tenantCode: string): Promise<LiffEvent[]> {
   try {
     const res = await fetch(`${API_URL}/api/liff/${tenantCode}/events`, {
@@ -367,6 +380,10 @@ export default async function ClubCmsPage({
     fetchReviews(tenantCode),
   ]);
   if (!page) {
+    // Check slug history for a permanent redirect
+    const redirectSlug = await resolveOldSlug(tenantCode, slug);
+    if (redirectSlug && redirectSlug !== slug) permanentRedirect(`/clubs/${tenantCode}/${redirectSlug}`);
+    // Fall back to the tenant's current primary page
     const primarySlug = await fetchPrimaryPageSlug(tenantCode);
     if (primarySlug && primarySlug !== slug) permanentRedirect(`/clubs/${tenantCode}/${primarySlug}`);
     notFound();

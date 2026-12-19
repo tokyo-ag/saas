@@ -19,6 +19,8 @@ type ReviewsTenantInfo = {
   iconUrl?: string | null;
   liffId?: string | null;
   pages?: Array<{ slug: string }>;
+  isIndexAllowed?: boolean | null;
+  plan?: string | null;
 };
 
 // ページ上の表示用：改行はそのまま残し、行内の余分な空白だけ整える。
@@ -98,6 +100,9 @@ export async function generateMetadata({
   const tenant = await fetchTenant(tenantCode);
   if (!tenant) {
     return { title: '団体が見つかりません', robots: { index: false, follow: false } };
+  }
+  if (tenant.isIndexAllowed === false) {
+    return { robots: { index: false, follow: false } };
   }
   const name = tenant.lineDisplayName || tenant.name || tenantCode;
   const title = `${name}の口コミ・評判`;

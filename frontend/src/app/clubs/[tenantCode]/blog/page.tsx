@@ -14,9 +14,11 @@ type BlogTenantInfo = {
   linePictureUrl?: string | null;
   iconUrl?: string | null;
   pages?: Array<{ slug: string }>;
+  isIndexAllowed?: boolean | null;
+  plan?: string | null;
 };
 
-async function fetchPosts(tenantCode: string): Promise<{ posts: BlogPostSummary[]; tenantName: string; homeHref: string; tenantIcon: string | null } | null> {
+async function fetchPosts(tenantCode: string): Promise<{ posts: BlogPostSummary[]; tenantName: string; homeHref: string; tenantIcon: string | null; isIndexAllowed: boolean } | null> {
   try {
     const [postsRes, tenantRes] = await Promise.all([
       fetch(`${API_URL}/api/public/tenants/${tenantCode}/blog`, { next: { revalidate } }),
@@ -29,7 +31,7 @@ async function fetchPosts(tenantCode: string): Promise<{ posts: BlogPostSummary[
     const primarySlug = tenant?.pages?.[0]?.slug;
     const homeHref = primarySlug ? `/clubs/${tenantCode}/${primarySlug}` : `/clubs/${tenantCode}`;
     const tenantIcon = imgUrl(tenant?.iconUrl ?? tenant?.linePictureUrl, IMAGE_BASE_URL);
-    return { posts, tenantName, homeHref, tenantIcon };
+    return { posts, tenantName, homeHref, tenantIcon, isIndexAllowed: tenant?.isIndexAllowed !== false };
   } catch {
     return null;
   }
@@ -42,6 +44,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { tenantCode } = await params;
   const data = await fetchPosts(tenantCode);
+  if (data && !data.isIndexAllowed) {
+    return { robots: { index: false, follow: false } };
+  }
   const tenantName = data?.tenantName ?? tenantCode;
   const title = `ブログ | ${tenantName}`;
   const postCount = data?.posts?.length ?? 0;

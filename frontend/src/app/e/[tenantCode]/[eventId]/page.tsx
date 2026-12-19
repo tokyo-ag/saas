@@ -53,6 +53,7 @@ type EventDetail = {
   collabReadOnly?: boolean | null;
   collabCanonicalEventId?: string | null;
   collabCanonicalTenantCode?: string | null;
+  isIndexAllowed?: boolean | null;
 };
 
 async function fetchEvent(eventId: string): Promise<EventDetail | null> {
@@ -354,6 +355,9 @@ export async function generateMetadata({
       title: 'イベントが見つかりません',
       robots: { index: false, follow: false },
     };
+  }
+  if (event.isIndexAllowed === false) {
+    return { robots: { index: false, follow: false } };
   }
 
   const description = buildDescription(event);

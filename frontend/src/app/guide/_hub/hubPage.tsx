@@ -458,7 +458,7 @@ export async function buildHubMetadata(category: string, area: string): Promise<
   const url = `${SITE_URL}${buildCategoryAreaPath(category, area || undefined)}`;
 
   // 主力4カテゴリーは常にインデックス許可、その他は3団体以上でインデックス
-  const PRIMARY_CATEGORIES = new Set(['バドミントン', 'フットサル', 'バスケ', 'バレー']);
+  const PRIMARY_CATEGORIES = new Set(['バドミントン', 'バスケットボール', 'インカレサークル', '交流会']);
   const hasContent = PRIMARY_CATEGORIES.has(category) || circles.length >= 3 || hasAreaRelevantArticle;
   const indexable = setting?.indexable ?? hasContent;
 

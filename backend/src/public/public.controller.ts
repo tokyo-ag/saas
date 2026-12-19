@@ -1088,6 +1088,9 @@ export class PublicController {
             linePictureUrl: true,
             iconUrl: true,
             liffId: true,
+            isIndexAllowed: true,
+            plan: true,
+            indexExempt: true,
             eventSocialProofSettings: true,
             publicPages: {
               take: 1,
@@ -1181,6 +1184,7 @@ export class PublicController {
       liffId: event.tenant.liffId,
       tenantName: event.tenant.lineDisplayName ?? event.tenant.name,
       tenantIconUrl: event.tenant.linePictureUrl ?? event.tenant.iconUrl,
+      isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: event.tenant.isIndexAllowed, plan: event.tenant.plan, indexExempt: (event.tenant as { indexExempt?: boolean }).indexExempt ?? false }),
 
       reserveSettings: (event.tenant.publicPages[0] as { reserveSettings?: unknown } | undefined)?.reserveSettings ?? null,
       contactSettings: (event.tenant.publicPages[0] as { contactSettings?: unknown } | undefined)?.contactSettings ?? null,
@@ -1540,6 +1544,31 @@ export class PublicController {
         },
       })),
     };
+  }
+
+  /** 旧スラッグから現在のスラッグを検索（恒久リダイレクト用） */
+  @Get('tenants/:tenantCode/resolve-slug/:oldSlug')
+  async resolveOldSlug(
+    @Param('tenantCode') tenantCode: string,
+    @Param('oldSlug') oldSlug: string,
+  ) {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: this.tenantByCodeOrSlug(tenantCode),
+      select: { id: true },
+    });
+    if (!tenant) return null;
+    const history = await this.prisma.tenantSlugHistory.findFirst({
+      where: { tenantId: tenant.id, oldSlug },
+      orderBy: { changedAt: 'desc' },
+      select: { newSlug: true },
+    });
+    if (!history) return null;
+    // Follow the chain to the current slug
+    const page = await this.prisma.publicPage.findFirst({
+      where: { tenantId: tenant.id, slug: history.newSlug, status: 'published' },
+      select: { slug: true },
+    });
+    return page ? { newSlug: page.slug } : { newSlug: history.newSlug };
   }
 
   @Get('tenants/:tenantCode/pages/:slug')

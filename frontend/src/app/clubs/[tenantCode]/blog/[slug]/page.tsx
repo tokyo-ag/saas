@@ -110,6 +110,7 @@ export async function generateMetadata({
     return {};
   }
   if (!post) return { robots: { index: false, follow: false } };
+  if (post.tenant?.isIndexAllowed === false) return { robots: { index: false, follow: false } };
   const tenantName = post.tenant?.name ?? post.tenant?.lineDisplayName ?? tenantCode;
   const description = post.excerpt ?? cleanDescription(post.body);
   const image =

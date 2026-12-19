@@ -2036,6 +2036,8 @@ export interface BlogPost extends BlogPostSummary {
     lineDisplayName?: string | null;
     linePictureUrl?: string | null;
     iconUrl?: string | null;
+    isIndexAllowed?: boolean | null;
+    plan?: string | null;
   };
 }
 
