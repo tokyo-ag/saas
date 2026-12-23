@@ -1235,10 +1235,25 @@ export class PublicController {
         portalCategory: true,
         tenantAreaTags: true,
         plan: true,
+        tenantReviews: {
+          where: { isPublished: true },
+          select: { soloParticipation: true, skillLevel: true },
+        },
       },
       orderBy: { updatedAt: 'desc' },
     });
-    return tenants;
+    return tenants.map(({ tenantReviews, ...t }) => {
+      const soloAnswers = tenantReviews.filter((r) => r.soloParticipation);
+      const soloAloneCount = soloAnswers.filter((r) => r.soloParticipation === 'solo').length;
+      const soloParticipationRate = soloAnswers.length > 0
+        ? Math.round((soloAloneCount / soloAnswers.length) * 100)
+        : null;
+      const skillValues = tenantReviews.filter((r) => r.skillLevel != null).map((r) => r.skillLevel!);
+      const skillLevel = skillValues.length > 0
+        ? Math.round((skillValues.reduce((a, b) => a + b, 0) / skillValues.length) * 10) / 10
+        : null;
+      return { ...t, soloParticipationRate, skillLevel };
+    });
   }
 
   @Get('tenants/:tenantCode/portal-stats')

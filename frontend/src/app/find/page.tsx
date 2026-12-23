@@ -20,6 +20,8 @@ type PortalTenant = {
   portalCategory: string | null;
   tenantAreaTags: string[];
   plan: string;
+  soloParticipationRate: number | null;
+  skillLevel: number | null;
 };
 
 type PickupTenantItem = {
@@ -306,6 +308,17 @@ export default async function FindPage({
                           📍 {a}
                         </span>
                       ))}
+                    </div>
+                  )}
+                  {/* 参加者データ */}
+                  {(t.soloParticipationRate != null || t.skillLevel != null) && (
+                    <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
+                      {t.soloParticipationRate != null && (
+                        <span>👤 一人参加率 <strong className="text-gray-700">{t.soloParticipationRate}%</strong></span>
+                      )}
+                      {t.skillLevel != null && (
+                        <span>⭐ レベル <strong className="text-gray-700">{t.skillLevel}/5</strong></span>
+                      )}
                     </div>
                   )}
                   <p className="mt-4 text-xs font-bold text-[#06C755] group-hover:underline">

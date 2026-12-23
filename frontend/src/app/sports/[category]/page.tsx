@@ -20,12 +20,15 @@ type PortalTenant = {
   portalCategory: string | null;
   tenantAreaTags: string[];
   plan: string;
+  soloParticipationRate: number | null;
+  skillLevel: number | null;
 };
 
 type CategoryMeta = {
   slug: string;
   portalCategory: string | null;
   label: string;
+  shortLabel?: string;
   title: string;
   description: string;
   intro: string;
@@ -62,6 +65,7 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     slug: 'incircle',
     portalCategory: 'インカレサークル',
     label: 'インカレサークル',
+    shortLabel: 'インカレ',
     title: '東京インカレサークル・友達作り・一人参加歓迎',
     description:
       '東京のインカレサークルをCOMIUで探せます。大学を超えた友達作り・一人参加OK・出会いの場。実際の参加者データで比較できます。',
@@ -74,6 +78,7 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     slug: 'shakaijin',
     portalCategory: '社会人サークル',
     label: '社会人サークル',
+    shortLabel: '社会人',
     title: '東京社会人サークル・友達作り・趣味でつながる',
     description: '東京の社会人サークルをCOMIUで探せます。友達作り・趣味・一人参加OK。実際の参加者データで比較できます。',
     intro: '社会人向けの東京のサークルを掲載しています。友達作り・新しい趣味・つながりを求める社会人に向いています。',
@@ -274,7 +279,7 @@ export default async function SportsCategoryPage({
               <span className="text-gray-600">{meta.label}</span>
             </nav>
             <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-4xl">
-              {meta.label}サークルを探す
+              {meta.shortLabel ?? meta.label}サークルを探す
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-500">
               {meta.intro}
@@ -368,6 +373,16 @@ export default async function SportsCategoryPage({
                             📍 {a}
                           </span>
                         ))}
+                      </div>
+                    )}
+                    {(t.soloParticipationRate != null || t.skillLevel != null) && (
+                      <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
+                        {t.soloParticipationRate != null && (
+                          <span>👤 一人参加率 <strong className="text-gray-700">{t.soloParticipationRate}%</strong></span>
+                        )}
+                        {t.skillLevel != null && (
+                          <span>⭐ レベル <strong className="text-gray-700">{t.skillLevel}/5</strong></span>
+                        )}
                       </div>
                     )}
                     <p className="mt-4 text-xs font-bold text-[#06C755] group-hover:underline">
