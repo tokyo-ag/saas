@@ -56,15 +56,12 @@ async function fetchPickupItems(): Promise<PickupTenantItem[]> {
   }
 }
 
-const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル', '社会人サークル'] as const;
-
-// カテゴリー別の検索タグ
-const SEARCH_TAGS_BY_CATEGORY: Record<string, string[]> = {
-  'バドミントン': ['初心者歓迎', 'ラケット貸出あり', '個人参加型'],
-  'バスケ': ['初心者歓迎', '個人参加型'],
-  'インカレサークル': ['個人参加型'],
-  '社会人サークル': ['個人参加型'],
-};
+const PORTAL_CATEGORIES = [
+  { label: 'インカレサークル', slug: 'inkare' },
+  { label: 'バドミントン', slug: 'badminton' },
+  { label: 'バスケ', slug: 'basket' },
+  { label: '社会人サークル', slug: 'shakaijin' },
+] as const;
 
 function excerpt(text: string | null, len = 100): string {
   if (!text) return '';
@@ -77,15 +74,10 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<{ cat?: string; tag?: string }>;
 }): Promise<Metadata> {
-  const { cat, tag } = await searchParams;
-  const isFiltered = !!(cat || tag);
+  void searchParams;
 
-  const title = cat
-    ? `${cat}のコミュニティを探す`
-    : 'コミュニティを探す';
-
-  const description =
-    'COMIUに掲載されているスポーツ・インカレサークルを探せます。バドミントン・バスケ・インカレサークルなど、一人参加歓迎のコミュニティを比較できます。';
+  const title = 'インカレ・バドミントン・バスケ・社会人サークルを探す｜COMIU';
+  const description = '東京のインカレサークル・バドミントンサークル・バスケサークル・社会人サークルを探すならCOMIU。初心者歓迎・個人参加OKの団体を一覧で比較できます。';
 
   return {
     title,
@@ -98,8 +90,7 @@ export async function generateMetadata({
       type: 'website',
       locale: 'ja_JP',
     },
-    // 絞り込み結果ページはNOINDEX
-    ...(isFiltered && { robots: { index: false, follow: true } }),
+    robots: { index: true, follow: true },
   };
 }
 
@@ -114,15 +105,9 @@ export default async function FindPage({
     fetchPickupItems(),
   ]);
 
-  const activeCat = (PORTAL_CATEGORIES as readonly string[]).includes(cat ?? '') ? cat! : null;
-  const availableTags = activeCat ? (SEARCH_TAGS_BY_CATEGORY[activeCat] ?? []) : [];
-  const activeTag = availableTags.includes(tag ?? '') ? tag! : null;
+  void cat; void tag;
 
-  const filtered = allTenants.filter((t) => {
-    if (activeCat && t.portalCategory !== activeCat) return false;
-    if (activeTag && !t.tenantAttributes.includes(activeTag)) return false;
-    return true;
-  });
+  const filtered = allTenants;
 
   const pickupTenantIds = new Set(
     pickupItems
@@ -133,6 +118,9 @@ export default async function FindPage({
   const pickupTenants = pickupItems
     .filter((p) => p.itemType === 'tenant' && p.tenant)
     .map((p) => p.tenant!);
+
+  const activeCat = null;
+  const activeTag = null;
 
   return (
     <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
@@ -171,43 +159,17 @@ export default async function FindPage({
           <div className="mt-6">
             <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">カテゴリー</p>
             <div className="flex flex-wrap gap-2 text-sm">
-              <Link
-                href="/find"
-                className={`rounded-full px-4 py-1.5 font-medium transition ${!activeCat ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
-              >
-                すべて
-              </Link>
               {PORTAL_CATEGORIES.map((c) => (
                 <Link
-                  key={c}
-                  href={activeCat === c ? '/find' : `/find?cat=${encodeURIComponent(c)}`}
-                  className={`rounded-full px-4 py-1.5 font-medium transition ${activeCat === c ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
+                  key={c.slug}
+                  href={`/find/${c.slug}`}
+                  className="rounded-full border border-gray-200 bg-white px-4 py-1.5 font-medium text-gray-600 transition hover:border-[#06C755]"
                 >
-                  {c}
+                  {c.label}
                 </Link>
               ))}
             </div>
           </div>
-
-          {/* Search tag filter (shown only when category is selected) */}
-          {activeCat && availableTags.length > 0 && (
-            <div className="mt-4">
-              <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">絞り込み</p>
-              <div className="flex flex-wrap gap-2 text-sm">
-                {availableTags.map((t) => (
-                  <Link
-                    key={t}
-                    href={activeTag === t
-                      ? `/find?cat=${encodeURIComponent(activeCat)}`
-                      : `/find?cat=${encodeURIComponent(activeCat)}&tag=${encodeURIComponent(t)}`}
-                    className={`rounded-full px-4 py-1.5 font-medium transition ${activeTag === t ? 'bg-gray-800 text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-800'}`}
-                  >
-                    {t}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </section>
 
@@ -243,11 +205,7 @@ export default async function FindPage({
 
       {/* Community list */}
       <section className="mx-auto max-w-6xl px-5 py-8">
-        <p className="mb-4 text-sm text-gray-400">
-          {filtered.length}件のコミュニティ
-          {activeCat ? ` ／ ${activeCat}` : ''}
-          {activeTag ? ` ／ ${activeTag}` : ''}
-        </p>
+        <p className="mb-4 text-sm text-gray-400">{filtered.length}件のコミュニティ</p>
 
         {filtered.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-5 py-14 text-center text-sm text-gray-400">

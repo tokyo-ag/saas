@@ -1,0 +1,280 @@
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { API_URL, SITE_URL } from '@/lib/config';
+
+export const revalidate = 60;
+
+type PortalTenant = {
+  id: string;
+  code: string | null;
+  name: string;
+  lineDisplayName: string | null;
+  linePictureUrl: string | null;
+  iconUrl: string | null;
+  description: string | null;
+  activityTags: string[];
+  tenantAttributes: string[];
+  typeTags: string[];
+  tags: string[];
+  portalCategory: string | null;
+  tenantAreaTags: string[];
+  plan: string;
+  soloParticipationRate: number | null;
+  skillLevel: number | null;
+};
+
+const CATEGORY_META: Record<string, {
+  slug: string;
+  label: string;
+  title: string;
+  description: string;
+  h1: string;
+  lead: string;
+}> = {
+  'inkare': {
+    slug: 'inkare',
+    label: 'インカレサークル',
+    title: '東京のインカレサークル一覧｜初心者・個人参加歓迎【COMIU】',
+    description: '東京のインカレサークルを探すならCOMIU。大学を問わず参加できるインカレサークルを一覧で比較。バドミントン・バスケなど初心者歓迎・個人参加OKの団体を掲載中。',
+    h1: '東京のインカレサークル一覧',
+    lead: '大学を問わず参加できるインカレサークルを掲載。初心者歓迎・個人参加OKの団体を比較できます。',
+  },
+  'badminton': {
+    slug: 'badminton',
+    label: 'バドミントン',
+    title: '東京のバドミントンサークル｜初心者歓迎・一人参加OK【COMIU】',
+    description: '東京で初心者歓迎のバドミントンサークルを探すならCOMIU。ラケット貸出あり・個人参加OKの団体を掲載。活動日・参加費・雰囲気を比較して自分に合ったサークルを見つけよう。',
+    h1: '東京のバドミントンサークル',
+    lead: '初心者歓迎・ラケット貸出あり・一人参加OKのバドミントンサークルを掲載しています。',
+  },
+  'basket': {
+    slug: 'basket',
+    label: 'バスケ',
+    title: '東京のバスケサークル｜初心者・社会人歓迎【COMIU】',
+    description: '東京でバスケサークルを探すならCOMIU。初心者歓迎・個人参加OKの団体を掲載中。活動頻度・参加費・雰囲気を比較して自分に合ったバスケサークルを見つけよう。',
+    h1: '東京のバスケサークル',
+    lead: '初心者・社会人歓迎のバスケサークルを掲載。個人参加OKで気軽に参加できます。',
+  },
+  'shakaijin': {
+    slug: 'shakaijin',
+    label: '社会人サークル',
+    title: '東京の社会人サークル｜スポーツ・初心者歓迎【COMIU】',
+    description: '東京で社会人向けスポーツサークルを探すならCOMIU。バドミントン・バスケなど初心者歓迎・個人参加OKの団体を一覧で比較。上京したての方にもおすすめ。',
+    h1: '東京の社会人サークル',
+    lead: 'バドミントン・バスケなど初心者歓迎のスポーツサークルを掲載。上京したての方にもおすすめです。',
+  },
+};
+
+const SLUG_TO_PORTAL_CATEGORY: Record<string, string> = {
+  'inkare': 'インカレサークル',
+  'badminton': 'バドミントン',
+  'basket': 'バスケ',
+  'shakaijin': '社会人サークル',
+};
+
+async function fetchPortalTenants(): Promise<PortalTenant[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/public/portal-tenants`, {
+      next: { revalidate },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
+export async function generateStaticParams() {
+  return Object.keys(CATEGORY_META).map((slug) => ({ category: slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ category: string }>;
+}): Promise<Metadata> {
+  const { category } = await params;
+  const meta = CATEGORY_META[category];
+  if (!meta) return {};
+
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: { canonical: `${SITE_URL}/find/${meta.slug}` },
+    openGraph: {
+      title: meta.title,
+      description: meta.description,
+      url: `${SITE_URL}/find/${meta.slug}`,
+      type: 'website',
+      locale: 'ja_JP',
+    },
+    robots: { index: true, follow: true },
+  };
+}
+
+function excerpt(text: string | null, len = 120): string {
+  if (!text) return '';
+  const clean = text.replace(/\n+/g, ' ').trim();
+  return clean.length > len ? clean.slice(0, len) + '…' : clean;
+}
+
+export default async function CategoryPage({
+  params,
+}: {
+  params: Promise<{ category: string }>;
+}) {
+  const { category } = await params;
+  const meta = CATEGORY_META[category];
+  if (!meta) notFound();
+
+  const portalCategory = SLUG_TO_PORTAL_CATEGORY[category];
+  const allTenants = await fetchPortalTenants();
+  const tenants = allTenants.filter((t) => t.portalCategory === portalCategory);
+
+  return (
+    <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
+      {/* Header */}
+      <header className="border-b border-gray-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-4">
+          <Link href="/" className="flex items-center gap-2 font-bold">
+            <Image src="/icon.png" alt="" width={32} height={32} className="rounded-lg" />
+            COMIU
+          </Link>
+          <nav className="ml-auto flex items-center gap-4 text-sm font-bold text-gray-500">
+            <Link href="/find" className="hover:text-gray-900">すべて見る</Link>
+            <Link
+              href="/register"
+              className="rounded-lg bg-[#06C755] px-4 py-2 text-sm font-bold text-white hover:opacity-90"
+            >
+              コミュニティを登録
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="border-b border-gray-200 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
+          <nav className="mb-3 flex items-center gap-2 text-xs text-gray-400">
+            <Link href="/" className="hover:text-gray-600">COMIU</Link>
+            <span>›</span>
+            <Link href="/find" className="hover:text-gray-600">サークルを探す</Link>
+            <span>›</span>
+            <span className="text-gray-600">{meta.label}</span>
+          </nav>
+          <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{meta.h1}</h1>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-500">{meta.lead}</p>
+
+          {/* Category nav */}
+          <div className="mt-6 flex flex-wrap gap-2 text-sm">
+            {Object.values(CATEGORY_META).map((c) => (
+              <Link
+                key={c.slug}
+                href={`/find/${c.slug}`}
+                className={`rounded-full px-4 py-1.5 font-medium transition ${
+                  c.slug === category
+                    ? 'bg-[#06C755] text-white'
+                    : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'
+                }`}
+              >
+                {c.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* List */}
+      <section className="mx-auto max-w-6xl px-5 py-8">
+        <p className="mb-4 text-sm text-gray-400">{tenants.length}件のコミュニティ ／ {meta.label}</p>
+
+        {tenants.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white px-5 py-14 text-center text-sm text-gray-400">
+            掲載中のコミュニティが準備中です。しばらくお待ちください。
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {tenants.map((t) => {
+              const imgSrc = t.linePictureUrl ?? t.iconUrl;
+              return (
+                <Link
+                  key={t.id}
+                  href={`/e/${t.code}`}
+                  className="group flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <div className="flex items-center gap-3">
+                    {imgSrc ? (
+                      <img src={imgSrc} alt={t.name} className="h-12 w-12 rounded-xl object-cover" />
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#06C755]/10 text-lg font-bold text-[#06C755]">
+                        {t.name.slice(0, 1)}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-gray-900">{t.lineDisplayName ?? t.name}</p>
+                      <p className="mt-0.5 truncate text-xs text-gray-400">
+                        {t.portalCategory ?? t.activityTags.slice(0, 2).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                  {t.description && (
+                    <p className="mt-3 line-clamp-3 flex-1 text-sm leading-7 text-gray-500">
+                      {excerpt(t.description)}
+                    </p>
+                  )}
+                  {t.tenantAttributes.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {t.tenantAttributes.slice(0, 3).map((a) => (
+                        <span key={a} className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600">
+                          {a}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {t.tenantAreaTags.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {t.tenantAreaTags.slice(0, 2).map((a) => (
+                        <span key={a} className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-500">
+                          📍 {a}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {(t.soloParticipationRate != null || t.skillLevel != null) && (
+                    <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
+                      {t.soloParticipationRate != null && (
+                        <span>👤 一人参加率 <strong className="text-gray-700">{t.soloParticipationRate}%</strong></span>
+                      )}
+                      {t.skillLevel != null && (
+                        <span>⭐ レベル <strong className="text-gray-700">{t.skillLevel}/5</strong></span>
+                      )}
+                    </div>
+                  )}
+                  <p className="mt-4 text-xs font-bold text-[#06C755] group-hover:underline">
+                    詳細を見る →
+                  </p>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-10 rounded-xl border border-[#06C755]/20 bg-[#06C755]/5 px-6 py-8 text-center">
+          <p className="text-lg font-bold text-gray-900">コミュニティを運営していますか？</p>
+          <p className="mt-2 text-sm leading-7 text-gray-600">
+            COMIUでコミュニティを管理すると、このページに掲載されて参加者が見つけやすくなります。
+            予約受付・LINEリマインド・参加費管理もまとめて無料で始められます。
+          </p>
+          <Link
+            href="/register"
+            className="mt-5 inline-flex rounded-lg bg-[#06C755] px-6 py-3 text-sm font-bold text-white hover:opacity-90"
+          >
+            無料でコミュニティを登録する
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}
