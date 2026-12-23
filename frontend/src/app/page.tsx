@@ -59,13 +59,13 @@ function excerpt(text: string | null, len = 55): string {
 }
 
 export const metadata: Metadata = {
-  title: '初心者・個人参加に強いサークル検索サイト｜COMIU',
+  title: '東京のインカレ・バドミントン・バスケ・社会人サークル検索｜COMIU',
   description:
-    'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。LINEでかんたんに予約・参加できます。',
+    'インカレサークル・バドミントンサークル・バスケサークル・社会人サークルを東京で探すならCOMIU。初心者歓迎・個人参加OKの団体を一覧で比較。LINEでかんたん予約。',
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: '初心者・個人参加に強いサークル検索サイト｜COMIU',
-    description: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。',
+    title: '東京のインカレ・バドミントン・バスケ・社会人サークル検索｜COMIU',
+    description: 'インカレサークル・バドミントン・バスケ・社会人サークルを東京で探すならCOMIU。初心者歓迎・個人参加OKの団体を比較できます。',
     url: SITE_URL,
     locale: 'ja_JP',
     type: 'website',
