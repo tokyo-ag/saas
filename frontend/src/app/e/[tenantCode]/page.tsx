@@ -379,7 +379,12 @@ export default async function TenantEventsPage({
 
       </div>
 
-      <footer className="mt-8 border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-400 space-y-1">
+      <footer className="mt-8 border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-400 space-y-2">
+        <p>
+          <a href={`/clubs/${tenantCode}/reviews`} className="inline-flex items-center gap-1 font-medium text-gray-500 underline hover:text-gray-700 transition-colors">
+            口コミを見る・書く
+          </a>
+        </p>
         <p>
           <a href={`/clubs/${tenantCode}/tokushouhou`} className="underline hover:text-gray-600 transition-colors">
             特定商取引法に基づく表示
