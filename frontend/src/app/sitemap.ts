@@ -1,7 +1,6 @@
 import type { MetadataRoute } from 'next';
 
 import { SITE_URL, API_URL } from '@/lib/config';
-import { buildCategoryAreaPath } from '@/lib/lpTags';
 
 type SitemapCompetitor = { slug: string; updatedAt: string };
 
@@ -135,15 +134,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const discoveryLocked = process.env.NEXT_PUBLIC_DISCOVERY_LOCKED === 'true';
   const staticPages: MetadataRoute.Sitemap = [
     { url: SITE_URL, changeFrequency: 'daily', priority: 1, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/find`, changeFrequency: 'daily' as const, priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${SITE_URL}/find`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     ...(!discoveryLocked
       ? [
-          { url: `${SITE_URL}/events/meetup`, changeFrequency: 'daily' as const, priority: 0.85, lastModified: STATIC_LAST_MODIFIED },
-          { url: `${SITE_URL}/sports/badminton`, changeFrequency: 'daily' as const, priority: 0.85, lastModified: STATIC_LAST_MODIFIED },
-          { url: `${SITE_URL}/sports/basketball`, changeFrequency: 'daily' as const, priority: 0.85, lastModified: STATIC_LAST_MODIFIED },
-          { url: `${SITE_URL}/sports/futsal`, changeFrequency: 'daily' as const, priority: 0.85, lastModified: STATIC_LAST_MODIFIED },
-          { url: `${SITE_URL}/sports/volleyball`, changeFrequency: 'daily' as const, priority: 0.85, lastModified: STATIC_LAST_MODIFIED },
-          { url: `${SITE_URL}/sports/tabletennis`, changeFrequency: 'daily' as const, priority: 0.85, lastModified: STATIC_LAST_MODIFIED },
+          // 主要3カテゴリーのみ INDEX（futsal/volleyball/tabletennis/events/* は NOINDEX のためsitemap除外）
+          { url: `${SITE_URL}/sports/badminton`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
+          { url: `${SITE_URL}/sports/basketball`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
+          { url: `${SITE_URL}/sports/incircle`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
         ]
       : []),
     { url: `${SITE_URL}/use-cases`, changeFrequency: 'monthly', priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
@@ -237,22 +234,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.75,
   }));
 
-  const categories = Array.from(new Set(officialArticles.map((a) => a.category).filter(Boolean))) as string[];
-  const areas = Array.from(new Set(officialArticles.flatMap((a) => a.areaTags ?? [])));
-  const guideHubPages: MetadataRoute.Sitemap = [
-    ...categories.map((category) => ({
-      url: `${SITE_URL}${buildCategoryAreaPath(category)}`,
-      lastModified: STATIC_LAST_MODIFIED,
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    })),
-    ...areas.map((area) => ({
-      url: `${SITE_URL}/guide/area/${encodeURIComponent(area)}`,
-      lastModified: STATIC_LAST_MODIFIED,
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    })),
-  ];
+  // guide/tag/* と guide/area/* は NOINDEX のためsitemap除外
+  const guideHubPages: MetadataRoute.Sitemap = [];
 
   // 公開済み競合が1件以上の場合のみ /compare 系をsitemapに含める
   const comparePages: MetadataRoute.Sitemap = competitors.length > 0
