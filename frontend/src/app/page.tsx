@@ -2,6 +2,7 @@
 import Link from 'next/link';
 
 import { SITE_URL, API_URL, OFFICIAL_LINE_URL, SUPPORT_EMAIL } from '@/lib/config';
+import { TopSearchBar } from '@/components/TopSearchBar';
 
 export const revalidate = 60;
 
@@ -51,7 +52,7 @@ async function fetchPickupItems(): Promise<PickupItem[]> {
   }
 }
 
-function excerpt(text: string | null, len = 80): string {
+function excerpt(text: string | null, len = 60): string {
   if (!text) return '';
   const clean = text.replace(/\n+/g, ' ').trim();
   return clean.length > len ? clean.slice(0, len) + '…' : clean;
@@ -82,34 +83,57 @@ const MAIN_CATEGORIES = [
   {
     slug: 'badminton',
     label: 'バドミントン',
-    emoji: '🏸',
-    desc: '初心者歓迎・ラケット貸出あり・一人参加OK',
-    color: '#E8F5E9',
-    textColor: '#1B5E20',
+    icon: (
+      <svg viewBox="0 0 40 40" fill="none" className="h-8 w-8" aria-hidden="true">
+        {/* Shuttlecock */}
+        <circle cx="20" cy="14" r="6" stroke="currentColor" strokeWidth="2" fill="none"/>
+        <line x1="20" y1="20" x2="20" y2="34" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+        <line x1="14" y1="8" x2="20" y2="14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+        <line x1="26" y1="8" x2="20" y2="14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+        <line x1="14" y1="20" x2="20" y2="14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+        <line x1="26" y1="20" x2="20" y2="14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+      </svg>
+    ),
   },
   {
     slug: 'basketball',
     label: 'バスケ',
-    emoji: '🏀',
-    desc: '初心者から社会人経験者まで・一人参加OK',
-    color: '#FFF3E0',
-    textColor: '#E65100',
+    icon: (
+      <svg viewBox="0 0 40 40" fill="none" className="h-8 w-8" aria-hidden="true">
+        <circle cx="20" cy="20" r="12" stroke="currentColor" strokeWidth="2" fill="none"/>
+        <path d="M8 20h24" stroke="currentColor" strokeWidth="1.5"/>
+        <path d="M20 8v24" stroke="currentColor" strokeWidth="1.5"/>
+        <path d="M11 11.5a10 10 0 0 1 9 8.5" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+        <path d="M29 11.5a10 10 0 0 0-9 8.5" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+        <path d="M11 28.5a10 10 0 0 0 9-8.5" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+        <path d="M29 28.5a10 10 0 0 1-9-8.5" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+      </svg>
+    ),
   },
   {
     slug: 'incircle',
-    label: 'インカレサークル',
-    emoji: '🎓',
-    desc: '大学の垣根を超えた友達作り・出会い',
-    color: '#E3F2FD',
-    textColor: '#0D47A1',
+    label: 'インカレ',
+    icon: (
+      <svg viewBox="0 0 40 40" fill="none" className="h-8 w-8" aria-hidden="true">
+        {/* Graduation cap */}
+        <path d="M20 10L6 17l14 7 14-7-14-7z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="none"/>
+        <path d="M12 21v7c0 2 3.6 4 8 4s8-2 8-4v-7" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="none"/>
+        <line x1="34" y1="17" x2="34" y2="25" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>
+    ),
   },
   {
     slug: 'shakaijin',
-    label: '社会人サークル',
-    emoji: '💼',
-    desc: '社会人向け・友達作り・趣味でつながる',
-    color: '#F3E5F5',
-    textColor: '#4A148C',
+    label: '社会人',
+    icon: (
+      <svg viewBox="0 0 40 40" fill="none" className="h-8 w-8" aria-hidden="true">
+        {/* Two people */}
+        <circle cx="15" cy="13" r="4" stroke="currentColor" strokeWidth="2" fill="none"/>
+        <path d="M7 32c0-5 3.6-8 8-8s8 3 8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/>
+        <circle cx="27" cy="13" r="3" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+        <path d="M22 32c0-4 2.2-6.5 5-6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none"/>
+      </svg>
+    ),
   },
 ] as const;
 
@@ -193,46 +217,64 @@ export default async function TopPage() {
           <img
             src="/newcomiu/comiu-hero-q85.webp"
             alt="東京のサークルを探そう"
-            className="w-full h-[400px] sm:h-[520px] object-cover object-center"
-            style={{ opacity: 0.88 }}
+            className="w-full h-[460px] sm:h-[560px] object-cover"
+            style={{ objectPosition: 'center 20%', opacity: 0.92 }}
           />
-          {/* Gradient: darkens the right side where Tokyo Tower is, preserves left (woman) */}
-          <div className="absolute inset-0 bg-gradient-to-l from-black/80 via-black/40 to-black/5" />
-          <div className="absolute inset-0 flex items-center justify-end px-6 sm:px-16">
-            <div className="max-w-[280px] sm:max-w-sm text-right text-white">
-              <h1 className="text-3xl sm:text-5xl font-bold leading-tight tracking-tight drop-shadow-lg">
+          {/* Light gradient — only darkens right side where Tokyo Tower is */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background: 'linear-gradient(to left, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.18) 45%, rgba(0,0,0,0) 70%)',
+            }}
+          />
+          {/* Bottom fade for search bar integration */}
+          <div
+            className="absolute inset-x-0 bottom-0 h-32"
+            style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.5), transparent)' }}
+          />
+          {/* Catchcopy — right-aligned, never over woman's face */}
+          <div className="absolute inset-0 flex items-center justify-end pr-6 sm:pr-16">
+            <div className="text-right text-white" style={{ maxWidth: '320px' }}>
+              <h1
+                className="font-bold leading-tight tracking-tight drop-shadow-md"
+                style={{ fontSize: 'clamp(1.5rem, 4vw, 3rem)', lineHeight: 1.3 }}
+              >
                 日常を変える
                 <br />
-                <span className="text-2xl sm:text-[2.6rem] font-semibold">最初の一歩はここから。</span>
+                最初の一歩は
+                <br className="sm:hidden" />
+                ここから。
               </h1>
-              <p className="mt-3 text-sm sm:text-base text-white/75 leading-relaxed drop-shadow">
+              <p
+                className="mt-3 text-white/80 drop-shadow"
+                style={{ fontSize: 'clamp(0.75rem, 2vw, 0.95rem)' }}
+              >
                 初心者・個人参加に強いサークル検索サイト。
               </p>
-              <div className="mt-5 flex gap-3 justify-end">
-                <Link
-                  href="/find"
-                  className="rounded-xl bg-[#06C755] px-6 py-3 text-sm font-bold text-white shadow-lg hover:opacity-90"
-                >
-                  サークルを探す
-                </Link>
-              </div>
             </div>
+          </div>
+        </section>
+
+        {/* Search bar — overlaps hero bottom */}
+        <section className="bg-[#F7F8FA] px-4 pb-2 pt-6 sm:px-6">
+          <div className="mx-auto max-w-2xl">
+            <TopSearchBar />
           </div>
         </section>
 
         {/* Category nav */}
         <section className="mx-auto max-w-5xl px-4 py-10">
-          <h2 className="mb-5 text-center text-sm font-bold tracking-widest text-gray-400 uppercase">カテゴリー</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {MAIN_CATEGORIES.map((cat) => (
               <Link
                 key={cat.slug}
                 href={`/sports/${cat.slug}`}
-                className="group flex flex-col items-center rounded-2xl border border-gray-100 bg-white py-5 px-3 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                className="group flex flex-col items-center gap-2 rounded-2xl border border-gray-100 bg-white py-6 px-4 shadow-sm transition hover:-translate-y-0.5 hover:border-gray-200 hover:shadow-md"
               >
-                <span className="text-3xl">{cat.emoji}</span>
-                <span className="mt-2 text-sm font-bold text-gray-900">{cat.label}</span>
-                <p className="mt-1 text-center text-xs leading-5 text-gray-400">{cat.desc}</p>
+                <span className="text-gray-500 transition group-hover:text-gray-900">
+                  {cat.icon}
+                </span>
+                <span className="text-sm font-bold text-gray-900">{cat.label}</span>
               </Link>
             ))}
           </div>
@@ -248,7 +290,7 @@ export default async function TopPage() {
                   すべて見る →
                 </Link>
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
                   const imgSrc = t.linePictureUrl ?? t.iconUrl;
                   return (
@@ -257,7 +299,7 @@ export default async function TopPage() {
                       href={`/e/${t.code}`}
                       className="group flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:shadow-md"
                     >
-                      {/* 4:5 portrait image area */}
+                      {/* 4:5 portrait */}
                       <div className="relative w-full overflow-hidden" style={{ aspectRatio: '4 / 5' }}>
                         {imgSrc ? (
                           <img
@@ -281,7 +323,7 @@ export default async function TopPage() {
                         <p className="truncate text-sm font-bold text-gray-900">{t.lineDisplayName ?? t.name}</p>
                         {t.description && (
                           <p className="mt-1 line-clamp-2 text-xs leading-5 text-gray-500">
-                            {excerpt(t.description, 60)}
+                            {excerpt(t.description)}
                           </p>
                         )}
                         {t.tenantAttributes.length > 0 && (
@@ -312,44 +354,13 @@ export default async function TopPage() {
           </section>
         )}
 
-        {/* Value props */}
-        <section className="mx-auto max-w-4xl px-5 py-12">
-          <h2 className="mb-8 text-center text-lg font-bold text-gray-900">COMIUで探す3つの理由</h2>
-          <div className="grid gap-6 sm:grid-cols-3">
-            {[
-              {
-                icon: '👤',
-                title: '一人参加OK',
-                desc: '一人参加歓迎のコミュニティのみ掲載。友達がいなくても安心して参加できます。',
-              },
-              {
-                icon: '📊',
-                title: '参加者データで比較',
-                desc: '実際の参加者による一人参加率・競技レベルデータで、自分に合ったサークルを選べます。',
-              },
-              {
-                icon: '📱',
-                title: 'LINEで予約完結',
-                desc: 'アプリ不要。LINEから直接予約・確認・リマインドを受け取れます。',
-              },
-            ].map((item) => (
-              <div key={item.title} className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-                <span className="text-2xl">{item.icon}</span>
-                <p className="mt-3 font-bold text-gray-900">{item.title}</p>
-                <p className="mt-2 text-sm leading-6 text-gray-500">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* Organizer CTA */}
         <section className="border-t border-gray-100 bg-white">
           <div className="mx-auto max-w-2xl px-5 py-12 text-center">
-            <p className="text-xs font-bold tracking-widest text-[#06C755] uppercase">FOR ORGANIZERS</p>
+            <p className="text-xs font-bold tracking-widest text-gray-400 uppercase">FOR ORGANIZERS</p>
             <h2 className="mt-3 text-xl font-bold text-gray-900">サークルを運営していますか？</h2>
             <p className="mt-3 text-sm leading-7 text-gray-500">
               COMIUに無料登録すると、このポータルに掲載されて参加者が見つけやすくなります。
-              予約受付・LINEリマインド・参加費管理もまとめて管理できます。
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <Link
