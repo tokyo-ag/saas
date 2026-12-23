@@ -42,6 +42,7 @@ export async function generateMetadata({
     description,
     alternates: { canonical: url },
     openGraph: { title: `${title} | COMIU`, description, url, type: 'website', locale: 'ja_JP' },
+    robots: { index: false, follow: true },
   };
 }
 

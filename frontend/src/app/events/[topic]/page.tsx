@@ -84,6 +84,8 @@ export async function generateMetadata({
     title: meta.title,
     description: meta.description,
     alternates: { canonical: `${SITE_URL}/events/${meta.slug}` },
+    // /events/* はカテゴリーページに統合予定のため NOINDEX
+    robots: { index: false, follow: true },
     openGraph: {
       title: `${meta.title} | COMIU`,
       description: meta.description,

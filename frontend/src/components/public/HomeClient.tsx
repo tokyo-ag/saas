@@ -16,12 +16,10 @@ type HomeClientProps = {
 };
 
 const DISCOVERY_LINKS = [
-  { href: '/events/meetup', label: '交流会' },
   { href: '/sports/badminton', label: 'バドミントン' },
-  { href: '/sports/futsal', label: 'フットサル' },
   { href: '/sports/basketball', label: 'バスケ' },
-  { href: '/sports/volleyball', label: 'バレー' },
-  { href: '/sports/tabletennis', label: '卓球' },
+  { href: '/sports/incircle', label: 'インカレサークル' },
+  { href: '/find', label: 'すべて' },
 ];
 
 const CATEGORY_SEARCH_TERMS: Record<string, string[]> = {

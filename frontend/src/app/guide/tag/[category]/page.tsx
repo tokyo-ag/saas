@@ -18,7 +18,8 @@ export async function generateMetadata({
   const category = decodeURIComponent(raw);
   const area = rawArea ? decodeURIComponent(rawArea) : '';
   if (ACTIVITY_TAG_EVENT_CATEGORY[category]) return {};
-  return buildHubMetadata(category, area);
+  const base = await buildHubMetadata(category, area);
+  return { ...base, robots: { index: false, follow: true } };
 }
 
 export default async function GuideCategoryHubPage({

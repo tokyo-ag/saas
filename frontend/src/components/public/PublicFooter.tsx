@@ -4,14 +4,12 @@ import { OFFICIAL_LINE_URL, SUPPORT_EMAIL } from '@/lib/config';
 
 const groups = [
   {
-    title: 'イベントを探す',
+    title: 'サークルを探す',
     links: [
-      { label: '交流会', href: '/events/meetup' },
       { label: 'バドミントン', href: '/sports/badminton' },
-      { label: 'フットサル', href: '/sports/futsal' },
       { label: 'バスケ', href: '/sports/basketball' },
-      { label: 'バレー', href: '/sports/volleyball' },
-      { label: '卓球', href: '/sports/tabletennis' },
+      { label: 'インカレサークル', href: '/sports/incircle' },
+      { label: 'すべてのサークル', href: '/find' },
     ],
   },
   {
@@ -44,7 +42,7 @@ export default function PublicFooter() {
               COMIU
             </Link>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-gray-500">
-              東京の20代向けサークル・交流イベントを探して、LINEでかんたんに参加予約できるサービスです。
+              東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。
             </p>
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
