@@ -144,7 +144,7 @@ export async function generateMetadata({
   const meta = CATEGORY_META[category];
   if (!meta) return {};
 
-  if (!meta.index) {
+  if (!meta.portalCategory) {
     return {
       title: meta.title,
       robots: { index: false, follow: true },
@@ -186,8 +186,8 @@ export default async function SportsCategoryPage({
 
   const allTenants = await fetchPortalTenants();
 
-  // For non-primary categories, show a minimal redirect page
-  if (!meta.index) {
+  // Show minimal page only for legacy categories with no portalCategory
+  if (!meta.portalCategory) {
     return (
       <main className="min-h-screen bg-[#F7F8FA]">
         <header className="border-b border-gray-200 bg-white">
@@ -252,6 +252,7 @@ export default async function SportsCategoryPage({
               <Link href="/sports/badminton" className={`hover:text-gray-900 ${category === 'badminton' ? 'text-gray-900' : ''}`}>バドミントン</Link>
               <Link href="/sports/basketball" className={`hover:text-gray-900 ${category === 'basketball' ? 'text-gray-900' : ''}`}>バスケ</Link>
               <Link href="/sports/incircle" className={`hover:text-gray-900 ${category === 'incircle' ? 'text-gray-900' : ''}`}>インカレ</Link>
+              <Link href="/sports/shakaijin" className={`hidden lg:inline hover:text-gray-900 ${category === 'shakaijin' ? 'text-gray-900' : ''}`}>社会人</Link>
               <Link
                 href="/register"
                 className="rounded-lg bg-[#06C755] px-4 py-2 text-sm font-bold text-white hover:opacity-90"
@@ -397,7 +398,7 @@ export default async function SportsCategoryPage({
 
           {/* Category nav */}
           <div className="mt-8 flex flex-wrap justify-center gap-3 text-sm">
-            {(['badminton', 'basketball', 'incircle'] as const)
+            {(['badminton', 'basketball', 'incircle', 'shakaijin'] as const)
               .filter((c) => c !== category)
               .map((c) => (
                 <Link key={c} href={`/sports/${c}`} className="rounded-full border border-gray-200 bg-white px-4 py-2 font-medium text-gray-600 hover:border-[#06C755] hover:text-[#06C755]">
