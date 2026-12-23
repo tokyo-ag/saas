@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { API_URL, SITE_URL } from '@/lib/config';
@@ -78,8 +78,8 @@ export async function generateMetadata({
   const isFiltered = !!(cat || tag);
 
   const title = cat
-    ? `${cat}のコミュニティを探す | COMIU`
-    : 'コミュニティを探す | COMIU';
+    ? `${cat}のコミュニティを探す`
+    : 'コミュニティを探す';
 
   const description =
     'COMIUに掲載されているスポーツ・インカレサークルを探せます。バドミントン・バスケ・インカレサークルなど、一人参加歓迎のコミュニティを比較できます。';
