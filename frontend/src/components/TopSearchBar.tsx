@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 const CATEGORIES = [
-  { label: 'バドミントン', value: 'バドミントン' },
-  { label: 'バスケ', value: 'バスケ' },
-  { label: 'インカレ', value: 'インカレサークル' },
-  { label: '社会人', value: '社会人サークル' },
+  { label: 'インカレ', slug: 'inkare' },
+  { label: 'バドミントン', slug: 'badminton' },
+  { label: 'バスケ', slug: 'basket' },
+  { label: '社会人', slug: 'shakaijin' },
 ] as const;
 
 export function TopSearchBar() {
@@ -14,12 +14,10 @@ export function TopSearchBar() {
   const router = useRouter();
 
   const go = (c: string) => {
-    const params = new URLSearchParams();
-    if (c) params.set('cat', c);
-    router.push(`/find${params.toString() ? '?' + params.toString() : ''}`);
+    router.push(c ? `/find/${c}` : '/find');
   };
 
-  const toggle = (v: string) => setCat((prev) => (prev === v ? '' : v));
+  const toggle = (slug: string) => setCat((prev) => (prev === slug ? '' : slug));
 
   return (
     <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/6 backdrop-blur-md">
@@ -30,11 +28,11 @@ export function TopSearchBar() {
         <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((c) => (
             <button
-              key={c.value}
+              key={c.slug}
               type="button"
-              onClick={() => toggle(c.value)}
+              onClick={() => toggle(c.slug)}
               className={`rounded-full px-4 py-2 text-sm font-bold transition-all ${
-                cat === c.value
+                cat === c.slug
                   ? 'bg-[#06C755] text-white shadow-sm shadow-[#06C755]/30'
                   : 'border border-white/15 text-white/70 hover:border-white/30 hover:text-white'
               }`}
@@ -49,7 +47,7 @@ export function TopSearchBar() {
         onClick={() => go(cat)}
         className="flex w-full items-center justify-between bg-[#06C755] px-5 py-4 text-sm font-bold text-white transition hover:bg-[#05b34a]"
       >
-        <span>{cat ? `${cat}のサークルを探す` : 'すべてのサークルを見る'}</span>
+        <span>{cat ? `${CATEGORIES.find(c => c.slug === cat)?.label ?? cat}のサークルを探す` : 'すべてのサークルを見る'}</span>
         <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden="true">
           <path d="M4 10h12M11 5l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
         </svg>

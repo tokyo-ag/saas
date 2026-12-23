@@ -114,6 +114,17 @@ export async function generateMetadata({
   };
 }
 
+function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteUrl: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: meta.h1,
+    description: meta.description,
+    url: `${siteUrl}/find/${meta.slug}`,
+    numberOfItems: count,
+  };
+}
+
 function excerpt(text: string | null, len = 120): string {
   if (!text) return '';
   const clean = text.replace(/\n+/g, ' ').trim();
@@ -133,7 +144,14 @@ export default async function CategoryPage({
   const allTenants = await fetchPortalTenants();
   const tenants = allTenants.filter((t) => t.portalCategory === portalCategory);
 
+  const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL);
+
   return (
+    <>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+    />
     <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
       {/* Header */}
       <header className="border-b border-gray-200 bg-white">
@@ -276,5 +294,6 @@ export default async function CategoryPage({
         </div>
       </section>
     </main>
+    </>
   );
 }
