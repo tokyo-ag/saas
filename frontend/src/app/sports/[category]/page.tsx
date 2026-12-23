@@ -144,7 +144,7 @@ export async function generateMetadata({
   const meta = CATEGORY_META[category];
   if (!meta) return {};
 
-  if (!meta.portalCategory) {
+  if (!meta.index) {
     return {
       title: meta.title,
       robots: { index: false, follow: true },
