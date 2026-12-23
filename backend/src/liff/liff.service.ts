@@ -8,7 +8,7 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineMessagingService } from '../line-messaging/line-messaging.service';
@@ -42,6 +42,8 @@ function hasCustomAnswer(value: string | string[] | undefined): boolean {
 
 export class SubmitReviewDto {
   @IsString() @MaxLength(2000) content!: string;
+  @IsOptional() @IsIn(['solo', 'with_friends']) soloParticipation?: 'solo' | 'with_friends';
+  @IsOptional() @IsInt() @Min(1) @Max(5) skillLevel?: number;
 }
 
 export class SendMessageDto {
@@ -476,6 +478,24 @@ export class LiffService {
       );
     }
 
+    // 一人参加率・競技レベルは実際の参加者のみ記録する
+    let verifiedSoloParticipation: string | null = null;
+    let verifiedSkillLevel: number | null = null;
+    if (dto.soloParticipation || dto.skillLevel != null) {
+      const hasReservation = await this.prisma.reservation.findFirst({
+        where: {
+          tenantId,
+          memberId: member.id,
+          status: ReservationStatus.reserved,
+        },
+        select: { id: true },
+      });
+      if (hasReservation) {
+        if (dto.soloParticipation) verifiedSoloParticipation = dto.soloParticipation;
+        if (dto.skillLevel != null) verifiedSkillLevel = dto.skillLevel;
+      }
+    }
+
     try {
       return await this.prisma.tenantReview.create({
         data: {
@@ -483,6 +503,8 @@ export class LiffService {
           memberId: member.id,
           content,
           isPublished: true,
+          soloParticipation: verifiedSoloParticipation,
+          skillLevel: verifiedSkillLevel,
         },
       });
     } catch (error) {

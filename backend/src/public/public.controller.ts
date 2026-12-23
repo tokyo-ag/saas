@@ -1232,11 +1232,44 @@ export class PublicController {
         typeTags: true,
         activityTags: true,
         tenantAttributes: true,
+        portalCategory: true,
+        tenantAreaTags: true,
         plan: true,
       },
       orderBy: { updatedAt: 'desc' },
     });
     return tenants;
+  }
+
+  @Get('tenants/:tenantCode/portal-stats')
+  async getPortalStats(@Param('tenantCode') tenantCode: string) {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: this.tenantByCodeOrSlug(tenantCode),
+      select: { id: true, portalCategory: true },
+    });
+    if (!tenant) throw new NotFoundException('団体が見つかりません');
+
+    const reviews = await this.prisma.tenantReview.findMany({
+      where: { tenantId: tenant.id, isPublished: true },
+      select: { soloParticipation: true, skillLevel: true },
+    });
+
+    const soloAnswers = reviews.filter((r) => r.soloParticipation);
+    const soloCount = soloAnswers.length;
+    const soloAloneCount = soloAnswers.filter((r) => r.soloParticipation === 'solo').length;
+    const soloParticipationRate = soloCount > 0 ? Math.round((soloAloneCount / soloCount) * 100) : null;
+
+    const skillAnswers = reviews.filter((r) => r.skillLevel != null).map((r) => r.skillLevel!);
+    const skillLevel = skillAnswers.length > 0
+      ? Math.round((skillAnswers.reduce((a, b) => a + b, 0) / skillAnswers.length) * 10) / 10
+      : null;
+
+    return {
+      soloParticipationRate,
+      soloCount,
+      skillLevel,
+      skillLevelCount: skillAnswers.length,
+    };
   }
 
   @Get('pickup-items')

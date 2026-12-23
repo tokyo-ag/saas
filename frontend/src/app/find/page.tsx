@@ -7,7 +7,7 @@ export const revalidate = 60;
 
 type PortalTenant = {
   id: string;
-  code: string;
+  code: string | null;
   name: string;
   lineDisplayName: string | null;
   linePictureUrl: string | null;
@@ -17,6 +17,8 @@ type PortalTenant = {
   tenantAttributes: string[];
   typeTags: string[];
   tags: string[];
+  portalCategory: string | null;
+  tenantAreaTags: string[];
   plan: string;
 };
 
@@ -52,44 +54,70 @@ async function fetchPickupItems(): Promise<PickupTenantItem[]> {
   }
 }
 
-export const metadata: Metadata = {
-  title: 'コミュニティを探す',
-  description:
-    '専門学校生・短大生・通信大学生・社会人でも参加できるスポーツ・交流コミュニティを探せます。大学のサークルがなくても大丈夫。COMIUで運営されているオープンなコミュニティ一覧です。',
-  alternates: { canonical: `${SITE_URL}/find` },
-  openGraph: {
-    title: 'コミュニティを探す | COMIU',
-    description:
-      '専門学校生・短大生・通信大学生・社会人でも参加できるスポーツ・交流コミュニティを探せます。',
-    url: `${SITE_URL}/find`,
-    type: 'website',
-    locale: 'ja_JP',
-  },
+const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル'] as const;
+
+// カテゴリー別の検索タグ
+const SEARCH_TAGS_BY_CATEGORY: Record<string, string[]> = {
+  'バドミントン': ['初心者歓迎', 'ラケット貸出あり', '個人参加型'],
+  'バスケ': ['初心者歓迎', '個人参加型'],
+  'インカレサークル': ['個人参加型'],
 };
 
-function excerpt(text: string | null, len = 80): string {
+function excerpt(text: string | null, len = 100): string {
   if (!text) return '';
   const clean = text.replace(/\n+/g, ' ').trim();
   return clean.length > len ? clean.slice(0, len) + '…' : clean;
 }
 
-const SPORT_FILTERS = ['バドミントン', 'フットサル', 'バスケ', 'バレー', '交流会', '卓球'] as const;
-const ATTRIBUTE_FILTERS = ['インカレ', '社会人向け', '初心者歓迎', '1人参加OK'] as const;
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ cat?: string; tag?: string }>;
+}): Promise<Metadata> {
+  const { cat, tag } = await searchParams;
+  const isFiltered = !!(cat || tag);
+
+  const title = cat
+    ? `${cat}のコミュニティを探す | COMIU`
+    : 'コミュニティを探す | COMIU';
+
+  const description =
+    'COMIUに掲載されているスポーツ・インカレサークルを探せます。バドミントン・バスケ・インカレサークルなど、一人参加歓迎のコミュニティを比較できます。';
+
+  return {
+    title,
+    description,
+    alternates: { canonical: `${SITE_URL}/find` },
+    openGraph: {
+      title,
+      description,
+      url: `${SITE_URL}/find`,
+      type: 'website',
+      locale: 'ja_JP',
+    },
+    // 絞り込み結果ページはNOINDEX
+    ...(isFiltered && { robots: { index: false, follow: true } }),
+  };
+}
 
 export default async function FindPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sport?: string; attr?: string }>;
+  searchParams: Promise<{ cat?: string; tag?: string }>;
 }) {
-  const { sport, attr } = await searchParams;
+  const { cat, tag } = await searchParams;
   const [allTenants, pickupItems] = await Promise.all([
     fetchPortalTenants(),
     fetchPickupItems(),
   ]);
 
+  const activeCat = (PORTAL_CATEGORIES as readonly string[]).includes(cat ?? '') ? cat! : null;
+  const availableTags = activeCat ? (SEARCH_TAGS_BY_CATEGORY[activeCat] ?? []) : [];
+  const activeTag = availableTags.includes(tag ?? '') ? tag! : null;
+
   const filtered = allTenants.filter((t) => {
-    if (sport && !t.activityTags.includes(sport)) return false;
-    if (attr && !t.tenantAttributes.includes(attr)) return false;
+    if (activeCat && t.portalCategory !== activeCat) return false;
+    if (activeTag && !t.tenantAttributes.includes(activeTag)) return false;
     return true;
   });
 
@@ -102,9 +130,6 @@ export default async function FindPage({
   const pickupTenants = pickupItems
     .filter((p) => p.itemType === 'tenant' && p.tenant)
     .map((p) => p.tenant!);
-
-  const activeSport = sport ?? null;
-  const activeAttr = attr ?? null;
 
   return (
     <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
@@ -132,57 +157,59 @@ export default async function FindPage({
         <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
           <p className="text-sm font-bold text-[#06C755]">COMIU FIND</p>
           <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">
-            あなたに合うコミュニティを探す
+            コミュニティを探す・比較する
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-500">
-            大学のサークルがなくても大丈夫。専門学校生・短大生・通信大学生・社会人でも参加できる、
-            オープンなスポーツ・交流コミュニティを掲載しています。
+            バドミントン・バスケ・インカレサークルなど、一人参加歓迎のオープンなコミュニティを掲載。
+            実際の参加者データで比較できます。
           </p>
 
-          {/* Sport filter */}
+          {/* Category filter */}
           <div className="mt-6">
-            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">種目</p>
+            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">カテゴリー</p>
             <div className="flex flex-wrap gap-2 text-sm">
               <Link
                 href="/find"
-                className={`rounded-full px-4 py-1.5 font-medium transition ${!activeSport ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
+                className={`rounded-full px-4 py-1.5 font-medium transition ${!activeCat ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
               >
                 すべて
               </Link>
-              {SPORT_FILTERS.map((tag) => (
+              {PORTAL_CATEGORIES.map((c) => (
                 <Link
-                  key={tag}
-                  href={`/find?sport=${encodeURIComponent(tag)}${activeAttr ? `&attr=${encodeURIComponent(activeAttr)}` : ''}`}
-                  className={`rounded-full px-4 py-1.5 font-medium transition ${activeSport === tag ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
+                  key={c}
+                  href={activeCat === c ? '/find' : `/find?cat=${encodeURIComponent(c)}`}
+                  className={`rounded-full px-4 py-1.5 font-medium transition ${activeCat === c ? 'bg-[#06C755] text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'}`}
                 >
-                  {tag}
+                  {c}
                 </Link>
               ))}
             </div>
           </div>
 
-          {/* Attribute filter */}
-          <div className="mt-4">
-            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">対象</p>
-            <div className="flex flex-wrap gap-2 text-sm">
-              {ATTRIBUTE_FILTERS.map((tag) => (
-                <Link
-                  key={tag}
-                  href={activeAttr === tag
-                    ? (activeSport ? `/find?sport=${encodeURIComponent(activeSport)}` : '/find')
-                    : `/find?${activeSport ? `sport=${encodeURIComponent(activeSport)}&` : ''}attr=${encodeURIComponent(tag)}`}
-                  className={`rounded-full px-4 py-1.5 font-medium transition ${activeAttr === tag ? 'bg-gray-800 text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-800'}`}
-                >
-                  {tag}
-                </Link>
-              ))}
+          {/* Search tag filter (shown only when category is selected) */}
+          {activeCat && availableTags.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">絞り込み</p>
+              <div className="flex flex-wrap gap-2 text-sm">
+                {availableTags.map((t) => (
+                  <Link
+                    key={t}
+                    href={activeTag === t
+                      ? `/find?cat=${encodeURIComponent(activeCat)}`
+                      : `/find?cat=${encodeURIComponent(activeCat)}&tag=${encodeURIComponent(t)}`}
+                    className={`rounded-full px-4 py-1.5 font-medium transition ${activeTag === t ? 'bg-gray-800 text-white' : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-800'}`}
+                  >
+                    {t}
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
 
       {/* Pickup */}
-      {pickupTenants.length > 0 && !activeSport && !activeAttr && (
+      {pickupTenants.length > 0 && !activeCat && !activeTag && (
         <section className="border-b border-gray-200 bg-white">
           <div className="mx-auto max-w-6xl px-5 py-6">
             <p className="text-xs font-bold text-[#06C755] uppercase tracking-wide">PICKUP</p>
@@ -215,8 +242,8 @@ export default async function FindPage({
       <section className="mx-auto max-w-6xl px-5 py-8">
         <p className="mb-4 text-sm text-gray-400">
           {filtered.length}件のコミュニティ
-          {activeSport ? ` ／ ${activeSport}` : ''}
-          {activeAttr ? ` ／ ${activeAttr}` : ''}
+          {activeCat ? ` ／ ${activeCat}` : ''}
+          {activeTag ? ` ／ ${activeTag}` : ''}
         </p>
 
         {filtered.length === 0 ? (
@@ -249,9 +276,10 @@ export default async function FindPage({
                     )}
                     <div className="min-w-0">
                       <p className="truncate font-bold text-gray-900">{t.lineDisplayName ?? t.name}</p>
-                      {t.activityTags.length > 0 && (
-                        <p className="mt-0.5 truncate text-xs text-gray-400">{t.activityTags.join(' · ')}</p>
-                      )}
+                      {/* カテゴリーを主として表示、なければactivityTags */}
+                      <p className="mt-0.5 truncate text-xs text-gray-400">
+                        {t.portalCategory ?? t.activityTags.slice(0, 2).join(' · ')}
+                      </p>
                     </div>
                   </div>
                   {t.description && (
@@ -259,11 +287,22 @@ export default async function FindPage({
                       {excerpt(t.description, 120)}
                     </p>
                   )}
+                  {/* 主催者設定タグ */}
                   {t.tenantAttributes.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1">
                       {t.tenantAttributes.slice(0, 3).map((a) => (
-                        <span key={a} className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-500">
+                        <span key={a} className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600">
                           {a}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {/* 活動地域 */}
+                  {t.tenantAreaTags.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {t.tenantAreaTags.slice(0, 2).map((a) => (
+                        <span key={a} className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-500">
+                          📍 {a}
                         </span>
                       ))}
                     </div>

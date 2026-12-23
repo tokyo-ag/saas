@@ -24,16 +24,20 @@ function isLineAuthErrorMessage(message: string): boolean {
   );
 }
 
+const SPORTS_CATEGORIES = ["バドミントン", "バスケ"] as const;
+
 export function TenantReviewComposer({
   tenantId,
   liffId,
   accentColor,
   mode = "public",
+  portalCategory,
 }: {
   tenantId: string;
   liffId?: string | null;
   accentColor: string;
   mode?: "public" | "liff";
+  portalCategory?: string | null;
 }) {
   const solidAccentColor = isLightHexColor(accentColor)
     ? "#111827"
@@ -46,8 +50,11 @@ export function TenantReviewComposer({
     mode === "liff" ? "loading" : "start",
   );
   const [content, setContent] = useState("");
+  const [soloParticipation, setSoloParticipation] = useState<"solo" | "with_friends" | null>(null);
+  const [skillLevel, setSkillLevel] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const isSports = SPORTS_CATEGORIES.includes(portalCategory as typeof SPORTS_CATEGORIES[number]);
 
   function openLiffReviewPage() {
     const path = `/liff/${encodeURIComponent(tenantId)}/reviews`;
@@ -146,7 +153,10 @@ export function TenantReviewComposer({
     setSaving(true);
     try {
       syncLiffApiToken();
-      await api.liff.submitTenantReview(tenantId, trimmed);
+      await api.liff.submitTenantReview(tenantId, trimmed, {
+        ...(soloParticipation ? { soloParticipation } : {}),
+        ...(isSports && skillLevel != null ? { skillLevel } : {}),
+      });
       setContent("");
       setStage("submitted");
     } catch (err: unknown) {
@@ -231,6 +241,47 @@ export function TenantReviewComposer({
           className="w-full resize-none rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2"
           style={{ "--tw-ring-color": solidAccentColor } as React.CSSProperties}
         />
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-gray-700">参加スタイル（任意）</p>
+          <div className="flex gap-3">
+            {(["solo", "with_friends"] as const).map((v) => (
+              <label key={v} className="flex cursor-pointer items-center gap-1.5 text-xs text-gray-700">
+                <input
+                  type="radio"
+                  name="soloParticipation"
+                  value={v}
+                  checked={soloParticipation === v}
+                  onChange={() => setSoloParticipation(v)}
+                  className="accent-current"
+                  style={{ accentColor: solidAccentColor }}
+                />
+                {v === "solo" ? "一人で参加" : "友達と参加"}
+              </label>
+            ))}
+          </div>
+        </div>
+        {isSports && (
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-gray-700">競技レベル（任意）</p>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setSkillLevel(skillLevel === n ? null : n)}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold transition ${
+                    skillLevel === n ? "text-white" : "border-gray-300 text-gray-500 hover:border-gray-400"
+                  }`}
+                  style={skillLevel === n ? { backgroundColor: solidAccentColor, borderColor: solidAccentColor } : {}}
+                  title={["未経験者中心", "初心者向け", "中級者向け", "上級者向け", "競技者向け"][n - 1]}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[10px] text-gray-400">1=未経験者中心 ／ 5=競技者向け</p>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-gray-500">
             {content.length}/300

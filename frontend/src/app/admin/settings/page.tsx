@@ -18,6 +18,16 @@ const tabs = [
 const TENANT_TYPE_TAGS = ['インカレサークル', '学生団体', 'イベント団体', '社会人サークル'] as const;
 const TENANT_ACTIVITY_TAGS = ['交流会', 'バドミントン', 'フットサル', 'バスケ', 'バレー', '卓球'] as const;
 
+const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル'] as const;
+
+// カテゴリー別に使えるタグを制限
+const PORTAL_SEARCH_TAGS_BY_CATEGORY: Record<string, string[]> = {
+  'バドミントン': ['初心者歓迎', 'ラケット貸出あり', '個人参加型'],
+  'バスケ': ['初心者歓迎', '個人参加型'],
+  'インカレサークル': ['個人参加型'],
+};
+const ALL_PORTAL_SEARCH_TAGS = ['初心者歓迎', 'ラケット貸出あり', '個人参加型'] as const;
+
 function filterKnownTags(tags: string[] | undefined, allowedTags: readonly string[]) {
   return (tags ?? []).filter((tag) => allowedTags.includes(tag));
 }
@@ -59,13 +69,16 @@ async function getCroppedDataUrl(imageSrc: string, pixelCrop: Area): Promise<str
 
 export default function SettingsPage() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [form, setForm] = useState<Pick<TenantInput, 'name' | 'description' | 'iconUrl' | 'tags' | 'typeTags' | 'activityTags'>>({
+  const [form, setForm] = useState<Pick<TenantInput, 'name' | 'description' | 'iconUrl' | 'tags' | 'typeTags' | 'activityTags' | 'tenantAttributes' | 'portalCategory' | 'tenantAreaTags'>>({
     name: '',
     description: '',
     iconUrl: '',
     tags: [],
     typeTags: [],
     activityTags: [],
+    tenantAttributes: [],
+    portalCategory: null,
+    tenantAreaTags: [],
   });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -137,6 +150,9 @@ export default function SettingsPage() {
         tags: filterKnownTags(tenantData.tags, TENANT_ACTIVITY_TAGS),
         typeTags: filterKnownTags(tenantData.typeTags, TENANT_TYPE_TAGS),
         activityTags: filterKnownTags(tenantData.activityTags ?? tenantData.tags, TENANT_ACTIVITY_TAGS),
+        tenantAttributes: filterKnownTags(tenantData.tenantAttributes, ALL_PORTAL_SEARCH_TAGS),
+        portalCategory: tenantData.portalCategory ?? null,
+        tenantAreaTags: tenantData.tenantAreaTags ?? [],
       });
     }).catch((err: any) => {
       setError(err?.message ?? '読み込みに失敗しました');
@@ -166,6 +182,9 @@ export default function SettingsPage() {
         typeTags: form.typeTags ?? [],
         activityTags: form.activityTags ?? [],
         tags: form.activityTags ?? [],
+        tenantAttributes: form.tenantAttributes ?? [],
+        portalCategory: form.portalCategory ?? null,
+        tenantAreaTags: form.tenantAreaTags ?? [],
       });
       setTenant(updated);
       setSaved(true);
@@ -361,6 +380,77 @@ export default function SettingsPage() {
                   })}
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* ポータル設定 */}
+          <div>
+            <div className="mb-2">
+              <label className="block text-sm font-medium text-gray-700">ポータル掲載設定</label>
+              <p className="mt-1 text-xs text-gray-500">COMIUポータルでの検索・掲載に使用します。</p>
+            </div>
+            <div className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
+              <div>
+                <p className="mb-2 text-xs font-bold text-gray-500">メインカテゴリー（1つ選択）</p>
+                <div className="flex flex-wrap gap-2">
+                  {PORTAL_CATEGORIES.map((cat) => {
+                    const selected = form.portalCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setForm((prev) => ({
+                          ...prev,
+                          portalCategory: selected ? null : cat,
+                          tenantAttributes: (prev.tenantAttributes ?? []).filter((t) =>
+                            (PORTAL_SEARCH_TAGS_BY_CATEGORY[selected ? '' : cat] ?? []).includes(t)
+                          ),
+                        }))}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                          selected
+                            ? 'border-blue-500 bg-blue-500 text-white'
+                            : 'border-gray-200 bg-white text-gray-600 hover:border-blue-400/60'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {form.portalCategory && (
+                <div>
+                  <p className="mb-2 text-xs font-bold text-gray-500">検索タグ（複数選択可）</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(PORTAL_SEARCH_TAGS_BY_CATEGORY[form.portalCategory] ?? []).map((tag) => {
+                      const selected = (form.tenantAttributes ?? []).includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setForm((prev) => {
+                            const attrs = prev.tenantAttributes ?? [];
+                            return {
+                              ...prev,
+                              tenantAttributes: attrs.includes(tag)
+                                ? attrs.filter((t) => t !== tag)
+                                : [...attrs, tag],
+                            };
+                          })}
+                          className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                            selected
+                              ? 'border-blue-500 bg-blue-500 text-white'
+                              : 'border-gray-200 bg-white text-gray-600 hover:border-blue-400/60'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

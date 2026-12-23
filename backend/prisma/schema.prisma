@@ -108,8 +108,12 @@ model Tenant {
   portalListed     Boolean  @default(false) @map("portal_listed")
   // プランに関わらずインデックスを許可する明示的例外（COMIUプラットフォーム自身など）
   indexExempt      Boolean  @default(false) @map("index_exempt")
-  // 団体属性（インカレ・社会人向け等）複数選択
+  // 団体属性（ポータル検索タグ: 初心者歓迎・ラケット貸出あり・個人参加型）複数選択
   tenantAttributes String[] @default([]) @map("tenant_attributes")
+  // ポータルメインカテゴリー（1団体1カテゴリー: バドミントン / バスケ / インカレサークル）
+  portalCategory   String?  @db.VarChar(50) @map("portal_category")
+  // 団体レベルの活動地域タグ（イベント・ブログの area_tags とは独立）
+  tenantAreaTags   String[] @default([]) @map("tenant_area_tags")
 
   events              Event[]
   members             Member[]
@@ -535,13 +539,17 @@ model EventLike {
 // 特定のイベントに紐づかない、団体全体への口コミ。公開サイトの「口コミ」セクションから
 // LINE認証だけで投稿できる（予約・参加の有無を問わない）。メンバー1人につき1件。
 model TenantReview {
-  id          String   @id @default(uuid())
-  tenantId    String   @map("tenant_id")
-  memberId    String   @map("member_id")
-  content     String   @db.Text
-  isPublished Boolean  @default(true) @map("is_published")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id                String   @id @default(uuid())
+  tenantId          String   @map("tenant_id")
+  memberId          String   @map("member_id")
+  content           String   @db.Text
+  isPublished       Boolean  @default(true) @map("is_published")
+  // 一人参加率データ: 'solo' | 'with_friends'（予約実績のある参加者のみ記録）
+  soloParticipation String?  @db.VarChar(10) @map("solo_participation")
+  // 競技レベル評価: 1(未経験者中心)〜5(上級者中心)（バドミントン・バスケのみ）
+  skillLevel        Int?     @map("skill_level")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)

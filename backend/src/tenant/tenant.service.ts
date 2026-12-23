@@ -37,6 +37,8 @@ const TENANT_ACTIVITY_TAGS = [
   'バレー',
   '卓球',
 ];
+const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル'] as const;
+const PORTAL_SEARCH_TAGS = ['初心者歓迎', 'ラケット貸出あり', '個人参加型'] as const;
 
 function normalizeAllowedTags(
   tags: string[] | undefined,
@@ -113,6 +115,9 @@ export class UpdateTenantDto {
   @IsOptional() @IsArray() @IsString({ each: true }) tags?: string[];
   @IsOptional() @IsArray() @IsString({ each: true }) typeTags?: string[];
   @IsOptional() @IsArray() @IsString({ each: true }) activityTags?: string[];
+  @IsOptional() @IsString() portalCategory?: string;
+  @IsOptional() @IsArray() @IsString({ each: true }) tenantAttributes?: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) tenantAreaTags?: string[];
   @IsOptional() @IsString() lineChannelId?: string;
   @IsOptional() @IsString() lineChannelSecret?: string;
   @IsOptional() @IsString() lineChannelAccessToken?: string;
@@ -413,6 +418,18 @@ export class TenantService {
       dto.tags !== undefined
         ? normalizeAllowedTags(dto.tags, TENANT_ACTIVITY_TAGS, 20)
         : undefined;
+    const tenantAttributes =
+      dto.tenantAttributes !== undefined
+        ? normalizeAllowedTags(dto.tenantAttributes, [...PORTAL_SEARCH_TAGS], 5)
+        : undefined;
+    const tenantAreaTags =
+      dto.tenantAreaTags !== undefined ? dto.tenantAreaTags.slice(0, 10) : undefined;
+    const portalCategory =
+      dto.portalCategory !== undefined
+        ? (PORTAL_CATEGORIES.includes(dto.portalCategory as typeof PORTAL_CATEGORIES[number])
+            ? dto.portalCategory
+            : null)
+        : undefined;
 
     const updated = await this.prisma.tenant.update({
       where: { id: tenantId },
@@ -434,6 +451,9 @@ export class TenantService {
         ...(legacyTags !== undefined && { tags: legacyTags }),
         ...(typeTags !== undefined && { typeTags }),
         ...(activityTags !== undefined && { activityTags, tags: activityTags }),
+        ...(tenantAttributes !== undefined && { tenantAttributes }),
+        ...(tenantAreaTags !== undefined && { tenantAreaTags }),
+        ...(portalCategory !== undefined && { portalCategory }),
         ...(dto.lineChannelId !== undefined && {
           lineChannelId: dto.lineChannelId.trim() || null,
         }),

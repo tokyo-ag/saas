@@ -220,10 +220,10 @@ export const api = {
     myReservation: (tenantId: string, eventId: string) => request<LiffReservation | null>(`/liff/${tenantId}/events/${eventId}/my-reservation`),
     reservationPreview: (tenantId: string, eventId: string) => request<{ text: string }>(`/liff/${tenantId}/events/${eventId}/reservation-preview`),
     myTenantReview: (tenantId: string) => request<LiffTenantReview | null>(`/liff/${tenantId}/review`),
-    submitTenantReview: (tenantId: string, content: string) =>
+    submitTenantReview: (tenantId: string, content: string, opts?: { soloParticipation?: 'solo' | 'with_friends'; skillLevel?: number }) =>
       request<LiffTenantReview>(`/liff/${tenantId}/review`, {
         method: 'POST',
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content, ...opts }),
       }),
     tenantReviews: (tenantId: string) => request<TenantReview[]>(`/liff/${tenantId}/reviews`),
     reserve: (tenantId: string, data: ReserveInput) =>
@@ -299,7 +299,8 @@ export const api = {
       return request<PublicTenant[]>(`/public/tenants${qs ? `?${qs}` : ''}`);
     },
     tenant: (tenantCode: string) => request<PublicTenant>(`/public/tenants/${tenantCode}`),
-    portalTenants: () => request<Array<{ id: string; code: string | null; name: string; lineDisplayName: string | null; linePictureUrl: string | null; iconUrl: string | null; description: string | null; tags: string[]; typeTags: string[]; activityTags: string[]; tenantAttributes: string[]; plan: string }>>('/public/portal-tenants'),
+    portalTenants: () => request<Array<{ id: string; code: string | null; name: string; lineDisplayName: string | null; linePictureUrl: string | null; iconUrl: string | null; description: string | null; tags: string[]; typeTags: string[]; activityTags: string[]; tenantAttributes: string[]; portalCategory: string | null; tenantAreaTags: string[]; plan: string }>>('/public/portal-tenants'),
+    portalStats: (tenantCode: string) => request<{ soloParticipationRate: number | null; soloCount: number; skillLevel: number | null; skillLevelCount: number }>(`/public/tenants/${tenantCode}/portal-stats`),
     sitemapPages: () =>
       request<PublicSitemapPage[]>(`/public/sitemap-pages?t=${Date.now()}`, {
         cache: 'no-store',
@@ -1360,6 +1361,9 @@ export interface Tenant {
   tags?: string[];
   typeTags?: string[];
   activityTags?: string[];
+  tenantAttributes?: string[];
+  portalCategory?: string | null;
+  tenantAreaTags?: string[];
   lineChannelId?: string;
   lineChannelSecret?: string;
   lineChannelAccessToken?: string;
@@ -1440,6 +1444,9 @@ export interface TenantInput {
   tags?: string[];
   typeTags?: string[];
   activityTags?: string[];
+  tenantAttributes?: string[];
+  portalCategory?: string | null;
+  tenantAreaTags?: string[];
   lineChannelId?: string;
   lineChannelSecret?: string;
   lineChannelAccessToken?: string;
