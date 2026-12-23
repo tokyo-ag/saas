@@ -70,7 +70,17 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     searchTags: ['個人参加型'],
     index: true,
   },
-  // 以下はメインカテゴリー外のため NOINDEX
+  shakaijin: {
+    slug: 'shakaijin',
+    portalCategory: '社会人サークル',
+    label: '社会人サークル',
+    title: '東京社会人サークル・友達作り・趣味でつながる',
+    description: '東京の社会人サークルをCOMIUで探せます。友達作り・趣味・一人参加OK。実際の参加者データで比較できます。',
+    intro: '社会人向けの東京のサークルを掲載しています。友達作り・新しい趣味・つながりを求める社会人に向いています。',
+    searchTags: ['個人参加型'],
+    index: false,
+  },
+  // 以下は旧カテゴリーのため NOINDEX
   futsal: {
     slug: 'futsal',
     portalCategory: null,
@@ -193,7 +203,7 @@ export default async function SportsCategoryPage({
           <h1 className="mt-3 text-2xl font-bold text-gray-900">{meta.intro}</h1>
           <p className="mt-4 text-sm leading-7 text-gray-500">
             現在、{meta.label}のサークルは準備中です。<br />
-            バドミントン・バスケ・インカレサークルを掲載中です。
+            バドミントン・バスケ・インカレサークルを掲載中です。近日公開予定のカテゴリーもあります。
           </p>
           <Link
             href="/find"

@@ -56,13 +56,13 @@ function excerpt(text: string | null, len = 80): string {
 }
 
 export const metadata: Metadata = {
-  title: '東京のサークル・コミュニティを探す | COMIU',
+  title: '東京のサークル・コミュニティを探す',
   description:
-    'バドミントン・バスケ・インカレサークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。LINEでかんたんに予約・参加できます。',
+    'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。LINEでかんたんに予約・参加できます。',
   alternates: { canonical: SITE_URL },
   openGraph: {
     title: '東京のサークル・コミュニティを探す | COMIU',
-    description: 'バドミントン・バスケ・インカレサークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。',
+    description: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。',
     url: SITE_URL,
     locale: 'ja_JP',
     type: 'website',
@@ -71,7 +71,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: '東京のサークル・コミュニティを探す | COMIU',
-    description: 'バドミントン・バスケ・インカレサークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。',
+    description: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。',
     images: [`${SITE_URL}/opengraph-image`],
   },
 };
@@ -100,6 +100,14 @@ const MAIN_CATEGORIES = [
     desc: '大学の垣根を超えた友達作り・出会い',
     color: '#E3F2FD',
     textColor: '#0D47A1',
+  },
+  {
+    slug: 'shakaijin',
+    label: '社会人サークル',
+    emoji: '💼',
+    desc: '社会人向け・友達作り・趣味でつながる',
+    color: '#F3E5F5',
+    textColor: '#4A148C',
   },
 ] as const;
 
@@ -162,9 +170,10 @@ export default async function TopPage() {
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-4">
             <Link href="/" className="text-base font-bold text-gray-900">COMIU</Link>
             <nav className="ml-auto flex items-center gap-5 text-sm font-bold text-gray-500">
-              <Link href="/sports/badminton" className="hidden sm:inline hover:text-gray-900">バドミントン</Link>
-              <Link href="/sports/basketball" className="hidden sm:inline hover:text-gray-900">バスケ</Link>
-              <Link href="/sports/incircle" className="hidden sm:inline hover:text-gray-900">インカレ</Link>
+              <Link href="/sports/badminton" className="hidden lg:inline hover:text-gray-900">バドミントン</Link>
+              <Link href="/sports/basketball" className="hidden lg:inline hover:text-gray-900">バスケ</Link>
+              <Link href="/sports/incircle" className="hidden lg:inline hover:text-gray-900">インカレ</Link>
+              <Link href="/sports/shakaijin" className="hidden lg:inline hover:text-gray-900">社会人</Link>
               <Link href="/find" className="hover:text-gray-900">すべて</Link>
               <Link
                 href="/register"
@@ -186,7 +195,7 @@ export default async function TopPage() {
               比較する・参加する
             </h1>
             <p className="mt-5 text-sm leading-8 text-gray-500 sm:text-base">
-              バドミントン・バスケ・インカレサークルなど、一人参加歓迎のオープンなコミュニティを掲載。
+              バドミントン・バスケ・インカレ・社会人サークルなど、一人参加歓迎のオープンなコミュニティを掲載。
               <br className="hidden sm:block" />
               実際の参加者データで比較して、自分に合ったサークルを見つけましょう。
             </p>
@@ -208,9 +217,9 @@ export default async function TopPage() {
         </section>
 
         {/* Main categories */}
-        <section className="mx-auto max-w-4xl px-5 py-12">
+        <section className="mx-auto max-w-5xl px-5 py-12">
           <h2 className="mb-6 text-center text-lg font-bold text-gray-900">カテゴリーから探す</h2>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {MAIN_CATEGORIES.map((cat) => (
               <Link
                 key={cat.slug}
@@ -357,6 +366,7 @@ export default async function TopPage() {
                   <li><Link href="/sports/badminton" className="hover:underline">バドミントン</Link></li>
                   <li><Link href="/sports/basketball" className="hover:underline">バスケ</Link></li>
                   <li><Link href="/sports/incircle" className="hover:underline">インカレサークル</Link></li>
+                  <li><Link href="/sports/shakaijin" className="hover:underline">社会人サークル</Link></li>
                   <li><Link href="/find" className="hover:underline">すべてのサークル</Link></li>
                 </ul>
               </div>

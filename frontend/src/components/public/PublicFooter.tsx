@@ -9,6 +9,7 @@ const groups = [
       { label: 'バドミントン', href: '/sports/badminton' },
       { label: 'バスケ', href: '/sports/basketball' },
       { label: 'インカレサークル', href: '/sports/incircle' },
+      { label: '社会人サークル', href: '/sports/shakaijin' },
       { label: 'すべてのサークル', href: '/find' },
     ],
   },

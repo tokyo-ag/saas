@@ -54,13 +54,14 @@ async function fetchPickupItems(): Promise<PickupTenantItem[]> {
   }
 }
 
-const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル'] as const;
+const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル', '社会人サークル'] as const;
 
 // カテゴリー別の検索タグ
 const SEARCH_TAGS_BY_CATEGORY: Record<string, string[]> = {
   'バドミントン': ['初心者歓迎', 'ラケット貸出あり', '個人参加型'],
   'バスケ': ['初心者歓迎', '個人参加型'],
   'インカレサークル': ['個人参加型'],
+  '社会人サークル': ['個人参加型'],
 };
 
 function excerpt(text: string | null, len = 100): string {

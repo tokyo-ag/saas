@@ -18,13 +18,14 @@ const tabs = [
 const TENANT_TYPE_TAGS = ['インカレサークル', '学生団体', 'イベント団体', '社会人サークル'] as const;
 const TENANT_ACTIVITY_TAGS = ['交流会', 'バドミントン', 'フットサル', 'バスケ', 'バレー', '卓球'] as const;
 
-const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル'] as const;
+const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル', '社会人サークル'] as const;
 
 // カテゴリー別に使えるタグを制限
 const PORTAL_SEARCH_TAGS_BY_CATEGORY: Record<string, string[]> = {
   'バドミントン': ['初心者歓迎', 'ラケット貸出あり', '個人参加型'],
   'バスケ': ['初心者歓迎', '個人参加型'],
   'インカレサークル': ['個人参加型'],
+  '社会人サークル': ['個人参加型'],
 };
 const ALL_PORTAL_SEARCH_TAGS = ['初心者歓迎', 'ラケット貸出あり', '個人参加型'] as const;
 

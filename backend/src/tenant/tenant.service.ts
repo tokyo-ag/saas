@@ -37,7 +37,7 @@ const TENANT_ACTIVITY_TAGS = [
   'バレー',
   '卓球',
 ];
-const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル'] as const;
+const PORTAL_CATEGORIES = ['バドミントン', 'バスケ', 'インカレサークル', '社会人サークル'] as const;
 const PORTAL_SEARCH_TAGS = ['初心者歓迎', 'ラケット貸出あり', '個人参加型'] as const;
 
 function normalizeAllowedTags(
