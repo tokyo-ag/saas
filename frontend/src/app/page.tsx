@@ -90,12 +90,10 @@ export const metadata: Metadata = {
 
 /* ─── カテゴリーカード定義 ─── */
 const CAT_CARDS = [
-  { label: 'バスケ',          href: '/find/basket',    img: '/newcomiu/category-basketball.webp',      bg: '#7c2d12' },
-  { label: 'バドミントン',     href: '/find/badminton', img: '/newcomiu/category-badminton.webp', bg: '#1e3a5f' },
-  { label: 'フットサル',       href: '/find',           img: '/newcomiu/category-futsal.webp',  bg: '#14532d' },
-  { label: '交流会',           href: '/find',           img: '/newcomiu/category-social.webp',      bg: '#3b0764' },
-  { label: '季節イベント',     href: '/find',           img: '/newcomiu/category-seasonal.webp',    bg: '#7c1d4a' },
-  { label: 'その他のサークル', href: '/find',           img: null,                               bg: '#7C3AED' },
+  { label: 'インカレサークル', href: '/find/inkare',   img: '/newcomiu/comiu-hero-group.webp',       bg: '#1e1b4b' },
+  { label: 'バドミントン',     href: '/find/badminton', img: '/defaults/events/バドミントン.webp',   bg: '#1e3a5f' },
+  { label: 'バスケ',           href: '/find/basket',    img: '/defaults/events/バスケ.webp',          bg: '#7c2d12' },
+  { label: '社会人サークル',   href: '/find/shakaijin', img: '/defaults/events/交流会.webp',          bg: '#3b0764' },
 ] as const;
 
 export default async function TopPage() {
@@ -395,7 +393,7 @@ export default async function TopPage() {
               <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>人気のカテゴリから探す</h2>
               <Link href="/find" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>すべて見る →</Link>
             </div>
-            <div className="grid grid-cols-3 gap-2 lg:grid-cols-6 lg:gap-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
               {CAT_CARDS.map((cat) => (
                 <Link
                   key={cat.label}
