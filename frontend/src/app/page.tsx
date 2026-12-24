@@ -191,7 +191,7 @@ export default async function TopPage() {
         {/* モバイルテキスト */}
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-10">
           <p className="text-[10px] font-medium tracking-[0.25em] text-white/32 uppercase mb-3">Tokyo Circle Search</p>
-          <h1 className="font-bold text-white" style={{ fontSize: 'clamp(2.2rem, 10vw, 2.8rem)', lineHeight: 1.1, letterSpacing: '-0.025em', textShadow: '0 2px 20px rgba(0,0,0,0.5)' }}>
+          <h1 className="font-bold text-white" style={{ fontSize: 'clamp(1.6rem, 7vw, 2.4rem)', lineHeight: 1.15, letterSpacing: '-0.02em', textShadow: '0 2px 20px rgba(0,0,0,0.5)' }}>
             インカレサークル、<br />東京で見つかる。
           </h1>
           <p className="mt-3 text-white/40 text-[13px]">初心者歓迎・一人参加OK・LINEで予約</p>
@@ -209,8 +209,8 @@ export default async function TopPage() {
       {/* ── PC 左右分割ヒーロー (lg以上で表示) ── */}
       <section className="hidden lg:flex" style={{ height: '100vh', minHeight: '700px', background: '#08080f' }}>
 
-        {/* 左: 写真 55% */}
-        <div className="relative w-[55%] overflow-hidden">
+        {/* 左: 写真 55% — 右端はグラデで溶け込む */}
+        <div className="relative w-[55%] overflow-visible">
           <img
             src="/newcomiu/comiu-hero-q85.webp"
             alt=""
@@ -221,9 +221,12 @@ export default async function TopPage() {
             className="absolute inset-0 h-full w-full object-cover"
             style={{ objectPosition: 'center 10%' }}
           />
-          {/* 右端に向かうグラデ（境界を自然に） */}
+          {/* 右端グラデ: 写真 → 右パネル背景色へ自然に溶ける */}
           <div className="absolute inset-0 pointer-events-none"
-            style={{ background: 'linear-gradient(to right, transparent 60%, rgba(8,8,15,0.9) 100%)' }} />
+            style={{ background: 'linear-gradient(to right, transparent 45%, rgba(8,8,15,0.6) 70%, rgba(8,8,15,0.92) 85%, #08080f 100%)' }} />
+          {/* 上部グラデ（ヘッダー可読性） */}
+          <div className="absolute inset-0 pointer-events-none"
+            style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, transparent 20%)' }} />
         </div>
 
         {/* 右: ダークパネル 45% */}
