@@ -90,11 +90,11 @@ export const metadata: Metadata = {
 
 /* ─── カテゴリーカード定義 ─── */
 const CAT_CARDS = [
-  { label: 'バスケ',          href: '/find/basket',    img: '/defaults/events/バスケ.webp',      bg: '#7c2d12' },
-  { label: 'バドミントン',     href: '/find/badminton', img: '/defaults/events/バドミントン.webp', bg: '#1e3a5f' },
-  { label: 'フットサル',       href: '/find',           img: '/defaults/events/フットサル.webp',  bg: '#14532d' },
-  { label: '交流会',           href: '/find',           img: '/defaults/events/交流会.webp',      bg: '#3b0764' },
-  { label: '季節イベント',     href: '/find',           img: '/defaults/events/default.webp',    bg: '#7c1d4a' },
+  { label: 'バスケ',          href: '/find/basket',    img: '/newcomiu/category-basketball.webp',      bg: '#7c2d12' },
+  { label: 'バドミントン',     href: '/find/badminton', img: '/newcomiu/category-badminton.webp', bg: '#1e3a5f' },
+  { label: 'フットサル',       href: '/find',           img: '/newcomiu/category-futsal.webp',  bg: '#14532d' },
+  { label: '交流会',           href: '/find',           img: '/newcomiu/category-social.webp',      bg: '#3b0764' },
+  { label: '季節イベント',     href: '/find',           img: '/newcomiu/category-seasonal.webp',    bg: '#7c1d4a' },
   { label: 'その他のサークル', href: '/find',           img: null,                               bg: '#7C3AED' },
 ] as const;
 
@@ -247,13 +247,14 @@ export default async function TopPage() {
             <h1
               className="font-extrabold text-white"
               style={{
-                fontSize: 'clamp(36px, 4.2vw, 60px)',
+                fontSize: 'clamp(32px, 3.4vw, 52px)',
                 fontWeight: 800,
-                lineHeight: 1.2,
+                lineHeight: 1.25,
                 letterSpacing: '-0.04em',
               }}
             >
-              インカレサークル、<br />東京で見つかる。
+              <span style={{ display: 'block', whiteSpace: 'nowrap' }}>インカレサークル、</span>
+              <span style={{ display: 'block', whiteSpace: 'nowrap' }}>東京で見つかる。</span>
             </h1>
 
             <div style={{ width: 48, height: 3, background: '#7C3AED', marginTop: 18, borderRadius: 9999 }} />
@@ -315,13 +316,14 @@ export default async function TopPage() {
               <h1
                 className="font-extrabold text-white"
                 style={{
-                  fontSize: 'clamp(26px, 7.5vw, 34px)',
+                  fontSize: 'clamp(24px, 7vw, 34px)',
                   fontWeight: 800,
-                  lineHeight: 1.2,
+                  lineHeight: 1.25,
                   letterSpacing: '-0.04em',
                 }}
               >
-                インカレサークル、<br />東京で見つかる。
+                <span style={{ display: 'block', whiteSpace: 'nowrap' }}>インカレサークル、</span>
+                <span style={{ display: 'block', whiteSpace: 'nowrap' }}>東京で見つかる。</span>
               </h1>
               <div style={{ width: 40, height: 3, background: '#7C3AED', marginTop: 12, borderRadius: 9999 }} />
               <p className="mt-3 font-medium" style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(255,255,255,0.72)' }}>
