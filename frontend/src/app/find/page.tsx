@@ -129,17 +129,28 @@ export default async function FindPage({
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    name: '東京のサークル一覧',
-    description: '東京のインカレサークル・バドミントン・バスケ・社会人サークルを比較できます。',
-    url: `${SITE_URL}/find`,
-    numberOfItems: filtered.length,
-    itemListElement: filtered.slice(0, 10).map((t, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      url: t.code ? `${SITE_URL}/clubs/${t.id}/${t.code}` : `${SITE_URL}/clubs/${t.id}`,
-      name: t.name,
-    })),
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: 'サークルを探す', item: `${SITE_URL}/find` },
+        ],
+      },
+      {
+        '@type': 'ItemList',
+        name: '東京のサークル一覧',
+        description: '東京のインカレサークル・バドミントン・バスケ・社会人サークルを比較できます。',
+        url: `${SITE_URL}/find`,
+        numberOfItems: filtered.length,
+        itemListElement: filtered.slice(0, 10).map((t, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          url: t.code ? `${SITE_URL}/clubs/${t.id}/${t.code}` : `${SITE_URL}/clubs/${t.id}`,
+          name: t.name,
+        })),
+      },
+    ],
   };
 
   return (
