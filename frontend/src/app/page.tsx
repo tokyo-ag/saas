@@ -202,6 +202,18 @@ export default async function TopPage() {
         },
       },
       {
+        '@type': 'SiteNavigationElement',
+        name: 'メインナビゲーション',
+        hasPart: [
+          { '@type': 'WebPage', name: 'バドミントンサークル', url: `/find/badminton` },
+          { '@type': 'WebPage', name: 'バスケサークル', url: `/find/basket` },
+          { '@type': 'WebPage', name: 'インカレサークル', url: `/find/inkare` },
+          { '@type': 'WebPage', name: '社会人サークル', url: `/find/shakaijin` },
+          { '@type': 'WebPage', name: 'サークルを探す', url: `/find` },
+          { '@type': 'WebPage', name: 'ガイド', url: `/guide` },
+        ],
+      },
+      {
         '@type': 'FAQPage',
         mainEntity: [
           {
