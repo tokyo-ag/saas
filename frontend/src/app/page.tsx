@@ -42,6 +42,23 @@ async function fetchPortalTenants(): Promise<PortalTenant[]> {
   }
 }
 
+type OfficialArticleSummary = {
+  slug: string;
+  title: string;
+  category: string | null;
+  excerpt: string | null;
+};
+
+async function fetchLatestArticles(): Promise<OfficialArticleSummary[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/public/official-articles?limit=4`, { next: { revalidate } });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
 async function fetchPickupItems(): Promise<PickupItem[]> {
   try {
     const res = await fetch(`${API_URL}/api/public/pickup-items`, { next: { revalidate } });
@@ -140,9 +157,10 @@ const CATEGORIES = [
 ] as const;
 
 export default async function TopPage() {
-  const [allTenants, pickupItems] = await Promise.all([
+  const [allTenants, pickupItems, latestArticles] = await Promise.all([
     fetchPortalTenants(),
     fetchPickupItems(),
+    fetchLatestArticles(),
   ]);
 
   const pickupTenants = pickupItems
@@ -379,6 +397,35 @@ export default async function TopPage() {
                     </Link>
                   );
                 })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ── Latest Guide Articles ── */}
+        {latestArticles.length > 0 && (
+          <section style={{ background: '#0C0C14' }} className="py-16">
+            <div className="mx-auto max-w-6xl px-5">
+              <h2 className="text-lg font-bold text-white/80 mb-6">COMIUガイド</h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {latestArticles.map((a) => (
+                  <Link
+                    key={a.slug}
+                    href={`/guide/${a.slug}`}
+                    className="rounded-xl border border-white/8 bg-white/4 p-5 hover:bg-white/8 transition-colors"
+                  >
+                    {a.category && (
+                      <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold mb-2"
+                        style={{ background: 'rgba(6,199,85,0.15)', color: '#06C755' }}>
+                        {a.category}
+                      </span>
+                    )}
+                    <p className="text-sm font-semibold text-white leading-snug line-clamp-2">{a.title}</p>
+                    {a.excerpt && (
+                      <p className="mt-2 text-xs text-white/40 line-clamp-2">{a.excerpt}</p>
+                    )}
+                  </Link>
+                ))}
               </div>
             </div>
           </section>
