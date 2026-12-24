@@ -998,6 +998,14 @@ export default async function GuideArticlePage({
   const faqItems = extractFaqItems(article.body);
   const articleDescription = article.excerpt || plainMarkdown(article.body).slice(0, 150) || undefined;
 
+  const CATEGORY_TO_FIND_SLUG: Record<string, string> = {
+    'バドミントン': 'badminton',
+    'バスケ': 'basket',
+    'インカレサークル': 'inkare',
+    '社会人サークル': 'shakaijin',
+  };
+  const findSlug = article.category ? CATEGORY_TO_FIND_SLUG[article.category] : null;
+
   const isHubCategory = !!(article.category && ACTIVITY_TAG_EVENT_CATEGORY[article.category]);
   const [blogPostsForCategory, areaEventCounts] = isHubCategory
     ? await Promise.all([
@@ -1138,6 +1146,18 @@ export default async function GuideArticlePage({
                 ))}
               </div>
             </section>
+          )}
+
+          {findSlug && (
+            <div className="mt-6 rounded-xl border border-[#06C755]/30 bg-white px-6 py-6 shadow-sm">
+              <p className="text-base font-bold text-gray-950">{article.category}のサークルを探す</p>
+              <p className="mt-2 text-sm leading-7 text-gray-600">
+                COMIUでは{article.category}の団体を一覧で比較できます。初心者歓迎・個人参加OKのサークルを、一人参加率などのデータで絞り込めます。
+              </p>
+              <Link href={`/find/${findSlug}`} className="mt-4 inline-flex rounded-lg bg-[#06C755] px-5 py-3 text-sm font-bold text-white hover:opacity-90">
+                {article.category}のサークル一覧を見る →
+              </Link>
+            </div>
           )}
 
           {!hasInlineCta && (
