@@ -310,49 +310,47 @@ export default async function TopPage() {
                 'linear-gradient(to right, rgba(10,4,2,0.3) 0%, rgba(10,4,2,0) 40%, rgba(10,4,2,0) 60%, rgba(10,4,2,0.2) 100%)',
             }}
           />
-          <div className="absolute bottom-0 left-0 px-6 pb-10 sm:px-10 sm:pb-16 max-w-xl">
-            <p className="mb-4 text-xs font-semibold tracking-widest text-white/45 uppercase">Tokyo Circle Search</p>
+          <div className="absolute bottom-0 left-0 px-5 pb-8 sm:px-10 sm:pb-16" style={{ maxWidth: 'min(480px, 90vw)' }}>
+            <p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-white/40 uppercase">Tokyo Circle Search</p>
             <h1
               className="font-bold text-white"
               style={{
-                fontSize: 'clamp(2.4rem, 7vw, 4.4rem)',
-                lineHeight: 1.12,
-                letterSpacing: '-0.03em',
-                textShadow: '0 2px 32px rgba(0,0,0,0.5)',
+                fontSize: 'clamp(1.75rem, 10vw, 3.8rem)',
+                lineHeight: 1.15,
+                letterSpacing: '-0.02em',
+                textShadow: '0 2px 24px rgba(0,0,0,0.6)',
               }}
             >
-              東京のインカレ、
-              <br />
-              ここで見つかる。
+              東京のインカレ、<br />ここで見つかる。
             </h1>
             <p
-              className="mt-4 text-white/60"
-              style={{ fontSize: 'clamp(0.88rem, 2.2vw, 1.05rem)', fontWeight: 400, lineHeight: 1.6 }}
+              className="mt-3 text-white/55"
+              style={{ fontSize: 'clamp(0.8rem, 3.5vw, 0.95rem)', fontWeight: 400, lineHeight: 1.65 }}
             >
-              初心者歓迎・一人参加OK。<br className="sm:hidden" />LINEでかんたん予約。
+              初心者歓迎・一人参加OK。LINEで予約。
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-1.5">
               {['初心者歓迎', '一人参加OK', 'LINEで予約'].map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full px-3 py-1 text-xs font-semibold text-white/70"
-                  style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)' }}
+                  className="rounded-full px-2.5 py-1 text-[11px] font-medium text-white/65"
+                  style={{ background: 'rgba(255,255,255,0.09)', border: '1px solid rgba(255,255,255,0.14)' }}
                 >
                   {tag}
                 </span>
               ))}
             </div>
-            <div className="mt-6 flex gap-3 flex-wrap">
+            <div className="mt-5 flex gap-2.5 flex-wrap">
               <Link
                 href="/find/inkare"
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white transition hover:brightness-110"
+                className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
                 style={{ background: '#06C755' }}
               >
                 インカレを探す
               </Link>
               <Link
                 href="/find"
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-medium text-white/80 backdrop-blur-sm transition hover:bg-white/10"
+                className="inline-flex items-center rounded-full border border-white/20 px-4 py-2.5 text-sm font-medium text-white/75 backdrop-blur-sm transition hover:bg-white/10"
               >
                 全カテゴリー
               </Link>
