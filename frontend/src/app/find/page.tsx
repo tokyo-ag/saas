@@ -76,7 +76,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   void searchParams;
 
-  const title = 'インカレ・バドミントン・バスケ・社会人サークルを探す｜COMIU';
+  const title = 'インカレ・バドミントン・バスケ・社会人サークルを探す';
   const description = '東京のインカレサークル・バドミントンサークル・バスケサークル・社会人サークルを探すならCOMIU。初心者歓迎・個人参加OKの団体を一覧で比較できます。';
 
   return {
@@ -89,6 +89,11 @@ export async function generateMetadata({
       url: `${SITE_URL}/find`,
       type: 'website',
       locale: 'ja_JP',
+      images: [{ url: `${SITE_URL}/opengraph-image`, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: 'summary_large_image' as const,
+      images: [`${SITE_URL}/opengraph-image`],
     },
     robots: { index: true, follow: true },
   };
@@ -122,7 +127,27 @@ export default async function FindPage({
   const activeCat = null;
   const activeTag = null;
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: '東京のサークル一覧',
+    description: '東京のインカレサークル・バドミントン・バスケ・社会人サークルを比較できます。',
+    url: `${SITE_URL}/find`,
+    numberOfItems: filtered.length,
+    itemListElement: filtered.slice(0, 10).map((t, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: t.code ? `${SITE_URL}/clubs/${t.id}/${t.code}` : `${SITE_URL}/clubs/${t.id}`,
+      name: t.name,
+    })),
+  };
+
   return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
     <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
       {/* Header */}
       <header className="border-b border-gray-200 bg-white">
@@ -324,5 +349,6 @@ export default async function FindPage({
         </div>
       </section>
     </main>
+    </>
   );
 }
