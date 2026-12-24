@@ -439,10 +439,14 @@ export default async function TopPage() {
                   const img = t.iconUrl || t.linePictureUrl;
                   const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
                   const pc = t.portalCategory ?? '';
-                  const categoryImg = (pc === 'バドミントン' || allTags.includes('バドミントン')) ? '/newcomiu/category-badminton.webp'
-                    : (pc === 'バスケ' || allTags.includes('バスケ')) ? '/newcomiu/category-basketball.webp'
-                    : (pc === 'インカレサークル' || allTags.includes('インカレサークル')) ? '/newcomiu/category-intercollege.webp'
-                    : (pc === '社会人サークル' || allTags.includes('社会人サークル')) ? '/newcomiu/category-working-adults.webp'
+                  const categoryImg = pc === 'バドミントン' ? '/newcomiu/category-badminton.webp'
+                    : pc === 'バスケ' ? '/newcomiu/category-basketball.webp'
+                    : pc === 'インカレサークル' ? '/newcomiu/category-intercollege.webp'
+                    : pc === '社会人サークル' ? '/newcomiu/category-working-adults.webp'
+                    : allTags.includes('バドミントン') ? '/newcomiu/category-badminton.webp'
+                    : allTags.includes('バスケ') ? '/newcomiu/category-basketball.webp'
+                    : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
+                    : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
                     : null;
                   const cardBgImg = categoryImg || img || null;
                   const url = t.code ? `/clubs/${t.code}` : '/find';
