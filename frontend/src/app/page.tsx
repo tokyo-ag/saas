@@ -249,26 +249,40 @@ export default async function TopPage() {
           </div>
         </header>
 
-        {/* キャッチコピー — 写真の下1/4だけ */}
-        <div className="absolute bottom-0 left-0 right-0 px-6 pb-10 sm:px-10 sm:pb-14">
-          <p className="text-[11px] font-semibold tracking-[0.2em] text-white/40 uppercase mb-3">Tokyo Circle Search</p>
+        {/* キャッチコピー — モバイル: 左下 / PC: 中央下 */}
+        <div className="absolute bottom-0 left-0 right-0 flex flex-col items-start sm:items-center px-6 pb-10 sm:px-10 sm:pb-16 sm:text-center">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-white/35 uppercase mb-3">Tokyo Circle Search</p>
           <h1
             className="font-bold text-white"
             style={{
-              fontSize: 'clamp(2rem, 6.5vw, 3.8rem)',
-              lineHeight: 1.15,
-              letterSpacing: '-0.02em',
-              textShadow: '0 2px 20px rgba(0,0,0,0.5)',
+              fontSize: 'clamp(2rem, 5.5vw, 5rem)',
+              lineHeight: 1.12,
+              letterSpacing: '-0.03em',
+              textShadow: '0 2px 32px rgba(0,0,0,0.6)',
             }}
           >
             インカレサークル、<br />東京で見つかる。
           </h1>
-          <p className="mt-3 text-white/50 text-sm">初心者歓迎・一人参加OK・LINEで予約</p>
-
+          <p className="mt-3 text-white/45 text-sm sm:text-base">初心者歓迎・一人参加OK・LINEで予約</p>
+          <div className="mt-6 flex gap-3">
+            <Link
+              href="/find/inkare"
+              className="inline-flex items-center rounded-full px-6 py-3 text-sm font-bold text-white transition hover:brightness-110"
+              style={{ background: '#06C755' }}
+            >
+              サークルを探す
+            </Link>
+            <Link
+              href="/find"
+              className="inline-flex items-center rounded-full border border-white/20 px-5 py-3 text-sm font-medium text-white/70 backdrop-blur-sm transition hover:bg-white/10"
+            >
+              カテゴリー一覧
+            </Link>
+          </div>
           {/* スクロールヒント */}
-          <div className="mt-8 flex items-center gap-2 text-white/30">
-            <span className="text-xs tracking-widest uppercase">Scroll</span>
-            <svg className="w-4 h-4 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <div className="mt-6 flex items-center gap-2 text-white/25">
+            <span className="text-[10px] tracking-widest uppercase">Scroll</span>
+            <svg className="w-3.5 h-3.5 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </div>
