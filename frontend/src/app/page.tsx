@@ -1,4 +1,4 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { SITE_URL, API_URL, OFFICIAL_LINE_URL, SUPPORT_EMAIL } from '@/lib/config';
@@ -90,10 +90,10 @@ export const metadata: Metadata = {
 
 /* ─── カテゴリーカード定義 ─── */
 const CAT_CARDS = [
-  { label: 'インカレサークル', href: '/find/inkare',   img: '/newcomiu/comiu-hero-group.webp',       bg: '#1e1b4b' },
-  { label: 'バドミントン',     href: '/find/badminton', img: '/defaults/events/バドミントン.webp',   bg: '#1e3a5f' },
-  { label: 'バスケ',           href: '/find/basket',    img: '/defaults/events/バスケ.webp',          bg: '#7c2d12' },
-  { label: '社会人サークル',   href: '/find/shakaijin', img: '/defaults/events/交流会.webp',          bg: '#3b0764' },
+  { label: 'インカレサークル', href: '/find/inkare',   img: null,                                    bg: '#1e1b4b' },
+  { label: 'バドミントン',     href: '/find/badminton', img: '/newcomiu/category-badminton.webp',    bg: '#1e3a5f' },
+  { label: 'バスケ',           href: '/find/basket',    img: '/newcomiu/category-basketball.webp',   bg: '#7c2d12' },
+  { label: '社会人サークル',   href: '/find/shakaijin', img: null,                                   bg: '#3b0764' },
 ] as const;
 
 export default async function TopPage() {
@@ -168,7 +168,7 @@ export default async function TopPage() {
       >
         {/* 背景画像: PCとモバイルで切り替え */}
         <picture>
-          <source media="(min-width: 1024px)" srcSet="/newcomiu/comiu-hero-desktop.webp" />
+          <source media="(min-width: 1024px)" srcSet="/newcomiu/comiu-hero-group.webp" />
           <img
             src="/newcomiu/comiu-hero-mobile.webp"
             alt=""
