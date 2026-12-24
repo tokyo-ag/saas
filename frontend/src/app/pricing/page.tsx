@@ -10,15 +10,15 @@ import { extractEventAdvanceFees } from '@/lib/competitor-fees';
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: '料金プラン',
+  title: 'サークル・イベント管理の料金プラン｜LINE予約・集客ツール',
   description:
-    'COMIUの料金プラン。フリーは永久無料。スタンダード月額¥2,980で集客・サイト運営。PRO月額¥6,980でLINE連携・COMIU PAY・サブスク管理まで一元管理。',
+    'COMIUの料金プラン。フリーは永久無料で団体ページ作成・イベント掲載が可能。PRO月額¥6,980でLINE予約・事前決済・サブスク管理まで一元化。サークル・コミュニティ運営に最適。',
   alternates: {
     canonical: `${SITE_URL}/pricing`,
   },
   openGraph: {
-    title: '料金プラン | COMIU',
-    description: 'フリーは永久無料。PRO月額¥6,980でLINE連携・事前決済・サブスク管理まで一元管理。',
+    title: 'サークル・イベント管理の料金プラン | COMIU',
+    description: 'フリーは永久無料で団体ページ・イベント掲載が可能。PRO月額¥6,980でLINE予約・決済・サブスク管理まで一元化。',
     url: `${SITE_URL}/pricing`,
     locale: 'ja_JP',
     type: 'website',
