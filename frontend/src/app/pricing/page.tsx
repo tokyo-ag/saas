@@ -122,6 +122,13 @@ export default async function PricingPage() {
         ],
       },
       {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: '料金プラン', item: `/pricing` },
+        ],
+      },
+      {
         '@type': 'FAQPage',
         mainEntity: FAQ_ITEMS.map((item) => ({
           '@type': 'Question',
