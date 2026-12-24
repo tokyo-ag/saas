@@ -178,13 +178,13 @@ export async function generateMetadata({
       url: `${SITE_URL}/find/${meta.slug}`,
       type: 'website',
       locale: 'ja_JP',
-      images: [{ url: `${SITE_URL}/opengraph-image`, width: 1200, height: 630, alt: cleanTitle }],
+      images: [{ url: `${SITE_URL}/find/${meta.slug}/opengraph-image`, width: 1200, height: 630, alt: cleanTitle }],
     },
     twitter: {
       card: 'summary_large_image',
       title: cleanTitle,
       description: meta.description,
-      images: [`${SITE_URL}/opengraph-image`],
+      images: [`${SITE_URL}/find/${meta.slug}/opengraph-image`],
     },
     robots: { index: true, follow: true },
   };
