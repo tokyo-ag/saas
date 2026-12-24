@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { isValidElement, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -996,6 +996,34 @@ export default async function GuideArticlePage({
   const articleUrl = `${SITE_URL}/guide/${slug}`;
   const articleImage = ogImageFor(article);
   const faqItems = extractFaqItems(article.body);
+  const CATEGORY_FALLBACK_FAQS: Record<string, Array<{question: string; answer: string}>> = {
+    'バドミントン': [
+      { question: '東京でバドミントンサークルを探しているのですが、初心者でも大丈夫ですか？', answer: 'はい、東京には初心者歓迎のバドミントンサークルが多数あります。ラケット貸し出しや無料体験を実施しているサークルもあるので、手ぶらで参加できます。' },
+      { question: 'バドミントンサークルに一人で参加しても大丈夫ですか？', answer: 'はい、一人参加の方も多く、初対面でも打ち解けやすい雰囲気のサークルがほとんどです。まずは体験参加から始めてみてください。' },
+      { question: 'バドミントンサークルの参加費はどのくらいですか？', answer: '東京のバドミントンサークルは1回500〜2,000円程度が多いです。施設費・シャトル代込みで設定されているので、ラケットさえ持っていれば（または借りれば）すぐに参加できます。' },
+      { question: '社会人でも参加できるバドミントンサークルはありますか？', answer: 'はい、社会人・大学生どちらも参加できる混合サークルが東京には多数あります。平日夜や週末開催のサークルもあるので、仕事と両立しやすいです。' },
+    ],
+    'バスケ': [
+      { question: '東京で初心者歓迎のバスケサークルはありますか？', answer: 'はい、東京には初心者・未経験者歓迎のバスケサークルが多数あります。個人参加型の練習会もあり、チームに入らずとも気軽に参加できます。' },
+      { question: 'バスケサークルに一人で参加しても問題ありませんか？', answer: 'はい、個人参加を歓迎しているバスケサークルが多くあります。初めてお一人で参加される方向けのイベントも開催されているので安心してご参加ください。' },
+      { question: 'バスケサークルの参加費はどのくらいですか？', answer: '東京のバスケサークルは1回1,000〜2,500円程度が一般的です。体育館代込みの場合がほとんどで、ウェアとシューズがあれば参加できます。' },
+      { question: '社会人でも参加できるバスケサークルはありますか？', answer: 'はい、社会人向けや学生・社会人混合のバスケサークルが東京には多数あります。平日夜や土日に開催されるものも多く、仕事後でも参加しやすいです。' },
+    ],
+    'インカレサークル': [
+      { question: 'インカレサークルとは何ですか？', answer: 'インカレサークルとは、特定の大学に属さず、複数の大学の学生が集まって活動するサークルのことです。他大学の友人を作りたい学生に人気です。' },
+      { question: 'インカレサークルは他大学の学生でも入れますか？', answer: 'はい、インカレサークルは大学を問わず参加できることが特徴です。大学の垣根を越えて友人を作れるため、一人暮らしを始めた学生にも人気です。' },
+      { question: 'インカレサークルの危険なものを見分けるにはどうすればいいですか？', answer: '公式ホームページや活動実績があるか、SNSで実際の活動写真が掲載されているか確認しましょう。また、無料体験や見学を受け付けているサークルは安心度が高いです。' },
+      { question: 'インカレサークルは大学1年生でも入れますか？', answer: 'はい、ほとんどのインカレサークルは大学1年生から参加できます。新生活を始めたばかりの1年生も多く在籍しているので、馴染みやすい環境です。' },
+    ],
+    '社会人サークル': [
+      { question: '東京で社会人サークルを探しています。どこで見つけられますか？', answer: 'COMIUポータルサイトでは東京の社会人サークルやイベントを検索・予約できます。上京したばかりの方や友達を作りたい方向けのサークルも多数掲載されています。' },
+      { question: '社会人サークルは一人参加でも大丈夫ですか？', answer: 'はい、社会人サークルの多くは一人参加を歓迎しています。上京して友達がいない方や、新しいコミュニティに参加したい方が気軽に参加できます。' },
+      { question: '社会人サークルの年齢層はどのくらいですか？', answer: '東京の社会人サークルは20代〜30代が中心です。特に上京したばかりの22〜28歳の方が多く参加しており、同世代の友人を作りやすい環境です。' },
+      { question: '仕事が忙しくても社会人サークルに参加できますか？', answer: 'はい、単発参加型のイベントが多いので、都合の良い日だけ参加できます。毎週必ず参加する必要はなく、空いた週末に気軽に参加できるスタイルが主流です。' },
+    ],
+  };
+  const categoryFallbackFaqs = !faqItems.length && article.category ? (CATEGORY_FALLBACK_FAQS[article.category] ?? []) : [];
+  const effectiveFaqItems = faqItems.length > 0 ? faqItems : categoryFallbackFaqs;
   const articleDescription = article.excerpt || plainMarkdown(article.body).slice(0, 150) || undefined;
 
   const CATEGORY_TO_FIND_SLUG: Record<string, string> = {
@@ -1061,10 +1089,10 @@ export default async function GuideArticlePage({
           { '@type': 'ListItem', position: 3, name: article.title, item: articleUrl },
         ],
       },
-      ...(faqItems.length > 0 ? [{
+      ...(effectiveFaqItems.length > 0 ? [{
         '@type': 'FAQPage',
         '@id': `${articleUrl}#faq`,
-        mainEntity: faqItems.map((item) => ({
+        mainEntity: effectiveFaqItems.map((item) => ({
           '@type': 'Question',
           name: item.question,
           acceptedAnswer: { '@type': 'Answer', text: item.answer },
