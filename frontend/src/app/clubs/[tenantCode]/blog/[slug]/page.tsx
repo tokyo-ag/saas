@@ -11,6 +11,16 @@ import { EventCardMini, RelatedArticleCard, buildOfficialRelated, type OfficialA
 
 export const revalidate = 60;
 
+function detectContentLanguage(title: string, body: string): string {
+  const sample = `${title} ${body.slice(0, 600)}`;
+  if (/[\uAC00-\uD7A3\u1100-\u11FF]/.test(sample)) return 'ko';
+  if (/[\u1EA0-\u1EF9]/.test(sample)) return 'vi';
+  if (/[\u0E00-\u0E7F]/.test(sample)) return 'th';
+  if (/[\u0600-\u06FF]/.test(sample)) return 'ar';
+  if (/[\u0400-\u04FF]/.test(sample)) return 'ru';
+  return 'ja';
+}
+
 async function fetchPost(tenantCode: string, slug: string): Promise<BlogPost | null> {
   const res = await fetch(`${API_URL}/api/public/tenants/${tenantCode}/blog/${slug}`, {
     next: { revalidate },
@@ -117,18 +127,23 @@ export async function generateMetadata({
     imgUrl(firstImageFromBody(post.body), IMAGE_BASE_URL) ??
     imgUrl(post.tenant?.iconUrl ?? post.tenant?.linePictureUrl, IMAGE_BASE_URL) ??
     `${SITE_URL}/opengraph-image`;
+  const lang = detectContentLanguage(post.title, post.body);
+  const canonical = `${SITE_URL}/clubs/${tenantCode}/blog/${slug}`;
   return {
     title: `${post.title} | ${tenantName}`,
     description,
-    alternates: { canonical: `${SITE_URL}/clubs/${tenantCode}/blog/${slug}` },
+    alternates: {
+      canonical,
+      ...(lang !== 'ja' ? { languages: { [lang]: canonical } } : {}),
+    },
     openGraph: {
       title: `${post.title} | ${tenantName}`,
       description,
       type: 'article',
       publishedTime: post.publishedAt ?? undefined,
       modifiedTime: post.updatedAt ?? undefined,
-      url: `${SITE_URL}/clubs/${tenantCode}/blog/${slug}`,
-      locale: 'ja_JP',
+      url: canonical,
+      locale: lang === 'ko' ? 'ko_KR' : lang === 'vi' ? 'vi_VN' : lang === 'th' ? 'th_TH' : 'ja_JP',
       images: [{ url: image, width: 1200, height: 630 }],
     },
     twitter: {
