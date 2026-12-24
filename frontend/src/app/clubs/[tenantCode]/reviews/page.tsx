@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+﻿import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -97,11 +97,14 @@ export async function generateMetadata({
   params: Promise<{ tenantCode: string }>;
 }): Promise<Metadata> {
   const { tenantCode } = await params;
-  const tenant = await fetchTenant(tenantCode);
+  const [tenant, reviews] = await Promise.all([
+    fetchTenant(tenantCode),
+    fetchReviews(tenantCode),
+  ]);
   if (!tenant) {
     return { title: '団体が見つかりません', robots: { index: false, follow: false } };
   }
-  if (tenant.isIndexAllowed === false) {
+  if (tenant.isIndexAllowed === false || reviews.length === 0) {
     return { robots: { index: false, follow: false } };
   }
   const name = tenant.lineDisplayName || tenant.name || tenantCode;
