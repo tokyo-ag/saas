@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 // LINE IAB (WKWebView) は Cache-Control: no-store を無視してディスクキャッシュから
@@ -76,6 +76,13 @@ function getLiffStateRedirectUrl(request: NextRequest) {
   return redirectUrl;
 }
 
+
+const SPORTS_TO_FIND: Record<string, string> = {
+  badminton: 'badminton',
+  basketball: 'basket',
+  incircle: 'inkare',
+  shakaijin: 'shakaijin',
+};
 const CAT_TO_SLUG: Record<string, string> = {
   'インカレサークル': 'inkare',
   'バドミントン': 'badminton',
@@ -85,6 +92,14 @@ const CAT_TO_SLUG: Record<string, string> = {
 
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
+
+  // ── /sports/[slug] → /find/[slug] 301リダイレクト（重複コンテンツ解消） ──
+  if (pathname.startsWith('/sports/')) {
+    const sport = pathname.split('/')[2];
+    const findSlug = sport ? SPORTS_TO_FIND[sport] : undefined;
+    const dest = findSlug ? ('/find/' + findSlug) : '/find';
+    return NextResponse.redirect(new URL(dest, request.url), { status: 301 });
+  }
 
   // ── /find?cat=X → /find/[slug] クリーンリダイレクト ──
   if (pathname === '/find') {
@@ -179,3 +194,4 @@ export const config = {
     '/((?!_next/static|_next/image).*)',
   ],
 };
+

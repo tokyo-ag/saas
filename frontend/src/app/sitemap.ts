@@ -1,4 +1,4 @@
-import type { MetadataRoute } from 'next';
+﻿import type { MetadataRoute } from 'next';
 
 import { SITE_URL, API_URL } from '@/lib/config';
 
@@ -142,17 +142,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/find/shakaijin`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     ...(!discoveryLocked
       ? [
-          // 主要3カテゴリーのみ INDEX（futsal/volleyball/tabletennis/events/* は NOINDEX のためsitemap除外）
-          { url: `${SITE_URL}/sports/badminton`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
-          { url: `${SITE_URL}/sports/basketball`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
-          { url: `${SITE_URL}/sports/incircle`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
         ]
       : []),
     { url: `${SITE_URL}/use-cases`, changeFrequency: 'monthly', priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/use-cases/badminton-tokyo`, changeFrequency: 'weekly', priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/use-cases/basketball-tokyo`, changeFrequency: 'weekly', priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/use-cases/futsal-tokyo`, changeFrequency: 'weekly', priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/use-cases/volleyball-tokyo`, changeFrequency: 'weekly', priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/organizers`, changeFrequency: 'weekly', priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/guide`, changeFrequency: 'weekly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/pricing`, changeFrequency: 'monthly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },

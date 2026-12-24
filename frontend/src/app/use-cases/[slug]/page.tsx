@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+﻿import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PublicFooter from '@/components/public/PublicFooter';
@@ -20,6 +20,7 @@ export async function generateMetadata({
   return {
     title: data.title,
     description: data.metaDescription,
+    robots: { index: false, follow: true },
     alternates: { canonical: `${SITE_URL}/use-cases/${slug}` },
     openGraph: {
       title: `${data.title} | COMIU`,
