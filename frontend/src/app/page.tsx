@@ -96,7 +96,7 @@ const CATEGORIES = [
     ),
   },
   {
-    slug: 'basketball',
+    slug: 'basket',
     label: 'バスケ',
     gradient: 'from-[#7c2d12] to-[#431407]',
     icon: (
@@ -112,7 +112,7 @@ const CATEGORIES = [
     ),
   },
   {
-    slug: 'incircle',
+    slug: 'inkare',
     label: 'インカレ',
     gradient: 'from-[#1e3a8a] to-[#172554]',
     icon: (
@@ -201,10 +201,10 @@ export default async function TopPage() {
               COMIU
             </Link>
             <nav className="ml-auto flex items-center gap-5">
-              <Link href="/sports/badminton" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">バドミントン</Link>
-              <Link href="/sports/basketball" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">バスケ</Link>
-              <Link href="/sports/incircle" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">インカレ</Link>
-              <Link href="/sports/shakaijin" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">社会人</Link>
+              <Link href="/find/badminton" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">バドミントン</Link>
+              <Link href="/find/basket" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">バスケ</Link>
+              <Link href="/find/inkare" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">インカレ</Link>
+              <Link href="/find/shakaijin" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">社会人</Link>
               <Link href="/find" className="text-sm font-medium text-white/60 hover:text-white transition-colors">すべて</Link>
               <Link
                 href="/register"
@@ -278,7 +278,7 @@ export default async function TopPage() {
               {CATEGORIES.map((cat) => (
                 <Link
                   key={cat.slug}
-                  href={`/sports/${cat.slug}`}
+                  href={`/find/${cat.slug}`}
                   className={`group relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br ${cat.gradient} transition hover:brightness-110`}
                   style={{ aspectRatio: '4 / 5' }}
                 >
@@ -405,10 +405,10 @@ export default async function TopPage() {
                   サークルを探す
                 </p>
                 <ul className="mt-4 space-y-2.5 text-sm text-white/50">
-                  <li><Link href="/sports/badminton" className="hover:text-white transition-colors">バドミントン</Link></li>
-                  <li><Link href="/sports/basketball" className="hover:text-white transition-colors">バスケ</Link></li>
-                  <li><Link href="/sports/incircle" className="hover:text-white transition-colors">インカレサークル</Link></li>
-                  <li><Link href="/sports/shakaijin" className="hover:text-white transition-colors">社会人サークル</Link></li>
+                  <li><Link href="/find/badminton" className="hover:text-white transition-colors">バドミントン</Link></li>
+                  <li><Link href="/find/basket" className="hover:text-white transition-colors">バスケ</Link></li>
+                  <li><Link href="/find/inkare" className="hover:text-white transition-colors">インカレサークル</Link></li>
+                  <li><Link href="/find/shakaijin" className="hover:text-white transition-colors">社会人サークル</Link></li>
                   <li><Link href="/find" className="hover:text-white transition-colors">すべてのサークル</Link></li>
                 </ul>
               </div>
