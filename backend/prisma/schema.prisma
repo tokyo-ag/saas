@@ -325,8 +325,8 @@ model TenantSlugHistory {
 // COMIU運営ピックアップ管理（団体・記事・タグ）
 model PickupItem {
   id        String   @id @default(uuid())
-  itemType  String   @db.VarChar(20)  // 'tenant' | 'article' | 'tag'
-  itemId    String?  @db.VarChar(100) // tenantId / articleId / tag名
+  itemType  String   @map("item_type") @db.VarChar(20)
+  itemId    String?  @map("item_id") @db.VarChar(100)
   active    Boolean  @default(true)
   sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at")
