@@ -296,22 +296,23 @@ export default async function TopPage() {
             className="absolute inset-0 h-full w-full object-cover"
             style={{ objectPosition: 'center 18%' }}
           />
-          {/* Cinematic gradient — bottom-heavy for text, right side lightened */}
+          {/* Warm gradient — amber undertone matches Tokyo Tower glow */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(to top, rgba(10,10,20,0.95) 0%, rgba(10,10,20,0.6) 35%, rgba(10,10,20,0.1) 60%, rgba(10,10,20,0) 80%)',
+                'linear-gradient(to top, rgba(12,6,3,0.93) 0%, rgba(12,6,3,0.52) 30%, rgba(12,6,3,0.08) 60%, rgba(12,6,3,0) 80%)',
             }}
           />
-          {/* Catchcopy — bottom-left, cinematic */}
+          {/* Catchcopy — bottom-left */}
           <div className="absolute bottom-0 left-0 px-6 pb-10 sm:px-10 sm:pb-14">
             <h1
-              className="font-black text-white"
+              className="font-bold text-white"
               style={{
                 fontSize: 'clamp(2.2rem, 6.5vw, 4rem)',
-                lineHeight: 1.15,
-                letterSpacing: '-0.03em',
+                lineHeight: 1.18,
+                letterSpacing: '-0.02em',
+                textShadow: '0 2px 20px rgba(0,0,0,0.4)',
               }}
             >
               東京のインカレサークル、
@@ -319,16 +320,23 @@ export default async function TopPage() {
               ここで見つかる。
             </h1>
             <p
-              className="mt-4 font-medium text-white/55"
-              style={{ fontSize: 'clamp(0.8rem, 2vw, 1rem)' }}
+              className="mt-3 text-white/65"
+              style={{ fontSize: 'clamp(0.85rem, 2vw, 1rem)', fontWeight: 500 }}
             >
-              東京のインカレサークルを探して、LINEで予約。
+              初心者歓迎・一人参加OK。LINEでかんたん予約。
             </p>
+            <Link
+              href="/find/inkare"
+              className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/15"
+              style={{ background: 'rgba(255,255,255,0.08)' }}
+            >
+              インカレを探す →
+            </Link>
           </div>
         </section>
 
         {/* ── Search bar ── */}
-        <section style={{ background: '#0C0C14' }} className="px-4 py-8 sm:px-6 sm:py-10">
+        <section style={{ background: 'linear-gradient(to bottom, #0e0906, #0C0C14)' }} className="px-4 py-8 sm:px-6 sm:py-10">
           <div className="mx-auto max-w-xl">
             <TopSearchBar />
           </div>
@@ -338,7 +346,7 @@ export default async function TopPage() {
         <section style={{ background: '#0C0C14' }} className="px-4 pb-10 sm:px-6">
           <div className="mx-auto max-w-5xl">
             <h2 className="mb-5 text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase">
-              東京のサークルをカテゴリーで探す
+              カテゴリーから探す
             </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {CATEGORIES.map((cat) => (
