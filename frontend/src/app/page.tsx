@@ -321,7 +321,7 @@ export default async function TopPage() {
                 textShadow: '0 2px 24px rgba(0,0,0,0.6)',
               }}
             >
-              東京のインカレ、<br />ここで見つかる。
+              東京のインカレサークル、<br />ここで見つかる。
             </h1>
             <p
               className="mt-3 text-white/55"
