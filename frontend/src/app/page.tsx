@@ -163,48 +163,49 @@ export default async function TopPage() {
           PC(lg): 左55%=写真 / 右45%=ダークパネル
       ══════════════════════════════════════════════ */}
 
-      {/* ── モバイルヒーロー (lg以上で非表示) ── */}
-      <section className="lg:hidden relative" style={{ height: '100svh', minHeight: '600px' }}>
-        <img
-          src="/newcomiu/comiu-hero-q85.webp"
-          alt=""
-          aria-hidden="true"
-          fetchPriority="high"
-          loading="eager"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ objectPosition: 'center 10%' }}
-        />
-        <div className="absolute inset-0 pointer-events-none"
-          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.42) 0%, transparent 18%)' }} />
-        <div className="absolute inset-0 pointer-events-none"
-          style={{ background: 'linear-gradient(to top, rgba(5,3,2,0.97) 0%, rgba(5,3,2,0.75) 22%, rgba(5,3,2,0.1) 42%, transparent 58%)' }} />
+      {/* ── モバイルヒーロー: 上=写真 / 下=ダークパネル (lg以上で非表示) ── */}
+      <div className="lg:hidden" style={{ background: '#08080f' }}>
 
-        {/* モバイルヘッダー */}
-        <header className="absolute top-0 left-0 right-0 z-20">
-          <div className="flex items-center justify-between px-5 py-5">
-            <Link href="/" className="text-[15px] font-bold text-white">COMIU</Link>
-            <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-[13px] font-bold text-white">登録</Link>
-          </div>
+        {/* ヘッダー */}
+        <header className="relative z-20 flex items-center justify-between px-5 py-5">
+          <Link href="/" className="text-[15px] font-bold text-white">COMIU</Link>
+          <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-[13px] font-bold text-white">登録</Link>
         </header>
 
-        {/* モバイルテキスト */}
-        <div className="absolute bottom-0 left-0 right-0 px-6 pb-10">
-          <p className="text-[10px] font-medium tracking-[0.25em] text-white/32 uppercase mb-3">Tokyo Circle Search</p>
-          <h1 className="font-bold text-white" style={{ fontSize: 'clamp(1.6rem, 7vw, 2.4rem)', lineHeight: 1.15, letterSpacing: '-0.02em', textShadow: '0 2px 20px rgba(0,0,0,0.5)' }}>
+        {/* 写真 — 上部に固定、テキストと分離 */}
+        <div className="relative overflow-hidden mx-4 rounded-2xl" style={{ height: '58svh', minHeight: '320px' }}>
+          <img
+            src="/newcomiu/comiu-hero-q85.webp"
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            loading="eager"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ objectPosition: 'center 25%' }}
+          />
+          {/* 下端グラデのみ（薄め） */}
+          <div className="absolute inset-0 pointer-events-none"
+            style={{ background: 'linear-gradient(to top, rgba(8,8,15,0.5) 0%, transparent 40%)' }} />
+        </div>
+
+        {/* テキスト・CTA — 写真の下 */}
+        <div className="px-5 pt-6 pb-8">
+          <p className="text-[10px] font-medium tracking-[0.22em] text-white/28 uppercase mb-3">Tokyo Circle Search</p>
+          <h1 className="font-bold text-white" style={{ fontSize: 'clamp(1.9rem, 8vw, 2.6rem)', lineHeight: 1.1, letterSpacing: '-0.025em' }}>
             インカレサークル、<br />東京で見つかる。
           </h1>
-          <p className="mt-3 text-white/40 text-[13px]">初心者歓迎・一人参加OK・LINEで予約</p>
+          <p className="mt-3 text-white/38 text-[13px] leading-6">初心者歓迎・一人参加OK・LINEで予約</p>
           <div className="mt-5 flex gap-2.5">
-            <Link href="/find/inkare" className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-bold text-white" style={{ background: '#06C755', boxShadow: '0 4px 16px rgba(6,199,85,0.4)' }}>
+            <Link href="/find/inkare" className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-bold text-white" style={{ background: '#06C755', boxShadow: '0 4px 16px rgba(6,199,85,0.35)' }}>
               サークルを探す
             </Link>
-            <Link href="/find" className="inline-flex items-center rounded-full border border-white/20 px-4 py-2.5 text-sm text-white/55 backdrop-blur-sm">
+            <Link href="/find" className="inline-flex items-center rounded-full px-4 py-2.5 text-sm text-white/50 transition" style={{ background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)' }}>
               カテゴリー
             </Link>
           </div>
         </div>
-      </section>
+      </div>
 
       {/* ── PC 左右分割ヒーロー (lg以上で表示) ── */}
       <section className="hidden lg:flex" style={{ height: '100vh', minHeight: '700px', background: '#08080f' }}>
