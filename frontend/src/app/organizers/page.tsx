@@ -53,6 +53,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+const FAQ_ITEMS = [
+  { q: 'COMIUは無料で使えますか？', a: 'はい。団体ページ作成・イベント掲載・予約管理・LINEリマインドなど基本機能は無料でご利用いただけます。上位プランではポータル掲載・SEO強化などの機能が追加されます。' },
+  { q: 'サークル・コミュニティの団体ページを作るには？', a: 'COMIUに登録するだけで団体ページが自動的に作成されます。写真・活動説明・イベントスケジュールをCMSで管理し、LINEでの予約受付もすぐに開始できます。' },
+  { q: 'LINEでの予約受付はどうやって設定しますか？', a: 'COMIUの管理画面でLINE公式アカウントを連携するだけで、参加者がLINEから直接予約できるようになります。リマインドも自動送信されます。' },
+  { q: 'COMIUポータルに掲載されると何が変わりますか？', a: 'comiu.linkのカテゴリーページに団体情報が掲載され、検索経由の新規参加者を集めやすくなります。初心者・一人参加率などのデータも公開して信頼性を高められます。' },
+  { q: 'スマートフォンだけで管理できますか？', a: 'はい。COMIUはスマートフォン・タブレット・PCのどこからでも管理画面にアクセスできます。イベント作成・参加者確認・メッセージ送信はスマホだけで完結します。' },
+];
+
 export default async function OrganizersPage() {
   const site = await fetchOfficialSite();
   const banner: TrialBanner | null =
@@ -89,18 +97,38 @@ export default async function OrganizersPage() {
       },
       {
         '@type': 'FAQPage',
-        mainEntity: [
-          { '@type': 'Question', name: 'COMIUは無料で使えますか？', acceptedAnswer: { '@type': 'Answer', text: 'はい。団体ページ作成・イベント掲載・予約管理・LINEリマインドなど基本機能は無料でご利用いただけます。' } },
-          { '@type': 'Question', name: 'サークル・コミュニティの団体ページを作るには？', acceptedAnswer: { '@type': 'Answer', text: 'COMIUに登録するだけで団体ページが自動的に作成されます。写真・活動説明・イベントスケジュールをCMSで管理し、LINEでの予約受付もすぐに開始できます。' } },
-        ],
+        mainEntity: FAQ_ITEMS.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
       },
     ],
   };
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\u003c') }} />
       <ComiuLandingPage banner={banner} />
+      <section style={{ background: '#F7F8FA', borderTop: '1px solid #E5E7EB' }}>
+        <div style={{ maxWidth: '800px', margin: '0 auto', padding: '56px 20px' }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '24px', color: '#111827' }}>よくある質問</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {FAQ_ITEMS.map((f, i) => (
+              <div key={i} style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: '12px', overflow: 'hidden' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '16px 20px' }}>
+                  <span style={{ flexShrink: 0, background: '#06C755', color: '#fff', borderRadius: '9999px', padding: '0 8px', fontSize: '12px', fontWeight: 700, lineHeight: '24px', marginTop: '2px' }}>Q</span>
+                  <p style={{ fontWeight: 700, color: '#111827', margin: 0 }}>{f.q}</p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '16px 20px', background: '#F9FAFB', borderTop: '1px solid #F3F4F6' }}>
+                  <span style={{ flexShrink: 0, border: '1px solid #06C755', color: '#06C755', borderRadius: '9999px', padding: '0 8px', fontSize: '12px', fontWeight: 700, lineHeight: '24px', marginTop: '2px' }}>A</span>
+                  <p style={{ fontSize: '14px', lineHeight: '1.75', color: '#4B5563', margin: 0 }}>{f.a}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </>
   );
 }
