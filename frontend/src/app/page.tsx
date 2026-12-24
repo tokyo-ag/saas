@@ -437,6 +437,14 @@ export default async function TopPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
                   const img = t.iconUrl || t.linePictureUrl;
+                  const allTags = [...(t.typeTags ?? []), ...(t.tags ?? [])];
+                  const fallbackImg = img ? null
+                    : allTags.includes('バドミントン') ? '/newcomiu/category-badminton.webp'
+                    : allTags.includes('バスケ') ? '/newcomiu/category-basketball.webp'
+                    : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
+                    : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
+                    : null;
+                  const displayImg = img || fallbackImg;
                   const url = t.code ? `/clubs/${t.code}` : '/find';
                   return (
                     <Link
@@ -446,8 +454,8 @@ export default async function TopPage() {
                       style={{ border: '1px solid #E5E7EB' }}
                     >
                       <div className="relative bg-gray-100" style={{ aspectRatio: '4/3' }}>
-                        {img ? (
-                          <img src={img} alt={t.name} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
+                        {displayImg ? (
+                          <img src={displayImg} alt={t.name} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
                         ) : (
                           <div className="absolute inset-0 flex items-center justify-center" style={{ background: '#F3F0FF' }}>
                             <svg width="32" height="32" fill="none" stroke="#7C3AED" strokeWidth="1.5" viewBox="0 0 24 24">
