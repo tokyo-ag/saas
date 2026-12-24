@@ -317,9 +317,9 @@ export default async function TopPage() {
         {/* ── Category tiles ── */}
         <section style={{ background: '#0C0C14' }} className="px-4 pb-10 sm:px-6">
           <div className="mx-auto max-w-5xl">
-            <p className="mb-5 text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase">
-              カテゴリー
-            </p>
+            <h2 className="mb-5 text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase">
+              東京のサークルをカテゴリーで探す
+            </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {CATEGORIES.map((cat) => (
                 <Link
@@ -342,9 +342,9 @@ export default async function TopPage() {
           <section style={{ background: '#111118' }} className="px-4 py-10 sm:px-6">
             <div className="mx-auto max-w-6xl">
               <div className="mb-6 flex items-center justify-between">
-                <p className="text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase">
-                  掲載サークル
-                </p>
+                <h2 className="text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase">
+                  掲載サークル一覧
+                </h2>
                 <Link
                   href="/find"
                   className="text-xs font-bold text-[#06C755] hover:underline"
