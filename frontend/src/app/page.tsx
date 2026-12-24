@@ -168,7 +168,7 @@ export default async function TopPage() {
       >
         {/* 背景画像: PCとモバイルで切り替え */}
         <picture>
-          <source media="(min-width: 1024px)" srcSet="/newcomiu/comiu-hero-group.webp" />
+          <source media="(min-width: 1024px)" srcSet="/newcomiu/comiu-hero-desktop.webp" />
           <img
             src="/newcomiu/comiu-hero-mobile.webp"
             alt=""
