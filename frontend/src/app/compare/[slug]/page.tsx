@@ -1,4 +1,4 @@
-import { Metadata } from 'next';
+﻿import { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { api, Competitor, CompetitorFeatureCategory, FeatureStatus } from '@/lib/api';
@@ -115,9 +115,9 @@ export default async function CompareDetailPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'ホーム', item: 'https://comiu.jp/' },
-      { '@type': 'ListItem', position: 2, name: '競合比較', item: 'https://comiu.jp/compare' },
-      { '@type': 'ListItem', position: 3, name: competitor.name, item: `https://comiu.jp/compare/${slug}` },
+      { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: '競合比較', item: `/compare` },
+      { '@type': 'ListItem', position: 3, name: competitor.name, item: `${SITE_URL}/compare/${slug}` },
     ],
   };
 
