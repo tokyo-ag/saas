@@ -437,11 +437,12 @@ export default async function TopPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
                   const img = t.iconUrl || t.linePictureUrl;
-                  const allTags = [...(t.typeTags ?? []), ...(t.tags ?? [])];
-                  const categoryImg = allTags.includes('バドミントン') ? '/newcomiu/category-badminton.webp'
-                    : allTags.includes('バスケ') ? '/newcomiu/category-basketball.webp'
-                    : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
-                    : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
+                  const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
+                  const pc = t.portalCategory ?? '';
+                  const categoryImg = (pc === 'バドミントン' || allTags.includes('バドミントン')) ? '/newcomiu/category-badminton.webp'
+                    : (pc === 'バスケ' || allTags.includes('バスケ')) ? '/newcomiu/category-basketball.webp'
+                    : (pc === 'インカレサークル' || allTags.includes('インカレサークル')) ? '/newcomiu/category-intercollege.webp'
+                    : (pc === '社会人サークル' || allTags.includes('社会人サークル')) ? '/newcomiu/category-working-adults.webp'
                     : null;
                   const cardBgImg = categoryImg || img || null;
                   const url = t.code ? `/clubs/${t.code}` : '/find';
