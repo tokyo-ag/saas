@@ -110,6 +110,16 @@ export default async function GuidePage() {
             name: '集客を自動化する方法はありますか？',
             acceptedAnswer: { '@type': 'Answer', text: 'COMIUに登録すると検索ポータルに掲載され、SEO経由で参加者が自然に集まります。さらにLINEリマインドでリピーターが増え、口コミによる自然な集客も期待できます。' },
           },
+          {
+            '@type': 'Question',
+            name: '東京のバドミントンサークルの探し方を教えてください',
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUポータルの「バドミントン」カテゴリーページ（comiu.link/find/badminton）から探せます。初心者歓迎・一人参加率・参加費・活動エリアでしぼり込めます。' },
+          },
+          {
+            '@type': 'Question',
+            name: '東京で上京後に友達を作る方法はありますか？',
+            acceptedAnswer: { '@type': 'Answer', text: '東京で上京後に友達を作る方法として、スポーツサークルへの参加が効果的です。COMIUでは一人参加率の高いバドミントン・バスケ・社会人サークルを掲載しており、初参加でも安心して参加できます。' },
+          },
         ],
       },
     ],
