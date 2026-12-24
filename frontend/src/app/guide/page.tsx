@@ -19,12 +19,12 @@ type OfficialArticle = {
 };
 
 export const metadata: Metadata = {
-  title: 'サークル・イベント運営ガイド',
-  description: 'サークル運営、イベント予約管理、新歓集客、LINE活用に関するCOMIU公式記事です。',
+  title: 'サークル・イベント運営ガイド｜バドミントン・バスケ・インカレ',
+  description: 'バドミントン・バスケ・インカレサークルの探し方、参加費・活動場所・一人参加率など、COMIU公式の情報記事をまとめています。',
   alternates: { canonical: `${SITE_URL}/guide` },
   openGraph: {
-    title: 'サークル・イベント運営ガイド | COMIU',
-    description: 'サークル運営、イベント予約管理、新歓集客、LINE活用に関するCOMIU公式記事です。',
+    title: 'サークル・イベント運営ガイド｜バドミントン・バスケ・インカレ | COMIU',
+    description: 'バドミントン・バスケ・インカレサークルの探し方、参加費・活動場所・一人参加率など、COMIU公式の情報記事をまとめています。',
     url: `${SITE_URL}/guide`,
     type: 'website',
     locale: 'ja_JP',

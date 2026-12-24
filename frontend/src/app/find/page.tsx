@@ -76,7 +76,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   void searchParams;
 
-  const title = 'インカレ・バドミントン・バスケ・社会人サークルを探す';
+  const title = '東京のサークルを探す｜インカレ・バドミントン・バスケ・社会人';
   const description = '東京のインカレサークル・バドミントンサークル・バスケサークル・社会人サークルを探すならCOMIU。初心者歓迎・個人参加OKの団体を一覧で比較できます。';
 
   return {
