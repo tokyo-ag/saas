@@ -314,11 +314,9 @@ export default async function TopPage() {
                 letterSpacing: '-0.03em',
               }}
             >
-              日常を変える
+              東京のインカレサークル、
               <br />
-              最初の一歩は
-              <br />
-              ここから。
+              ここで見つかる。
             </h1>
             <p
               className="mt-4 font-medium text-white/55"
