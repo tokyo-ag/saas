@@ -80,11 +80,6 @@ const nextConfig: NextConfig = {
         destination: "/clubs/36842231/blog/raketto-o-nigitta-koto-ga-naku-te-mo-dai-kangei-toshima-ku",
         permanent: true,
       },
-      // /find?cat=X → /find/[slug] の恒久リダイレクト
-      { source: "/find", has: [{ type: "query" as const, key: "cat", value: "インカレサークル" }], destination: "/find/inkare", permanent: true },
-      { source: "/find", has: [{ type: "query" as const, key: "cat", value: "バドミントン" }], destination: "/find/badminton", permanent: true },
-      { source: "/find", has: [{ type: "query" as const, key: "cat", value: "バスケ" }], destination: "/find/basket", permanent: true },
-      { source: "/find", has: [{ type: "query" as const, key: "cat", value: "社会人サークル" }], destination: "/find/shakaijin", permanent: true },
       // Railway旧フロントエンドURLからcomiu.linkへリダイレクト（PKCE domain mismatch防止）
       {
         source: "/:path*",

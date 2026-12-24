@@ -76,8 +76,23 @@ function getLiffStateRedirectUrl(request: NextRequest) {
   return redirectUrl;
 }
 
+const CAT_TO_SLUG: Record<string, string> = {
+  'インカレサークル': 'inkare',
+  'バドミントン': 'badminton',
+  'バスケ': 'basket',
+  '社会人サークル': 'shakaijin',
+};
+
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
+
+  // ── /find?cat=X → /find/[slug] クリーンリダイレクト ──
+  if (pathname === '/find') {
+    const cat = searchParams.get('cat');
+    if (cat && CAT_TO_SLUG[cat]) {
+      return NextResponse.redirect(new URL(`/find/${CAT_TO_SLUG[cat]}`, request.url), { status: 301 });
+    }
+  }
 
   // ── カノニカルリダイレクト ──
   const canonicalRedirectEnabled = process.env.CANONICAL_REDIRECT_ENABLED === 'true';
