@@ -436,7 +436,7 @@ export default async function TopPage() {
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
-                  const img = t.iconUrl || t.linePictureUrl;
+                  const customIcon = t.iconUrl?.includes('vercel-storage.com') ? t.iconUrl : null;
                   const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
                   const pc = t.portalCategory ?? '';
                   const categoryImg = pc === 'バドミントン' ? '/newcomiu/category-badminton.webp'
@@ -448,7 +448,7 @@ export default async function TopPage() {
                     : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
                     : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
                     : null;
-                  const cardBgImg = img || categoryImg || null;
+                  const cardBgImg = customIcon || categoryImg || t.linePictureUrl || null;
                   const url = t.code ? `/clubs/${t.code}` : '/find';
                   return (
                     <Link
