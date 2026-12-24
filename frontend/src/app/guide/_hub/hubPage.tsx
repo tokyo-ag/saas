@@ -457,9 +457,8 @@ export async function buildHubMetadata(category: string, area: string): Promise<
     : `${category}に関する記事と、COMIUに実際に登録されている団体をまとめて紹介しています。`);
   const url = `${SITE_URL}${buildCategoryAreaPath(category, area || undefined)}`;
 
-  // 主力4カテゴリーは常にインデックス許可、その他は3団体以上でインデックス
-  const PRIMARY_CATEGORIES = new Set(['バドミントン', 'バスケットボール', 'インカレサークル', '交流会']);
-  const hasContent = PRIMARY_CATEGORIES.has(category) || circles.length >= 3 || hasAreaRelevantArticle;
+  // 記事あり+団体3件以上の場合のみINDEX。記事なしのページは団体数に関わらずNOINDEX
+  const hasContent = hasAreaRelevantArticle && circles.length >= 3;
   const indexable = setting?.indexable ?? hasContent;
 
   return {
