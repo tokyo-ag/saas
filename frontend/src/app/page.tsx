@@ -201,6 +201,31 @@ export default async function TopPage() {
           availableLanguage: ['ja'],
         },
       },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: 'COMIUとは何ですか？',
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUは東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。バドミントン・バスケ・インカレサークル・社会人サークルなど、初心者歓迎・個人参加OKの団体を一覧で比較できます。' },
+          },
+          {
+            '@type': 'Question',
+            name: '東京で初心者歓迎のサークルを探すには？',
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUのサークル検索ページから、バドミントン・バスケ・インカレ・社会人サークルなどカテゴリー別に探せます。一人参加率・競技レベルなどのデータで自分に合ったサークルを見つけることができます。' },
+          },
+          {
+            '@type': 'Question',
+            name: '1人でサークルに参加しても大丈夫ですか？',
+            acceptedAnswer: { '@type': 'Answer', text: 'はい。COMIUに掲載しているサークルは一人参加率データを公開しています。個人参加率が高いサークルは、友達なしでも参加しやすい雰囲気です。上京したての方や「友達を作りたい」という社会人・学生に多く利用されています。' },
+          },
+          {
+            '@type': 'Question',
+            name: 'サークルへの参加費はいくらですか？',
+            acceptedAnswer: { '@type': 'Answer', text: '東京のスポーツサークルは1回あたり500〜2,000円程度が一般的です。バドミントンなど用具が必要なスポーツは体育館代・用具レンタル込みで1,000〜1,500円が相場です。各サークルのページで参加費を確認できます。' },
+          },
+        ],
+      },
     ],
   };
 
@@ -430,6 +455,32 @@ export default async function TopPage() {
             </div>
           </section>
         )}
+
+        {/* ── How it works ── */}
+        <section style={{ background: '#0F0F1A' }} className="py-16 px-4 sm:px-6">
+          <div className="mx-auto max-w-5xl">
+            <p className="text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase mb-5">COMIUとは</p>
+            <h2 className="text-2xl font-bold text-white mb-10">東京のサークル・コミュニティを<br className="sm:hidden" />見つけて参加するまで</h2>
+            <div className="grid gap-6 sm:grid-cols-3">
+              {[
+                { step: '01', title: 'カテゴリーで絞り込む', body: 'バドミントン・バスケ・インカレ・社会人など、興味あるジャンルで検索。初心者歓迎・一人参加率などのデータで比較できます。' },
+                { step: '02', title: 'イベントの日程を確認', body: '各サークルの開催スケジュール・参加費・場所を確認。自分のスケジュールに合ったイベントを選べます。' },
+                { step: '03', title: 'LINEで簡単に予約', body: '気に入ったサークルはLINEから予約。リマインドも自動で届くので、当日忘れることもありません。' },
+              ].map((item) => (
+                <div key={item.step} className="rounded-2xl p-6" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <span className="text-3xl font-black" style={{ color: 'rgba(6,199,85,0.4)' }}>{item.step}</span>
+                  <p className="mt-3 font-bold text-white">{item.title}</p>
+                  <p className="mt-2 text-sm leading-7 text-white/45">{item.body}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-8 text-center">
+              <Link href="/find" className="inline-flex rounded-lg bg-[#06C755] px-8 py-3 text-sm font-bold text-white hover:bg-[#05b34a] transition-colors">
+                サークルを探す →
+              </Link>
+            </div>
+          </div>
+        </section>
 
         {/* ── Footer ── */}
         <footer style={{ background: '#0C0C14', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
