@@ -180,9 +180,9 @@ export default async function TopPage() {
             className="absolute inset-0 w-full h-full object-cover"
             style={{ objectPosition: 'center center' }}
           />
-          {/* 上部グラデ（ヘッダー可読性） */}
+          {/* 上部グラデ（ヘッダー可読性 — 薄め、東京タワーを隠さない） */}
           <div className="absolute inset-0 pointer-events-none"
-            style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 25%)' }} />
+            style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, transparent 15%)' }} />
           {/* 下部グラデ（テキスト可読性 + ダーク背景へのつなぎ） */}
           <div className="absolute inset-0 pointer-events-none"
             style={{ background: 'linear-gradient(to top, rgba(5,3,2,1) 0%, rgba(5,3,2,0.8) 20%, rgba(5,3,2,0.2) 45%, transparent 65%)' }} />
@@ -190,7 +190,7 @@ export default async function TopPage() {
           {/* ヘッダー */}
           <header className="absolute top-0 left-0 right-0 z-20">
             <div className="flex items-center justify-between px-5 py-5">
-              <Link href="/" className="text-[15px] font-bold text-white">COMIU</Link>
+              <Link href="/" className="text-[15px] font-bold text-white" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}>COMIU</Link>
               <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-[13px] font-bold text-white">登録</Link>
             </div>
           </header>
