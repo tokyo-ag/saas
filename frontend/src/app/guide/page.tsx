@@ -159,6 +159,27 @@ export default async function GuidePage() {
             ))}
           </div>
         )}
+
+        {/* Category links to /find */}
+        <div className="mt-10 rounded-xl border border-[#06C755]/20 bg-[#06C755]/5 px-6 py-8">
+          <p className="text-base font-bold text-gray-900 mb-4">カテゴリー別にサークルを探す</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: 'バドミントン', slug: 'badminton' },
+              { label: 'バスケ', slug: 'basket' },
+              { label: 'インカレサークル', slug: 'inkare' },
+              { label: '社会人サークル', slug: 'shakaijin' },
+            ].map((cat) => (
+              <Link
+                key={cat.slug}
+                href={`/find/${cat.slug}`}
+                className="rounded-lg border border-[#06C755]/30 bg-white px-4 py-3 text-sm font-bold text-[#06C755] hover:bg-[#06C755]/5 transition text-center"
+              >
+                {cat.label}
+              </Link>
+            ))}
+          </div>
+        </div>
       </section>
     </main>
     </>
