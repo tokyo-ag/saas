@@ -1,4 +1,4 @@
-import {
+﻿import {
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -921,9 +921,22 @@ export class SuperadminService implements OnApplicationBootstrap {
       }
     }
 
+    const settings = await this.prisma.areaHubSetting.findMany({
+      select: { category: true, area: true, indexable: true },
+    });
+    const settingMap = new Map<string, boolean | null>(
+      settings.map((s) => [`${s.category}__${s.area}`, s.indexable ?? null]),
+    );
+
     return Array.from(buckets.values())
       .flatMap((byArea) => Array.from(byArea.values()))
-      .map((bucket) => ({ ...bucket, total: bucket.articleCount + bucket.circleCount + bucket.eventCount }))
+      .map((bucket) => {
+        const total = bucket.articleCount + bucket.circleCount + bucket.eventCount;
+        const computedIndex = bucket.articleCount >= 1 && bucket.circleCount >= 3;
+        const override = settingMap.get(`${bucket.category}__${bucket.area}`);
+        const indexable = override !== undefined && override !== null ? override : computedIndex;
+        return { ...bucket, total, indexable };
+      })
       .sort((a, b) => b.total - a.total || a.category.localeCompare(b.category, 'ja') || a.area.localeCompare(b.area, 'ja'));
   }
 
@@ -1320,3 +1333,4 @@ export class SuperadminService implements OnApplicationBootstrap {
     return this.prisma.pickupItem.delete({ where: { id } });
   }
 }
+

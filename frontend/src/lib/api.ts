@@ -1,4 +1,4 @@
-import { getToken, clearToken } from './auth';
+﻿import { getToken, clearToken } from './auth';
 import { CLIENT_API_BASE, DIRECT_API_URL } from './client-api-base';
 
 export const API_URL = DIRECT_API_URL;
@@ -1123,6 +1123,7 @@ export interface AreaHubSummaryRow {
   circleCount: number;
   eventCount: number;
   total: number;
+  indexable: boolean;
 }
 
 export interface AreaHubSetting {
@@ -2635,3 +2636,4 @@ export interface PublicBusinessInfo {
   hasUndisclosedItems: boolean;
   inquiryEmail: string;
 }
+

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -91,6 +91,7 @@ export default function AreaHubSummaryPage() {
                       </button>
                     </th>
                   ))}
+                  <th className="px-4 py-2.5 text-center">INDEX</th>
                   <th className="px-4 py-2.5"></th>
                   <th className="px-4 py-2.5"></th>
                 </tr>
@@ -103,6 +104,11 @@ export default function AreaHubSummaryPage() {
                     <td className="px-4 py-3 text-right text-gray-600">{row.circleCount}</td>
                     <td className="px-4 py-3 text-right text-gray-600">{row.articleCount}</td>
                     <td className="px-4 py-3 text-right text-gray-600">{row.eventCount}</td>
+                    <td className="px-4 py-3 text-center">
+                      <span className={row.indexable ? 'inline-block rounded px-1.5 py-0.5 text-xs font-bold bg-green-100 text-green-700' : 'inline-block rounded px-1.5 py-0.5 text-xs font-bold bg-gray-100 text-gray-400'}>
+                        {row.indexable ? 'INDEX' : 'NOINDEX'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-right">
                       <a
                         href={`${SITE_URL}${buildCategoryAreaPath(row.category, row.area)}`}
@@ -131,3 +137,5 @@ export default function AreaHubSummaryPage() {
     </div>
   );
 }
+
+
