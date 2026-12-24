@@ -67,12 +67,40 @@ const CATEGORY_META: Record<string, {
   },
 };
 
+const SLUG_TO_ARTICLE_CATEGORY: Record<string, string> = {
+  'inkare': 'インカレサークル',
+  'badminton': 'バドミントン',
+  'basket': 'バスケ',
+  'shakaijin': '社会人サークル',
+};
+
 const SLUG_TO_PORTAL_CATEGORY: Record<string, string> = {
   'inkare': 'インカレサークル',
   'badminton': 'バドミントン',
   'basket': 'バスケ',
   'shakaijin': '社会人サークル',
 };
+
+type OfficialArticle = {
+  slug: string;
+  title: string;
+  category: string | null;
+  updatedAt: string;
+};
+
+async function fetchArticlesByCategory(category: string): Promise<OfficialArticle[]> {
+  try {
+    const enc = encodeURIComponent(category);
+    const res = await fetch(`${API_URL}/api/public/official-articles?category=${enc}`, {
+      next: { revalidate },
+    });
+    if (!res.ok) return [];
+    const all = await res.json() as OfficialArticle[];
+    return all.filter((a) => a.category === category).slice(0, 5);
+  } catch {
+    return [];
+  }
+}
 
 async function fetchPortalTenants(): Promise<PortalTenant[]> {
   try {
@@ -141,7 +169,11 @@ export default async function CategoryPage({
   if (!meta) notFound();
 
   const portalCategory = SLUG_TO_PORTAL_CATEGORY[category];
-  const allTenants = await fetchPortalTenants();
+  const articleCategory = SLUG_TO_ARTICLE_CATEGORY[category];
+  const [allTenants, articles] = await Promise.all([
+    fetchPortalTenants(),
+    fetchArticlesByCategory(articleCategory),
+  ]);
   const tenants = allTenants.filter((t) => t.portalCategory === portalCategory);
 
   const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL);
@@ -276,6 +308,26 @@ export default async function CategoryPage({
                 </Link>
               );
             })}
+          </div>
+        )}
+
+        {articles.length > 0 && (
+          <div className="mt-10">
+            <p className="mb-4 text-sm font-bold text-gray-700">{meta.label}に関するガイド</p>
+            <div className="flex flex-col gap-3">
+              {articles.map((a) => (
+                <Link
+                  key={a.slug}
+                  href={`/guide/${a.slug}`}
+                  className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-5 py-4 text-sm font-medium text-gray-800 transition hover:border-[#06C755]/50 hover:text-[#06C755]"
+                >
+                  <span className="line-clamp-1">{a.title}</span>
+                  <svg viewBox="0 0 20 20" fill="none" className="ml-3 h-4 w-4 shrink-0" aria-hidden="true">
+                    <path d="M4 10h12M11 5l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </Link>
+              ))}
+            </div>
           </div>
         )}
 
