@@ -451,10 +451,10 @@ export async function buildHubMetadata(category: string, area: string): Promise<
 
   const title = setting?.seoTitle || (area
     ? `${area}の${category}サークル一覧｜初心者・社会人向け活動を検索`
-    : `${category}のサークル・イベント情報`);
+    : `東京の${category}サークル一覧｜初心者歓迎・一人参加OK`);
   const description = setting?.seoDescription || (area
     ? `${area}で参加者を募集している${category}サークルや活動を紹介。初心者歓迎、1人参加、社会人・大学生向けなど、地域や参加条件から比較できます。`
-    : `${category}に関する記事と、COMIUに実際に登録されている団体をまとめて紹介しています。`);
+    : `東京で${category}サークルを探すならCOMIU。初心者歓迎・一人参加OKの団体を一覧で比較できます。活動日・参加費・雰囲気を確認してLINEで予約。`);
   const url = `${SITE_URL}${buildCategoryAreaPath(category, area || undefined)}`;
 
   // 記事あり+団体3件以上の場合のみINDEX。記事なしのページは団体数に関わらずNOINDEX
