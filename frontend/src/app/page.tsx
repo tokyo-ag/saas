@@ -438,13 +438,12 @@ export default async function TopPage() {
                 {featured.slice(0, 8).map((t) => {
                   const img = t.iconUrl || t.linePictureUrl;
                   const allTags = [...(t.typeTags ?? []), ...(t.tags ?? [])];
-                  const fallbackImg = img ? null
-                    : allTags.includes('バドミントン') ? '/newcomiu/category-badminton.webp'
+                  const categoryImg = allTags.includes('バドミントン') ? '/newcomiu/category-badminton.webp'
                     : allTags.includes('バスケ') ? '/newcomiu/category-basketball.webp'
                     : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
                     : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
                     : null;
-                  const displayImg = img || fallbackImg;
+                  const cardBgImg = categoryImg || img || null;
                   const url = t.code ? `/clubs/${t.code}` : '/find';
                   return (
                     <Link
@@ -454,13 +453,18 @@ export default async function TopPage() {
                       style={{ border: '1px solid #E5E7EB' }}
                     >
                       <div className="relative bg-gray-100" style={{ aspectRatio: '4/3' }}>
-                        {displayImg ? (
-                          <img src={displayImg} alt={t.name} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
+                        {cardBgImg ? (
+                          <img src={cardBgImg} alt={t.name} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
                         ) : (
                           <div className="absolute inset-0 flex items-center justify-center" style={{ background: '#F3F0FF' }}>
                             <svg width="32" height="32" fill="none" stroke="#7C3AED" strokeWidth="1.5" viewBox="0 0 24 24">
                               <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
                             </svg>
+                          </div>
+                        )}
+                        {categoryImg && img && (
+                          <div className="absolute bottom-2 right-2 w-9 h-9 rounded-full overflow-hidden border-2 border-white shadow-md">
+                            <img src={img} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                           </div>
                         )}
                         {t.portalCategory && (
