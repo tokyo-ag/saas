@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+﻿import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -204,7 +204,7 @@ export default async function EventTopicPage({
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
           {
             '@type': 'ListItem',
             position: 2,

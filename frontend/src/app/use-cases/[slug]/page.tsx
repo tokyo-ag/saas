@@ -100,7 +100,7 @@ export default async function UseCasePage({
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
           {
             '@type': 'ListItem',
             position: 2,

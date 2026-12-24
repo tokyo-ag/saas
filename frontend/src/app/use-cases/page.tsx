@@ -39,7 +39,7 @@ export default function UseCasesPage() {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
           {
             '@type': 'ListItem',
             position: 2,

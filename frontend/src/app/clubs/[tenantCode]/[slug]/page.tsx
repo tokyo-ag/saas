@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from 'next/navigation';
+﻿import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -547,7 +547,7 @@ export default async function ClubCmsPage({
     description: '東京を中心に活動するインカレサークルBELLの公式サイト。大学生・短大生・専門学生を対象に、学生交流会やバスケ、バドミントンなどを開催。活動内容、参加方法、口コミ、開催情報をご紹介します。',
     mainEntity: { '@id': orgId },
     breadcrumb: { '@type': 'BreadcrumbList', itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+      { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
       { '@type': 'ListItem', position: 2, name: 'インカレサークルBELL', item: `${SITE_URL}/clubs/11221185/bell` },
     ]},
   } : {
@@ -578,7 +578,7 @@ export default async function ClubCmsPage({
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+      { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
       { '@type': 'ListItem', position: 2, name: tenantName, item: `${SITE_URL}/clubs/${canonicalTenantCode}/${page.slug}` },
     ],
   };

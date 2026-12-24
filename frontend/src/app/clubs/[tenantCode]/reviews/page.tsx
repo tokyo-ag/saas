@@ -145,7 +145,7 @@ function breadcrumbJsonLd(tenantCode: string, tenantName: string, slug: string |
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+      { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
       { '@type': 'ListItem', position: 2, name: tenantName, item: slug ? `${SITE_URL}/clubs/${tenantCode}/${slug}` : `${SITE_URL}/e/${tenantCode}` },
       { '@type': 'ListItem', position: 3, name: '口コミ・評判', item: `${SITE_URL}/clubs/${tenantCode}/reviews` },
     ],

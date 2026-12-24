@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+﻿import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -95,7 +95,7 @@ export default async function BlogListPage({
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+      { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
       { '@type': 'ListItem', position: 2, name: tenantName, item: `${SITE_URL}${homeHref}` },
       { '@type': 'ListItem', position: 3, name: 'ブログ', item: `${SITE_URL}/clubs/${tenantCode}/blog` },
     ],
