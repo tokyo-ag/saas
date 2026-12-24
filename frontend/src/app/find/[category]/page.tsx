@@ -190,7 +190,7 @@ export async function generateMetadata({
   };
 }
 
-function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteUrl: string, faqs: FaqItem[]) {
+function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteUrl: string, faqs: FaqItem[], tenants: PortalTenant[]) {
   const graph: object[] = [
     {
       '@type': 'ItemList',
@@ -198,6 +198,12 @@ function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteU
       description: meta.description,
       url: `${siteUrl}/find/${meta.slug}`,
       numberOfItems: count,
+      itemListElement: tenants.map((t, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        url: `/e/`,
+        name: t.lineDisplayName ?? t.name,
+      })),
     },
     {
       '@type': 'BreadcrumbList',
@@ -245,7 +251,7 @@ export default async function CategoryPage({
   const tenants = allTenants.filter((t) => t.portalCategory === portalCategory);
   const faqs = CATEGORY_FAQ[category] ?? [];
 
-  const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL, faqs);
+  const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL, faqs, tenants);
 
   return (
     <>
