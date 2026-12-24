@@ -1,4 +1,4 @@
-import { ImageResponse } from 'next/og';
+﻿import { ImageResponse } from 'next/og';
 
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
@@ -34,8 +34,9 @@ const CATEGORY_OG: Record<string, { h1: string; sub: string; color1: string; col
   },
 };
 
-export default function Image({ params }: { params: { category: string } }) {
-  const cat = CATEGORY_OG[params.category] ?? {
+export default async function Image({ params }: { params: Promise<{ category: string }> }) {
+  const { category } = await params;
+  const cat = CATEGORY_OG[category] ?? {
     h1: 'サークルを探す',
     sub: '初心者歓迎・個人参加OKの団体を比較',
     color1: '#06C755',
