@@ -256,11 +256,11 @@ export default async function TopPage() {
               loading="eager"
               decoding="async"
               className="w-full h-full object-cover"
-              style={{ objectPosition: 'left center' }}
+              style={{ objectPosition: '20% center' }}
             />
             {/* 左端グラデ: テキストパネルへ自然に溶ける */}
             <div className="absolute inset-0 pointer-events-none"
-              style={{ background: 'linear-gradient(to right, #09080f 0%, rgba(9,8,15,0.5) 20%, transparent 50%)' }} />
+              style={{ background: 'linear-gradient(to right, #09080f 0%, rgba(9,8,15,0.2) 15%, transparent 40%)' }} />
             {/* 写真上の引用テキスト */}
             <div className="absolute bottom-5 right-4 text-right hidden lg:block">
               <p className="italic text-[12px] leading-6" style={{ color: 'rgba(255,255,255,0.45)' }}>
