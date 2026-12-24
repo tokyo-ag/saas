@@ -55,12 +55,45 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function OrganizersPage() {
   const site = await fetchOfficialSite();
-  // トライアル告知バナーはstatus=publishedかつ見出しが入力されている時だけ表示する。
-  // H1・ヒーロー本体はこのデータに依存しないので、未設定/取得失敗でも表示は崩れない。
   const banner: TrialBanner | null =
     site?.status === "published" && site.heroTitle
       ? { heroTitle: site.heroTitle, heroLead: site.heroLead, primaryCtaHref: site.primaryCtaHref }
       : null;
 
-  return <ComiuLandingPage banner={banner} />;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        url: `${SITE_URL}/organizers`,
+        name: DEFAULT_TITLE,
+        description: DEFAULT_DESCRIPTION,
+        inLanguage: 'ja',
+        isPartOf: { '@type': 'WebSite', url: SITE_URL, name: 'COMIU' },
+      },
+      {
+        '@type': 'SoftwareApplication',
+        name: 'COMIU',
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        url: SITE_URL,
+        description: DEFAULT_DESCRIPTION,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY', name: '無料プラン' },
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          { '@type': 'Question', name: 'COMIUは無料で使えますか？', acceptedAnswer: { '@type': 'Answer', text: 'はい。団体ページ作成・イベント掲載・予約管理・LINEリマインドなど基本機能は無料でご利用いただけます。' } },
+          { '@type': 'Question', name: 'サークル・コミュニティの団体ページを作るには？', acceptedAnswer: { '@type': 'Answer', text: 'COMIUに登録するだけで団体ページが自動的に作成されます。写真・活動説明・イベントスケジュールをCMSで管理し、LINEでの予約受付もすぐに開始できます。' } },
+        ],
+      },
+    ],
+  };
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <ComiuLandingPage banner={banner} />
+    </>
+  );
 }
