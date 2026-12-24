@@ -268,6 +268,9 @@ export default async function TopPage() {
             src="/newcomiu/comiu-hero-q85.webp"
             alt=""
             aria-hidden="true"
+            fetchPriority="high"
+            loading="eager"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
             style={{ objectPosition: 'center 18%' }}
           />
