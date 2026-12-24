@@ -165,6 +165,7 @@ export default async function TopPage() {
 
       {/* ── モバイルヒーロー (lg以上で非表示) ── */}
       <section className="lg:hidden relative" style={{ height: '100svh', minHeight: '600px' }}>
+        {/* 本物写真: center centerで顔+夜景を最大限活かす */}
         <img
           src="/newcomiu/comiu-hero-q85.webp"
           alt=""
@@ -173,27 +174,71 @@ export default async function TopPage() {
           loading="eager"
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover"
-          style={{ objectPosition: '28% center' }}
+          style={{ objectPosition: 'center center' }}
         />
+        {/* 四隅ビネット: 写真をシネマティックに */}
         <div className="absolute inset-0 pointer-events-none"
-          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, transparent 20%)' }} />
+          style={{ background: 'radial-gradient(ellipse 120% 100% at 50% 40%, transparent 40%, rgba(5,3,2,0.55) 100%)' }} />
+        {/* 下部グラデ: テキストゾーン */}
         <div className="absolute inset-0 pointer-events-none"
-          style={{ background: 'linear-gradient(to top, rgba(5,3,2,0.97) 0%, rgba(5,3,2,0.82) 22%, rgba(5,3,2,0.25) 44%, transparent 60%)' }} />
+          style={{ background: 'linear-gradient(to top, rgba(5,3,2,1) 0%, rgba(5,3,2,0.9) 18%, rgba(5,3,2,0.5) 36%, rgba(5,3,2,0.1) 52%, transparent 65%)' }} />
+
+        {/* ヘッダー */}
         <header className="absolute top-0 left-0 right-0 z-20">
           <div className="flex items-center justify-between px-5 py-5">
-            <Link href="/" className="text-[15px] font-bold text-white" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}>COMIU</Link>
-            <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-[13px] font-bold text-white">登録</Link>
+            <Link href="/" className="text-[15px] font-bold tracking-widest text-white" style={{ textShadow: '0 1px 10px rgba(0,0,0,0.8)' }}>COMIU</Link>
+            <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-[13px] font-bold text-white">無料登録</Link>
           </div>
         </header>
+
+        {/* プラットフォーム信頼バッジ — 写真中央右に浮かせる */}
+        <div className="absolute z-10" style={{ top: '38%', right: '6%' }}>
+          <div className="rounded-2xl px-3 py-2 text-center" style={{ background: 'rgba(5,3,2,0.72)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.1)' }}>
+            <p className="text-[18px] font-bold text-white leading-none">20<span className="text-[11px] font-medium text-white/60">+</span></p>
+            <p className="text-[9px] text-white/50 mt-0.5">東京サークル</p>
+          </div>
+        </div>
+
+        {/* メインテキスト + CTA */}
         <div className="absolute bottom-0 left-0 right-0 px-6 pb-10">
-          <p className="text-[9px] font-medium tracking-[0.3em] uppercase mb-3" style={{ color: 'rgba(255,255,255,0.32)' }}>Tokyo Circle Search</p>
-          <h1 className="font-bold text-white" style={{ fontSize: 'clamp(1.85rem, 7.8vw, 2.4rem)', lineHeight: 1.08, letterSpacing: '-0.03em', textShadow: '0 2px 20px rgba(0,0,0,0.6)' }}>
+          {/* カテゴリータグ */}
+          <div className="flex gap-1.5 mb-4">
+            {['インカレ', 'バドミントン', 'バスケ', '社会人'].map((tag) => (
+              <span key={tag} className="rounded-full px-2.5 py-1 text-[10px] font-medium" style={{ background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                {tag}
+              </span>
+            ))}
+          </div>
+
+          <h1 className="font-bold text-white" style={{
+            fontSize: 'clamp(1.9rem, 8vw, 2.5rem)',
+            lineHeight: 1.06,
+            letterSpacing: '-0.035em',
+            textShadow: '0 2px 24px rgba(0,0,0,0.5)',
+          }}>
             インカレサークル、<br />東京で見つかる。
           </h1>
-          <p className="mt-3 text-[12px]" style={{ color: 'rgba(255,255,255,0.4)' }}>初心者歓迎・一人参加OK・LINEで予約</p>
+
+          <p className="mt-2.5 text-[12px] leading-5" style={{ color: 'rgba(255,255,255,0.45)' }}>
+            初心者歓迎・一人参加OK・LINEでかんたん予約
+          </p>
+
           <div className="mt-5 flex gap-2.5">
-            <Link href="/find/inkare" className="inline-flex items-center rounded-full px-5 py-2.5 text-[13px] font-bold text-white" style={{ background: '#06C755', boxShadow: '0 4px 16px rgba(6,199,85,0.42)' }}>サークルを探す</Link>
-            <Link href="/find" className="inline-flex items-center rounded-full px-4 py-2.5 text-[13px]" style={{ color: 'rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)' }}>カテゴリー</Link>
+            <Link
+              href="/find/inkare"
+              className="inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[13px] font-bold text-white"
+              style={{ background: '#06C755', boxShadow: '0 4px 20px rgba(6,199,85,0.45)' }}
+            >
+              サークルを探す
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </Link>
+            <Link
+              href="/find"
+              className="inline-flex items-center rounded-full px-4 py-3 text-[13px]"
+              style={{ color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.13)' }}
+            >
+              全カテゴリー
+            </Link>
           </div>
         </div>
       </section>
