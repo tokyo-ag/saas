@@ -90,10 +90,10 @@ export const metadata: Metadata = {
 
 /* ─── カテゴリーカード定義 ─── */
 const CAT_CARDS = [
-  { label: 'インカレサークル', href: '/find/inkare',   img: null,                                    bg: '#1e1b4b' },
-  { label: 'バドミントン',     href: '/find/badminton', img: '/newcomiu/hero-a.webp',                bg: '#1e3a5f' },
-  { label: 'バスケ',           href: '/find/basket',    img: '/newcomiu/hero-b.webp',                bg: '#7c2d12' },
-  { label: '社会人サークル',   href: '/find/shakaijin', img: '/newcomiu/hero-c.webp',                bg: '#3b0764' },
+  { label: 'インカレサークル', href: '/find/inkare',   img: '/newcomiu/category-intercollege.webp',                                    bg: '#1e1b4b' },
+  { label: 'バドミントン',     href: '/find/badminton', img: '/newcomiu/category-badminton.webp',                bg: '#1e3a5f' },
+  { label: 'バスケ',           href: '/find/basket',    img: '/newcomiu/category-basketball.webp',                bg: '#7c2d12' },
+  { label: '社会人サークル',   href: '/find/shakaijin', img: '/newcomiu/category-working-adults.webp',                bg: '#3b0764' },
 ] as const;
 
 export default async function TopPage() {
