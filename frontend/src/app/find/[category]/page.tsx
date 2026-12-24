@@ -32,38 +32,48 @@ const CATEGORY_META: Record<string, {
   description: string;
   h1: string;
   lead: string;
+  about: string;
+  tips: string[];
 }> = {
   'inkare': {
     slug: 'inkare',
     label: 'インカレサークル',
-    title: '東京のインカレサークル一覧｜初心者・個人参加歓迎【COMIU】',
+    title: '東京のインカレサークル一覧｜初心者・個人参加歓迎',
     description: '東京のインカレサークルを探すならCOMIU。大学を問わず参加できるインカレサークルを一覧で比較。バドミントン・バスケなど初心者歓迎・個人参加OKの団体を掲載中。',
     h1: '東京のインカレサークル一覧',
     lead: '大学を問わず参加できるインカレサークルを掲載。初心者歓迎・個人参加OKの団体を比較できます。',
+    about: 'インカレサークルとは、特定の大学に属さず複数の大学の学生が集まるサークルです。東京では20〜30人規模の活動的なインカレサークルが多く、バドミントン・バスケ・テニスなど様々なスポーツジャンルがあります。大学の垣根を超えて友達が作れる点が最大の魅力です。',
+    tips: ['まずはLINEオープンチャットや公式LINEへ参加するだけでOKな団体が多い', '初参加は「見学のみ」でも歓迎している団体がほとんど', '参加費は1回500〜2,000円が相場で、用具レンタルがある団体も'],
   },
   'badminton': {
     slug: 'badminton',
     label: 'バドミントン',
-    title: '東京のバドミントンサークル｜初心者歓迎・一人参加OK【COMIU】',
+    title: '東京のバドミントンサークル｜初心者歓迎・一人参加OK',
     description: '東京で初心者歓迎のバドミントンサークルを探すならCOMIU。ラケット貸出あり・個人参加OKの団体を掲載。活動日・参加費・雰囲気を比較して自分に合ったサークルを見つけよう。',
     h1: '東京のバドミントンサークル',
     lead: '初心者歓迎・ラケット貸出あり・一人参加OKのバドミントンサークルを掲載しています。',
+    about: '東京のバドミントンサークルは、週1〜2回の活動が多く、体育館や公共施設を借りて活動しています。ラケットや羽根はレンタルできる団体がほとんどなので、未経験者でも手ぶらで参加できます。一人参加率が高いサークルが多く、上京したての方や友達を作りたい方に特におすすめです。',
+    tips: ['ラケットは多くのサークルで無料貸出あり、手ぶらでOK', '体験参加・見学のみもほとんどのサークルで歓迎している', '参加費は1回500〜1,500円が一般的で、体育館代込みが多い'],
   },
   'basket': {
     slug: 'basket',
     label: 'バスケ',
-    title: '東京のバスケサークル｜初心者・社会人歓迎【COMIU】',
+    title: '東京のバスケサークル｜初心者・社会人歓迎',
     description: '東京でバスケサークルを探すならCOMIU。初心者歓迎・個人参加OKの団体を掲載中。活動頻度・参加費・雰囲気を比較して自分に合ったバスケサークルを見つけよう。',
     h1: '東京のバスケサークル',
     lead: '初心者・社会人歓迎のバスケサークルを掲載。個人参加OKで気軽に参加できます。',
+    about: '東京のバスケサークルは、ゆるく楽しむ初心者向けから、ガチ試合志向まで様々なレベルがあります。公共の体育館や室内コートで週1〜2回活動している団体が多く、一人参加OKのサークルも増えています。社会人でも参加しやすいよう、平日夜や土日開催の団体が主流です。',
+    tips: ['シューズのみ持参すれば参加できる団体が多い', '初参加時はドリブル・シュートの基礎から教えてもらえる', '1回の参加費は500〜1,500円程度が相場'],
   },
   'shakaijin': {
     slug: 'shakaijin',
     label: '社会人サークル',
-    title: '東京の社会人サークル｜スポーツ・初心者歓迎【COMIU】',
+    title: '東京の社会人サークル｜スポーツ・初心者歓迎',
     description: '東京で社会人向けスポーツサークルを探すならCOMIU。バドミントン・バスケなど初心者歓迎・個人参加OKの団体を一覧で比較。上京したての方にもおすすめ。',
     h1: '東京の社会人サークル',
     lead: 'バドミントン・バスケなど初心者歓迎のスポーツサークルを掲載。上京したての方にもおすすめです。',
+    about: '東京の社会人サークルは、仕事終わりや週末に気軽に参加できるコミュニティです。上京したての方や「友達が少ない」と感じている社会人に特に人気で、スポーツを通じて自然に友達が作れます。バドミントン・バスケ・フットサルなど種目も豊富で、初心者歓迎の団体がほとんどです。',
+    tips: ['平日夜・土日開催が多く、仕事帰りに参加しやすい', '一人参加率が高いため、知り合いゼロでも参加しやすい', '上京1年目の方が多く集まるサークルも存在する'],
   },
 };
 
@@ -182,11 +192,23 @@ export async function generateMetadata({
 function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteUrl: string) {
   return {
     '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    name: meta.h1,
-    description: meta.description,
-    url: `${siteUrl}/find/${meta.slug}`,
-    numberOfItems: count,
+    '@graph': [
+      {
+        '@type': 'ItemList',
+        name: meta.h1,
+        description: meta.description,
+        url: `${siteUrl}/find/${meta.slug}`,
+        numberOfItems: count,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: 'サークルを探す', item: `${siteUrl}/find` },
+          { '@type': 'ListItem', position: 3, name: meta.label, item: `${siteUrl}/find/${meta.slug}` },
+        ],
+      },
+    ],
   };
 }
 
@@ -407,7 +429,42 @@ export default async function CategoryPage({
           </div>
         )}
 
-        <div className="mt-10 rounded-xl border border-[#06C755]/20 bg-[#06C755]/5 px-6 py-8 text-center">
+        {/* About section */}
+        <div className="mt-10 rounded-xl border border-gray-200 bg-white px-6 py-6">
+          <h2 className="text-base font-bold text-gray-900">{meta.label}とは？</h2>
+          <p className="mt-3 text-sm leading-7 text-gray-600">{meta.about}</p>
+          {meta.tips.length > 0 && (
+            <div className="mt-4">
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">参加のヒント</p>
+              <ul className="space-y-1.5">
+                {meta.tips.map((tip, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
+                    <span className="mt-0.5 shrink-0 text-[#06C755]">✓</span>
+                    {tip}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Related categories */}
+        <div className="mt-8">
+          <p className="mb-3 text-sm font-bold text-gray-500">他のカテゴリーも探す</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {Object.values(CATEGORY_META).filter((c) => c.slug !== category).map((c) => (
+              <Link
+                key={c.slug}
+                href={`/find/${c.slug}`}
+                className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 hover:border-[#06C755] hover:text-[#06C755] transition"
+              >
+                {c.label} →
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-8 rounded-xl border border-[#06C755]/20 bg-[#06C755]/5 px-6 py-8 text-center">
           <p className="text-lg font-bold text-gray-900">コミュニティを運営していますか？</p>
           <p className="mt-2 text-sm leading-7 text-gray-600">
             COMIUでコミュニティを管理すると、このページに掲載されて参加者が見つけやすくなります。
