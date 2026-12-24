@@ -50,6 +50,9 @@ export async function generateMetadata({
   const tenantName = data?.tenantName ?? tenantCode;
   const title = `ブログ | ${tenantName}`;
   const postCount = data?.posts?.length ?? 0;
+  if (postCount === 0) {
+    return { robots: { index: false, follow: true } };
+  }
   const description = postCount > 0
     ? `${tenantName}の活動ブログ・お知らせ一覧。最新${postCount}件の記事を掲載しています。`
     : `${tenantName}の活動ブログ・お知らせ一覧。`;

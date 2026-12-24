@@ -244,12 +244,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // guide/tag/* と guide/area/* は NOINDEX のためsitemap除外
-  // 4カテゴリーハブページはINDEX対象なのでsitemapに含める
+  // 活動カテゴリーハブページ（/guide/[categorySlug]）はINDEX対象なのでsitemapに含める
+  // slugはlpTags.tsのACTIVITY_TAG_EVENT_CATEGORYに基づく（basket→basketball等）
   const guideHubPages: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/guide/badminton`, changeFrequency: 'weekly' as const, priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/guide/basket`, changeFrequency: 'weekly' as const, priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/guide/inkare`, changeFrequency: 'weekly' as const, priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/guide/shakaijin`, changeFrequency: 'weekly' as const, priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${SITE_URL}/guide/basketball`, changeFrequency: 'weekly' as const, priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${SITE_URL}/guide/futsal`, changeFrequency: 'weekly' as const, priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${SITE_URL}/guide/meetup`, changeFrequency: 'weekly' as const, priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
   ];
 
   // 公開済み競合が1件以上の場合のみ /compare 系をsitemapに含める
