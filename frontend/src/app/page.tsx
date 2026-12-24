@@ -448,7 +448,7 @@ export default async function TopPage() {
                     : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
                     : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
                     : null;
-                  const cardBgImg = categoryImg || img || null;
+                  const cardBgImg = img || categoryImg || null;
                   const url = t.code ? `/clubs/${t.code}` : '/find';
                   return (
                     <Link
@@ -465,11 +465,6 @@ export default async function TopPage() {
                             <svg width="32" height="32" fill="none" stroke="#7C3AED" strokeWidth="1.5" viewBox="0 0 24 24">
                               <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
                             </svg>
-                          </div>
-                        )}
-                        {categoryImg && img && (
-                          <div className="absolute bottom-2 right-2 w-9 h-9 rounded-full overflow-hidden border-2 border-white shadow-md">
-                            <img src={img} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                           </div>
                         )}
                         {t.portalCategory && (
