@@ -482,6 +482,30 @@ export default async function TopPage() {
           </div>
         </section>
 
+        {/* ── FAQ section ── */}
+        <section className="py-16 px-4 sm:px-6" style={{ background: '#0C0C14', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+          <div className="mx-auto max-w-5xl">
+            <p className="text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase mb-5">FAQ</p>
+            <h2 className="text-2xl font-bold text-white mb-10">よくある質問</h2>
+            <div className="flex flex-col gap-3">
+              {([
+                { q: 'COMIUとは何ですか？', a: 'COMIUは東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。バドミントン・バスケ・インカレサークル・社会人サークルなど、初心者歓迎・個人参加OKの団体を一覧で比較できます。' },
+                { q: '東京で初心者歓迎のサークルを探すには？', a: 'COMIUのサークル検索ページから、バドミントン・バスケ・インカレ・社会人サークルなどカテゴリー別に探せます。一人参加率・競技レベルなどのデータで自分に合ったサークルを見つけることができます。' },
+                { q: '1人でサークルに参加しても大丈夫ですか？', a: 'はい。COMIUに掲載しているサークルは一人参加率データを公開しています。個人参加率が高いサークルは、友達なしでも参加しやすい雰囲気です。上京したての方や「友達を作りたい」という社会人・学生に多く利用されています。' },
+                { q: 'サークルへの参加費はいくらですか？', a: '東京のスポーツサークルは1回あたり500〜2,000円程度が一般的です。バドミントンなど用具が必要なスポーツは体育館代・用具レンタル込みで1,000〜1,500円が相場です。各サークルのページで参加費を確認できます。' },
+              ] as const).map((item, i) => (
+                <details key={i} className="group rounded-xl px-5 py-4" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  <summary className="flex cursor-pointer items-center justify-between font-bold text-white text-sm">
+                    {item.q}
+                    <span className="ml-2 shrink-0 text-white/30 group-open:rotate-180 transition-transform">▾</span>
+                  </summary>
+                  <p className="mt-3 text-sm leading-7 text-white/50">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* ── Footer ── */}
         <footer style={{ background: '#0C0C14', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
           <div className="mx-auto max-w-6xl px-5 py-12">
