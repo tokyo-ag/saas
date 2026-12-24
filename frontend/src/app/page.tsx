@@ -226,7 +226,7 @@ export default async function TopPage() {
             </h1>
             {/* 紫アクセントライン */}
             <div style={{ width: 48, height: 3, background: '#7C3AED', marginTop: 14, borderRadius: 9999 }} />
-            <p className="mt-3 font-medium text-white" style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(255,255,255,0.75)' }}>
+            <p className="hidden lg:block mt-3 font-medium text-white" style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(255,255,255,0.75)' }}>
               大学の枠をこえて、<br className="lg:hidden" />
               東京でつながる、広がる。
             </p>
