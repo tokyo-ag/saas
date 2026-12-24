@@ -201,7 +201,7 @@ function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteU
       itemListElement: tenants.map((t, i) => ({
         '@type': 'ListItem',
         position: i + 1,
-        url: `/e/`,
+        url: t.code ? `${siteUrl}/e/${t.code}` : `${siteUrl}/find/${meta.slug}`,
         name: t.lineDisplayName ?? t.name,
       })),
     },
