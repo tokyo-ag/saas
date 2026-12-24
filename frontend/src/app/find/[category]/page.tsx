@@ -74,6 +74,33 @@ const SLUG_TO_ARTICLE_CATEGORY: Record<string, string> = {
   'shakaijin': '社会人サークル',
 };
 
+type FaqItem = { q: string; a: string };
+
+const CATEGORY_FAQ: Record<string, FaqItem[]> = {
+  'badminton': [
+    { q: '東京のバドミントンサークルは初心者でも参加できますか？', a: 'はい。COMIUに掲載しているバドミントンサークルの多くは初心者歓迎・ラケット貸出ありです。まずはLINEで気軽に問い合わせてみましょう。' },
+    { q: 'バドミントンサークルに1人で参加しても大丈夫ですか？', a: 'COMIUでは一人参加率を公開しています。一人参加率が高いサークルなら、友達なしでも気軽に参加できます。' },
+    { q: 'バドミントンサークルの参加費はどのくらいですか？', a: '東京のバドミントンサークルは体育館の利用料などを割り勘することが多く、1回500〜1,000円程度が目安です。サークルごとに異なるため、事前に確認しましょう。' },
+  ],
+  'basket': [
+    { q: '東京のバスケサークルは初心者でも入れますか？', a: 'はい。初心者歓迎を明記しているサークルも多く、基礎から教えてもらえます。COMIUで初心者向けのサークルを絞り込んで探せます。' },
+    { q: 'バスケサークルに1人で参加しても大丈夫ですか？', a: 'COMIUでは一人参加率データを公開しているサークルがあります。個人参加OKのサークルを選べば、友達なしでも安心して参加できます。' },
+    { q: '東京のバスケサークルはどこで活動していますか？', a: '区の体育館や民間のスポーツ施設を使用しているサークルが多いです。都心から郊外まで様々な場所で活動しているため、自分の自宅や職場の近くで探してみましょう。' },
+    { q: 'バスケ経験なしでもサークルに入れますか？', a: 'もちろんです。東京には未経験者を積極的に受け入れているバスケサークルが多くあります。まずはCOMIUで初心者歓迎のサークルを探してみてください。' },
+  ],
+  'inkare': [
+    { q: 'インカレサークルとは何ですか？', a: 'インカレサークルとは、特定の大学に属さず複数の大学の学生が参加できるサークルのことです。他大学の学生と交流できるのが魅力です。' },
+    { q: 'インカレサークルは大学に入学したばかりでも参加できますか？', a: 'はい。春の新歓期にはインカレサークルも新入生を積極的に募集しています。1年生から参加できるサークルがほとんどです。' },
+    { q: '東京のインカレサークルは怪しくないですか？', a: 'COMIUでは安全なサークルのみを掲載しています。活動実績・参加者のデータを公開しているため、安心して比較・選択できます。' },
+  ],
+  'shakaijin': [
+    { q: '東京の社会人サークルはどうやって探せばいいですか？', a: 'COMIUでは東京の社会人向けスポーツサークルをまとめて比較できます。バドミントン・バスケなど種目別に絞り込めます。' },
+    { q: '上京したての社会人でも参加しやすいサークルはありますか？', a: 'はい。COMIUに掲載しているサークルは個人参加率データを公開しており、1人参加率が高いサークルは上京したての方でも参加しやすい環境です。' },
+    { q: '社会人サークルの活動頻度はどのくらいですか？', a: '月1〜週1回程度まで様々です。週末や平日夜に活動するサークルが多く、仕事と両立しやすいのが特徴です。' },
+    { q: '社会人サークルで友達はできますか？', a: 'はい。社会人サークルは仕事以外のコミュニティを作る場として活用されています。同世代の仲間と出会い、充実した休日を過ごせます。' },
+  ],
+};
+
 const SLUG_TO_PORTAL_CATEGORY: Record<string, string> = {
   'inkare': 'インカレサークル',
   'badminton': 'バドミントン',
@@ -153,6 +180,18 @@ function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteU
   };
 }
 
+function faqJsonLd(faqs: FaqItem[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
+}
+
 function excerpt(text: string | null, len = 120): string {
   if (!text) return '';
   const clean = text.replace(/\n+/g, ' ').trim();
@@ -175,6 +214,7 @@ export default async function CategoryPage({
     fetchArticlesByCategory(articleCategory),
   ]);
   const tenants = allTenants.filter((t) => t.portalCategory === portalCategory);
+  const faqs = CATEGORY_FAQ[category] ?? [];
 
   const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL);
 
@@ -184,6 +224,12 @@ export default async function CategoryPage({
       type="application/ld+json"
       dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
     />
+    {faqs.length > 0 && (
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(faqs)) }}
+      />
+    )}
     <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
       {/* Header */}
       <header className="border-b border-gray-200 bg-white">
@@ -326,6 +372,26 @@ export default async function CategoryPage({
                     <path d="M4 10h12M11 5l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {faqs.length > 0 && (
+          <div className="mt-10">
+            <h2 className="mb-4 text-lg font-bold text-gray-900">{meta.label}についてよくある質問</h2>
+            <div className="flex flex-col gap-3">
+              {faqs.map((f, i) => (
+                <div key={i} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                  <div className="flex items-start gap-3 px-5 py-4">
+                    <span className="mt-0.5 shrink-0 rounded-full bg-[#06C755] px-2 text-xs font-bold leading-6 text-white">Q</span>
+                    <p className="font-bold text-gray-900">{f.q}</p>
+                  </div>
+                  <div className="flex items-start gap-3 border-t border-gray-100 bg-gray-50 px-5 py-4">
+                    <span className="mt-0.5 shrink-0 rounded-full border border-[#06C755] px-2 text-xs font-bold leading-6 text-[#06C755]">A</span>
+                    <p className="text-sm leading-7 text-gray-600">{f.a}</p>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
