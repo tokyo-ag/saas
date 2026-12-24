@@ -98,8 +98,8 @@ export default async function CompareDetailPage({ params }: Props) {
     description: competitor.summary,
     dateModified: competitor.updatedAt,
     datePublished: competitor.createdAt,
-    publisher: { '@type': 'Organization', name: '放課後ばすけ', url: 'https://comiu.jp' },
-    author: { '@type': 'Organization', name: '放課後ばすけ編集部' },
+    publisher: { '@type': 'Organization', name: 'COMIU', url: SITE_URL },
+    author: { '@type': 'Organization', name: 'COMIU', url: SITE_URL },
   };
 
   const softwareJsonLd = {
