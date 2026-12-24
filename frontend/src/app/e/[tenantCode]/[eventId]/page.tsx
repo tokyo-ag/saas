@@ -1,4 +1,4 @@
-export const revalidate = 60;
+﻿export const revalidate = 60;
 
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -312,7 +312,7 @@ function buildJsonLd(event: EventDetail, tenantSlug: string | undefined) {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'ホーム', item: SITE_URL },
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
           ...(event.tenantCode
             ? [
                 {
@@ -329,6 +329,14 @@ function buildJsonLd(event: EventDetail, tenantSlug: string | undefined) {
             name: event.title,
             item: eventUrl,
           },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          { '@type': 'Question', name: `このイベントはどこで開催されますか？`, acceptedAnswer: { '@type': 'Answer', text: `で開催されます。` } },
+          { '@type': 'Question', name: `参加費はいくらですか？`, acceptedAnswer: { '@type': 'Answer', text: event.priceMale != null && event.priceFemale != null ? `男性円・女性円です。` : `参加費は円です。` } },
+          { '@type': 'Question', name: `予約方法を教えてください`, acceptedAnswer: { '@type': 'Answer', text: `このページの予約ボタンからLINEを通じて簡単に予約できます。LINEアカウントがあればすぐに申し込めます。` } },
         ],
       },
     ],
