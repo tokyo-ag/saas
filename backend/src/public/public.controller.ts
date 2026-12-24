@@ -1001,6 +1001,24 @@ export class PublicController {
       }));
   }
 
+  @Get('sitemap-reviews')
+  async getSitemapReviews() {
+    const tenants = await this.prisma.tenant.findMany({
+      where: {
+        deletedAt: null,
+        bannedAt: null,
+        code: { not: null },
+        tenantReviews: { some: {} },
+        ...this.indexableWhere(),
+      },
+      select: { code: true, updatedAt: true },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return tenants
+      .filter((t) => t.code)
+      .map((t) => ({ tenantCode: t.code!, updatedAt: t.updatedAt }));
+  }
+
   @Get('sitemap-official-articles')
   async getSitemapOfficialArticles() {
     const rows = await this.prisma.$queryRaw<OfficialArticleRow[]>(Prisma.sql`

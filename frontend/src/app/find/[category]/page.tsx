@@ -154,16 +154,26 @@ export async function generateMetadata({
   const meta = CATEGORY_META[category];
   if (!meta) return {};
 
+  // Strip 【COMIU】 from title - Next.js template adds "| COMIU" automatically
+  const cleanTitle = meta.title.replace(/【COMIU】$/, '').trim();
+
   return {
-    title: meta.title,
+    title: cleanTitle,
     description: meta.description,
     alternates: { canonical: `${SITE_URL}/find/${meta.slug}` },
     openGraph: {
-      title: meta.title,
+      title: cleanTitle,
       description: meta.description,
       url: `${SITE_URL}/find/${meta.slug}`,
       type: 'website',
       locale: 'ja_JP',
+      images: [{ url: `${SITE_URL}/opengraph-image`, width: 1200, height: 630, alt: cleanTitle }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: cleanTitle,
+      description: meta.description,
+      images: [`${SITE_URL}/opengraph-image`],
     },
     robots: { index: true, follow: true },
   };

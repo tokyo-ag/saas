@@ -12,6 +12,7 @@ type SitemapPage = { tenantCode: string; slug: string; updatedAt: string };
 type SitemapBlogPost = { tenantCode: string; slug: string; updatedAt: string };
 type SitemapOfficialArticle = { slug: string; category?: string | null; areaTags?: string[]; updatedAt: string };
 type SitemapTenant = { tenantCode: string; updatedAt: string };
+type SitemapReview = { tenantCode: string; updatedAt: string };
 
 let lastSuccessfulEvents: SitemapEvent[] = [];
 let lastSuccessfulPages: SitemapPage[] = [];
@@ -19,6 +20,7 @@ let lastSuccessfulBlogPosts: SitemapBlogPost[] = [];
 let lastSuccessfulOfficialArticles: SitemapOfficialArticle[] = [];
 let lastSuccessfulTenants: SitemapTenant[] = [];
 let lastSuccessfulCompetitors: SitemapCompetitor[] = [];
+let lastSuccessfulReviews: SitemapReview[] = [];
 
 function staticLastModified() {
   const value = process.env.NEXT_PUBLIC_SITE_LAST_MODIFIED;
@@ -118,14 +120,30 @@ async function fetchSitemapCompetitors(): Promise<SitemapCompetitor[]> {
   }
 }
 
+async function fetchSitemapReviews(): Promise<SitemapReview[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/public/sitemap-reviews`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`sitemap-reviews returned ${res.status}`);
+    const reviews = (await res.json()) as SitemapReview[];
+    lastSuccessfulReviews = reviews;
+    return reviews;
+  } catch (error) {
+    if (lastSuccessfulReviews.length > 0) {
+      console.warn('[sitemap] using cached reviews after API failure', error);
+    }
+    return lastSuccessfulReviews;
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [events, pages, blogPosts, officialArticles, tenants, competitors] = await Promise.all([
+  const [events, pages, blogPosts, officialArticles, tenants, competitors, reviewTenants] = await Promise.all([
     fetchSitemapEvents(),
     fetchSitemapPages(),
     fetchSitemapBlogPosts(),
     fetchSitemapOfficialArticles(),
     fetchSitemapTenants(),
     fetchSitemapCompetitors(),
+    fetchSitemapReviews(),
   ]);
 
   // Tenant codes that already have a publicPage (and thus appear in cmsPages, reviewsIndexPages, eventsIndexPages)
@@ -170,20 +188,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Tenants without a publicPage also need their events index and reviews in the sitemap.
   const tenantsWithoutPage = tenants.filter((t) => !pagesTenantCodes.has(t.tenantCode));
 
-  const reviewsIndexPages: MetadataRoute.Sitemap = [
-    ...pages.map((p) => ({
-      url: `${SITE_URL}/clubs/${p.tenantCode}/reviews`,
-      lastModified: p.updatedAt ? new Date(p.updatedAt) : STATIC_LAST_MODIFIED,
-      changeFrequency: 'weekly' as const,
-      priority: 0.65,
-    })),
-    ...tenantsWithoutPage.map((t) => ({
-      url: `${SITE_URL}/clubs/${t.tenantCode}/reviews`,
-      lastModified: t.updatedAt ? new Date(t.updatedAt) : STATIC_LAST_MODIFIED,
-      changeFrequency: 'weekly' as const,
-      priority: 0.65,
-    })),
-  ];
+  // Only include review pages for tenants that actually have reviews (NOINDEX when empty)
+  const reviewTenantCodes = new Set(reviewTenants.map((r) => r.tenantCode));
+  const reviewsIndexPages: MetadataRoute.Sitemap = reviewTenants.map((r) => ({
+    url: `${SITE_URL}/clubs/${r.tenantCode}/reviews`,
+    lastModified: r.updatedAt ? new Date(r.updatedAt) : STATIC_LAST_MODIFIED,
+    changeFrequency: 'weekly' as const,
+    priority: 0.65,
+  }));
+  void reviewTenantCodes; // suppress unused warning
 
   const eventsIndexPages: MetadataRoute.Sitemap = [
     ...pages.map((p) => ({
