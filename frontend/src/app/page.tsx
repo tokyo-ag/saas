@@ -97,63 +97,10 @@ export const metadata: Metadata = {
 };
 
 const CATEGORIES = [
-  {
-    slug: 'badminton',
-    label: 'バドミントン',
-    gradient: 'from-[#14532d] to-[#052e16]',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="h-10 w-10 text-white/90" aria-hidden="true">
-        <circle cx="24" cy="16" r="8" stroke="currentColor" strokeWidth="2" fill="none"/>
-        <line x1="24" y1="24" x2="24" y2="42" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
-        <line x1="16" y1="8" x2="24" y2="16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-        <line x1="32" y1="8" x2="24" y2="16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-        <line x1="16" y1="24" x2="24" y2="16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-        <line x1="32" y1="24" x2="24" y2="16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-      </svg>
-    ),
-  },
-  {
-    slug: 'basket',
-    label: 'バスケ',
-    gradient: 'from-[#7c2d12] to-[#431407]',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="h-10 w-10 text-white/90" aria-hidden="true">
-        <circle cx="24" cy="24" r="14" stroke="currentColor" strokeWidth="2" fill="none"/>
-        <path d="M10 24h28" stroke="currentColor" strokeWidth="1.8"/>
-        <path d="M24 10v28" stroke="currentColor" strokeWidth="1.8"/>
-        <path d="M14 14.5a12 12 0 0 1 10 9.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
-        <path d="M34 14.5a12 12 0 0 0-10 9.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
-        <path d="M14 33.5a12 12 0 0 0 10-9.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
-        <path d="M34 33.5a12 12 0 0 1-10-9.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
-      </svg>
-    ),
-  },
-  {
-    slug: 'inkare',
-    label: 'インカレ',
-    gradient: 'from-[#1e3a8a] to-[#172554]',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="h-10 w-10 text-white/90" aria-hidden="true">
-        <path d="M24 11L7 20l17 9 17-9-17-9z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="none"/>
-        <path d="M14 25.5v9c0 2.5 4.5 5 10 5s10-2.5 10-5v-9" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="none"/>
-        <line x1="41" y1="20" x2="41" y2="30" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-        <circle cx="41" cy="32" r="1.5" fill="currentColor"/>
-      </svg>
-    ),
-  },
-  {
-    slug: 'shakaijin',
-    label: '社会人',
-    gradient: 'from-[#5b21b6] to-[#2e1065]',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="h-10 w-10 text-white/90" aria-hidden="true">
-        <circle cx="18" cy="16" r="5" stroke="currentColor" strokeWidth="2" fill="none"/>
-        <path d="M8 38c0-6 4.5-10 10-10s10 4 10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/>
-        <circle cx="32" cy="16" r="4" stroke="currentColor" strokeWidth="1.8" fill="none"/>
-        <path d="M28 38c0-5 2.5-8 6-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none"/>
-      </svg>
-    ),
-  },
+  { slug: 'inkare',    label: 'インカレ',   sub: '他大学と繋がる' },
+  { slug: 'badminton', label: 'バドミントン', sub: '初心者歓迎' },
+  { slug: 'basket',    label: 'バスケ',     sub: '一人参加OK' },
+  { slug: 'shakaijin', label: '社会人',     sub: '上京・友達作り' },
 ] as const;
 
 export default async function TopPage() {
@@ -257,139 +204,124 @@ export default async function TopPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <main className="relative min-h-screen" style={{ background: '#0C0C14' }}>
 
-        {/* ── Header (absolute over hero) ── */}
+      {/* ─────────────────────────────────────────
+          HERO — 全画面写真。テキストは最小限。
+      ───────────────────────────────────────── */}
+      <section className="relative" style={{ height: '100svh', minHeight: '640px' }}>
+
+        {/* 背景写真 */}
+        <img
+          src="/newcomiu/comiu-hero-q85.webp"
+          alt=""
+          aria-hidden="true"
+          fetchPriority="high"
+          loading="eager"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ objectPosition: 'center 10%' }}
+        />
+
+        {/* 上部の薄いグラデ（ヘッダー可読性） */}
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 25%)' }}
+        />
+
+        {/* 下部グラデ（キャッチコピー可読性） */}
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(to top, rgba(4,2,1,1) 0%, rgba(4,2,1,0.75) 18%, rgba(4,2,1,0) 42%)' }}
+        />
+
+        {/* ヘッダー */}
         <header className="absolute top-0 left-0 right-0 z-20">
-          <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-5">
-            <Link href="/" className="text-base font-bold text-white tracking-tight">
-              COMIU
-            </Link>
+          <div className="mx-auto flex max-w-6xl items-center px-5 py-5">
+            <Link href="/" className="text-base font-bold text-white tracking-tight">COMIU</Link>
             <nav className="ml-auto flex items-center gap-5">
-              <Link href="/find/badminton" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">バドミントン</Link>
-              <Link href="/find/basket" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">バスケ</Link>
-              <Link href="/find/inkare" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">インカレ</Link>
-              <Link href="/find/shakaijin" className="hidden lg:inline text-sm font-medium text-white/60 hover:text-white transition-colors">社会人</Link>
-              <Link href="/find" className="text-sm font-medium text-white/60 hover:text-white transition-colors">すべて</Link>
-              <Link
-                href="/register"
-                className="rounded-lg bg-[#06C755] px-4 py-2 text-sm font-bold text-white hover:bg-[#05b34a] transition-colors"
-              >
-                登録
-              </Link>
+              <Link href="/find/inkare"   className="hidden lg:inline text-sm text-white/60 hover:text-white transition-colors">インカレ</Link>
+              <Link href="/find/badminton" className="hidden lg:inline text-sm text-white/60 hover:text-white transition-colors">バドミントン</Link>
+              <Link href="/find/basket"   className="hidden lg:inline text-sm text-white/60 hover:text-white transition-colors">バスケ</Link>
+              <Link href="/find/shakaijin" className="hidden lg:inline text-sm text-white/60 hover:text-white transition-colors">社会人</Link>
+              <Link href="/find"          className="text-sm text-white/60 hover:text-white transition-colors">すべて</Link>
+              <Link href="/register"      className="rounded-lg bg-[#06C755] px-4 py-2 text-sm font-bold text-white hover:bg-[#05b34a] transition-colors">登録</Link>
             </nav>
           </div>
         </header>
 
-        {/* ── Hero ── */}
-        <section
-          className="relative overflow-hidden"
-          style={{ height: '92svh', minHeight: '580px', maxHeight: '900px' }}
-        >
-          <img
-            src="/newcomiu/comiu-hero-q85.webp"
-            alt=""
-            aria-hidden="true"
-            fetchPriority="high"
-            loading="eager"
-            decoding="async"
-            className="absolute inset-0 h-full w-full object-cover"
-            style={{ objectPosition: 'center 12%' }}
-          />
-          {/* 右側（東京タワー側）を暗く → テキスト可読性確保 */}
-          <div
-            className="absolute inset-0"
+        {/* キャッチコピー — 写真の下1/4だけ */}
+        <div className="absolute bottom-0 left-0 right-0 px-6 pb-10 sm:px-10 sm:pb-14">
+          <p className="text-[11px] font-semibold tracking-[0.2em] text-white/40 uppercase mb-3">Tokyo Circle Search</p>
+          <h1
+            className="font-bold text-white"
             style={{
-              background: 'linear-gradient(to left, rgba(5,3,2,0.88) 0%, rgba(5,3,2,0.55) 45%, rgba(5,3,2,0) 70%)',
+              fontSize: 'clamp(2rem, 6.5vw, 3.8rem)',
+              lineHeight: 1.15,
+              letterSpacing: '-0.02em',
+              textShadow: '0 2px 20px rgba(0,0,0,0.5)',
             }}
-          />
-          {/* 下部グラデーション */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background: 'linear-gradient(to top, rgba(5,3,2,0.8) 0%, rgba(5,3,2,0.1) 35%, rgba(5,3,2,0) 55%)',
-            }}
-          />
-          {/* テキスト: 右下に配置 */}
-          <div
-            className="absolute bottom-0 right-0 px-5 pb-10 sm:px-10 sm:pb-14 text-right"
-            style={{ maxWidth: 'min(420px, 100vw)' }}
           >
-            <h1
-              className="font-bold text-white"
-              style={{
-                fontSize: 'clamp(1.55rem, 5.5vw, 3.2rem)',
-                lineHeight: 1.2,
-                letterSpacing: '-0.025em',
-                textShadow: '0 1px 20px rgba(0,0,0,0.7)',
-              }}
-            >
-              インカレサークル、<br />東京で見つかる。
-            </h1>
-            <p
-              className="mt-3 text-white/55"
-              style={{ fontSize: 'clamp(0.75rem, 3vw, 0.9rem)', lineHeight: 1.6 }}
-            >
-              初心者歓迎・一人参加OK<br />LINEでかんたん予約
-            </p>
-            <div className="mt-5 flex gap-2.5 justify-end flex-wrap">
-              <Link
-                href="/find/inkare"
-                className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
-                style={{ background: '#06C755' }}
-              >
-                サークルを探す
-              </Link>
-            </div>
-          </div>
-        </section>
+            インカレサークル、<br />東京で見つかる。
+          </h1>
+          <p className="mt-3 text-white/50 text-sm">初心者歓迎・一人参加OK・LINEで予約</p>
 
-        {/* ── Search bar ── */}
-        <section style={{ background: 'linear-gradient(to bottom, #0a0402, #0C0C14)' }} className="px-4 py-8 sm:px-6 sm:py-10">
+          {/* スクロールヒント */}
+          <div className="mt-8 flex items-center gap-2 text-white/30">
+            <span className="text-xs tracking-widest uppercase">Scroll</span>
+            <svg className="w-4 h-4 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      {/* ─────────────────────────────────────────
+          MAIN CONTENT — 写真の下から引き上がる
+      ───────────────────────────────────────── */}
+      <main style={{ background: '#080810' }}>
+
+        {/* 検索 */}
+        <section className="px-4 pt-10 pb-6 sm:px-6">
           <div className="mx-auto max-w-xl">
-            <p className="mb-3 text-center text-xs text-white/35">サークル名・スポーツ・エリアで検索</p>
             <TopSearchBar />
           </div>
         </section>
 
-        {/* ── Category tiles ── */}
-        <section style={{ background: '#0C0C14' }} className="px-4 pb-10 sm:px-6">
+        {/* カテゴリー — 横スクロール（モバイル） / 4列（デスクトップ） */}
+        <section className="px-4 pb-10 sm:px-6">
           <div className="mx-auto max-w-5xl">
-            <h2 className="mb-5 text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase">
-              カテゴリーから探す
-            </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <p className="text-[11px] font-bold tracking-[0.15em] text-white/25 uppercase mb-4">カテゴリー</p>
+            <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 sm:overflow-visible"
+              style={{ scrollbarWidth: 'none' }}>
               {CATEGORIES.map((cat) => (
                 <Link
                   key={cat.slug}
                   href={`/find/${cat.slug}`}
-                  className={`group relative flex flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-br ${cat.gradient} transition hover:scale-[1.02] hover:brightness-110`}
-                  style={{ aspectRatio: '1 / 1', padding: '1.5rem' }}
+                  className="group flex-shrink-0 rounded-2xl transition hover:brightness-110"
+                  style={{
+                    width: '44vw',
+                    maxWidth: '200px',
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    padding: '1.25rem',
+                  }}
                 >
-                  <div className="absolute inset-0 opacity-0 transition group-hover:opacity-100" style={{ background: 'rgba(255,255,255,0.06)' }} />
-                  <div style={{ filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.4))' }}>{cat.icon}</div>
-                  <span className="text-sm font-bold text-white drop-shadow-sm">{cat.label}</span>
-                  <span className="text-[10px] text-white/50 font-medium">探す →</span>
+                  <p className="font-bold text-white text-base">{cat.label}</p>
+                  <p className="text-xs text-white/35 mt-1">{cat.sub}</p>
+                  <p className="text-xs text-[#06C755] mt-3 font-medium">探す →</p>
                 </Link>
               ))}
             </div>
           </div>
         </section>
 
-        {/* ── Club listing ── */}
+        {/* サークル一覧 */}
         {featured.length > 0 && (
-          <section style={{ background: '#111118' }} className="px-4 py-10 sm:px-6">
+          <section className="px-4 py-10 sm:px-6" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
             <div className="mx-auto max-w-6xl">
               <div className="mb-6 flex items-center justify-between">
-                <h2 className="text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase">
-                  掲載サークル一覧
-                </h2>
-                <Link
-                  href="/find"
-                  className="text-xs font-bold text-[#06C755] hover:underline"
-                >
-                  すべて見る →
-                </Link>
+                <p className="text-[11px] font-bold tracking-[0.15em] text-white/25 uppercase">掲載サークル</p>
+                <Link href="/find" className="text-xs font-bold text-[#06C755] hover:underline">すべて見る →</Link>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
@@ -399,10 +331,9 @@ export default async function TopPage() {
                       key={t.id}
                       href={`/e/${t.code}`}
                       className="group flex flex-col overflow-hidden rounded-2xl transition hover:brightness-105"
-                      style={{ background: '#1A1A24' }}
+                      style={{ background: '#13131e' }}
                     >
-                      {/* 4:5 portrait */}
-                      <div className="relative w-full overflow-hidden" style={{ aspectRatio: '4 / 5' }}>
+                      <div className="relative w-full overflow-hidden" style={{ aspectRatio: '1 / 1' }}>
                         {imgSrc ? (
                           <img
                             src={imgSrc}
@@ -411,53 +342,30 @@ export default async function TopPage() {
                           />
                         ) : (
                           <div
-                            className="absolute inset-0 flex items-center justify-center text-5xl font-black text-white/20"
-                            style={{ background: 'linear-gradient(135deg, #1f2937, #111827)' }}
+                            className="absolute inset-0 flex items-center justify-center text-4xl font-black text-white/15"
+                            style={{ background: 'linear-gradient(135deg, #1a1a2e, #0f0f1a)' }}
                           >
                             {(t.lineDisplayName ?? t.name).slice(0, 1)}
                           </div>
                         )}
-                        {/* Category badge */}
                         {t.portalCategory && (
                           <span
-                            className="absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[10px] font-bold text-white"
-                            style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)' }}
+                            className="absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                            style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(8px)' }}
                           >
                             {t.portalCategory}
                           </span>
                         )}
                       </div>
-                      {/* Card body */}
                       <div className="px-3 py-3">
-                        <p className="truncate text-sm font-bold text-white/90">
-                          {t.lineDisplayName ?? t.name}
-                        </p>
+                        <p className="truncate text-sm font-bold text-white/90">{t.lineDisplayName ?? t.name}</p>
                         {t.description && (
-                          <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/35">
-                            {excerpt(t.description)}
-                          </p>
-                        )}
-                        {t.tenantAttributes.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1">
-                            {t.tenantAttributes.slice(0, 2).map((a) => (
-                              <span
-                                key={a}
-                                className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                                style={{ background: 'rgba(6,199,85,0.12)', color: '#06C755' }}
-                              >
-                                {a}
-                              </span>
-                            ))}
-                          </div>
+                          <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{excerpt(t.description)}</p>
                         )}
                         {(t.soloParticipationRate != null || t.skillLevel != null) && (
-                          <div className="mt-2 flex gap-2 text-[10px] text-white/35">
-                            {t.soloParticipationRate != null && (
-                              <span>👤 {t.soloParticipationRate}%</span>
-                            )}
-                            {t.skillLevel != null && (
-                              <span>⭐ {t.skillLevel}/5</span>
-                            )}
+                          <div className="mt-2 flex gap-2 text-[10px] text-white/30">
+                            {t.soloParticipationRate != null && <span>一人 {t.soloParticipationRate}%</span>}
+                            {t.skillLevel != null && <span>Lv.{t.skillLevel}/5</span>}
                           </div>
                         )}
                       </div>
@@ -469,28 +377,27 @@ export default async function TopPage() {
           </section>
         )}
 
-        {/* ── Latest Guide Articles ── */}
+        {/* ガイド記事 */}
         {latestArticles.length > 0 && (
-          <section style={{ background: '#0C0C14' }} className="py-16">
-            <div className="mx-auto max-w-6xl px-5">
-              <h2 className="text-lg font-bold text-white/80 mb-6">COMIUガイド</h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="px-4 py-12 sm:px-6" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+            <div className="mx-auto max-w-6xl">
+              <p className="text-[11px] font-bold tracking-[0.15em] text-white/25 uppercase mb-4">ガイド</p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {latestArticles.map((a) => (
                   <Link
                     key={a.slug}
                     href={`/guide/${a.slug}`}
-                    className="rounded-xl border border-white/8 bg-white/4 p-5 hover:bg-white/8 transition-colors"
+                    className="rounded-xl p-5 transition hover:brightness-110"
+                    style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
                   >
                     {a.category && (
                       <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold mb-2"
-                        style={{ background: 'rgba(6,199,85,0.15)', color: '#06C755' }}>
+                        style={{ background: 'rgba(6,199,85,0.12)', color: '#06C755' }}>
                         {a.category}
                       </span>
                     )}
                     <p className="text-sm font-semibold text-white leading-snug line-clamp-2">{a.title}</p>
-                    {a.excerpt && (
-                      <p className="mt-2 text-xs text-white/40 line-clamp-2">{a.excerpt}</p>
-                    )}
+                    {a.excerpt && <p className="mt-2 text-xs text-white/35 line-clamp-2">{a.excerpt}</p>}
                   </Link>
                 ))}
               </div>
@@ -498,109 +405,95 @@ export default async function TopPage() {
           </section>
         )}
 
-        {/* ── How it works ── */}
-        <section style={{ background: '#0F0F1A' }} className="py-16 px-4 sm:px-6">
+        {/* How it works */}
+        <section className="px-4 py-14 sm:px-6" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
           <div className="mx-auto max-w-5xl">
-            <p className="text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase mb-5">COMIUとは</p>
-            <h2 className="text-2xl font-bold text-white mb-10">東京のサークル・コミュニティを<br className="sm:hidden" />見つけて参加するまで</h2>
-            <div className="grid gap-6 sm:grid-cols-3">
+            <p className="text-[11px] font-bold tracking-[0.15em] text-white/25 uppercase mb-4">使い方</p>
+            <h2 className="text-xl font-bold text-white mb-8">探して、比べて、予約まで。</h2>
+            <div className="grid gap-4 sm:grid-cols-3">
               {[
-                { step: '01', title: 'カテゴリーで絞り込む', body: 'バドミントン・バスケ・インカレ・社会人など、興味あるジャンルで検索。初心者歓迎・一人参加率などのデータで比較できます。' },
-                { step: '02', title: 'イベントの日程を確認', body: '各サークルの開催スケジュール・参加費・場所を確認。自分のスケジュールに合ったイベントを選べます。' },
-                { step: '03', title: 'LINEで簡単に予約', body: '気に入ったサークルはLINEから予約。リマインドも自動で届くので、当日忘れることもありません。' },
+                { n: '1', t: 'カテゴリーで絞り込む', b: 'インカレ・バドミントン・バスケ・社会人から選ぶ。初心者歓迎・一人参加率で絞れる。' },
+                { n: '2', t: 'サークルを比較する', b: '開催日・場所・参加費をまとめて確認。自分のペースで選べる。' },
+                { n: '3', t: 'LINEで予約する', b: '気に入ったサークルはそのままLINEで予約。リマインドも自動。' },
               ].map((item) => (
-                <div key={item.step} className="rounded-2xl p-6" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <span className="text-3xl font-black" style={{ color: 'rgba(6,199,85,0.4)' }}>{item.step}</span>
-                  <p className="mt-3 font-bold text-white">{item.title}</p>
-                  <p className="mt-2 text-sm leading-7 text-white/45">{item.body}</p>
+                <div key={item.n} className="rounded-2xl p-6" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <span className="text-2xl font-black" style={{ color: 'rgba(6,199,85,0.5)' }}>{item.n}</span>
+                  <p className="mt-3 font-bold text-white text-sm">{item.t}</p>
+                  <p className="mt-2 text-xs leading-6 text-white/40">{item.b}</p>
                 </div>
               ))}
             </div>
             <div className="mt-8 text-center">
-              <Link href="/find" className="inline-flex rounded-lg bg-[#06C755] px-8 py-3 text-sm font-bold text-white hover:bg-[#05b34a] transition-colors">
+              <Link href="/find" className="inline-flex rounded-full bg-[#06C755] px-8 py-3 text-sm font-bold text-white hover:bg-[#05b34a] transition-colors">
                 サークルを探す →
               </Link>
             </div>
           </div>
         </section>
 
-        {/* ── FAQ section ── */}
-        <section className="py-16 px-4 sm:px-6" style={{ background: '#0C0C14', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          <div className="mx-auto max-w-5xl">
-            <p className="text-[11px] font-bold tracking-[0.15em] text-white/30 uppercase mb-5">FAQ</p>
-            <h2 className="text-2xl font-bold text-white mb-10">よくある質問</h2>
-            <div className="flex flex-col gap-3">
+        {/* FAQ */}
+        <section className="px-4 py-14 sm:px-6" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+          <div className="mx-auto max-w-3xl">
+            <p className="text-[11px] font-bold tracking-[0.15em] text-white/25 uppercase mb-4">FAQ</p>
+            <div className="flex flex-col gap-2">
               {([
-                { q: 'COMIUとは何ですか？', a: 'COMIUは東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。バドミントン・バスケ・インカレサークル・社会人サークルなど、初心者歓迎・個人参加OKの団体を一覧で比較できます。' },
-                { q: '東京で初心者歓迎のサークルを探すには？', a: 'COMIUのサークル検索ページから、バドミントン・バスケ・インカレ・社会人サークルなどカテゴリー別に探せます。一人参加率・競技レベルなどのデータで自分に合ったサークルを見つけることができます。' },
-                { q: '1人でサークルに参加しても大丈夫ですか？', a: 'はい。COMIUに掲載しているサークルは一人参加率データを公開しています。個人参加率が高いサークルは、友達なしでも参加しやすい雰囲気です。上京したての方や「友達を作りたい」という社会人・学生に多く利用されています。' },
-                { q: 'サークルへの参加費はいくらですか？', a: '東京のスポーツサークルは1回あたり500〜2,000円程度が一般的です。バドミントンなど用具が必要なスポーツは体育館代・用具レンタル込みで1,000〜1,500円が相場です。各サークルのページで参加費を確認できます。' },
+                { q: 'COMIUとは何ですか？', a: '東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。インカレ・バドミントン・バスケ・社会人サークルなど初心者歓迎・一人参加OKの団体を比較できます。' },
+                { q: '1人でサークルに参加しても大丈夫ですか？', a: 'はい。掲載サークルは一人参加率データを公開しています。上京したての方や「友達を作りたい」社会人・学生に多く利用されています。' },
+                { q: 'サークルへの参加費はいくらですか？', a: '1回あたり500〜2,000円程度が一般的です。各サークルのページで参加費を確認できます。' },
+                { q: '上京したての社会人が友達を作るには？', a: 'スポーツサークルへの参加が効果的です。COMIUでは一人参加率が高いサークルを掲載しており、LINEで気軽に問い合わせができます。' },
               ] as const).map((item, i) => (
-                <details key={i} className="group rounded-xl px-5 py-4" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                  <summary className="flex cursor-pointer items-center justify-between font-bold text-white text-sm">
+                <details key={i} className="group rounded-xl px-5 py-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <summary className="flex cursor-pointer items-center justify-between font-semibold text-white/80 text-sm">
                     {item.q}
-                    <span className="ml-2 shrink-0 text-white/30 group-open:rotate-180 transition-transform">▾</span>
+                    <span className="ml-2 shrink-0 text-white/25 group-open:rotate-180 transition-transform">▾</span>
                   </summary>
-                  <p className="mt-3 text-sm leading-7 text-white/50">{item.a}</p>
+                  <p className="mt-3 text-sm leading-7 text-white/45">{item.a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        {/* ── Footer ── */}
-        <footer style={{ background: '#0C0C14', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+        {/* Footer */}
+        <footer style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
           <div className="mx-auto max-w-6xl px-5 py-12">
             <div className="grid gap-8 sm:grid-cols-4">
               <div>
                 <p className="font-bold text-white">COMIU</p>
-                <p className="mt-2 text-xs leading-6 text-white/40">
-                  東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。
-                </p>
-                <Link
-                  href="/register"
-                  className="mt-5 inline-block rounded-lg bg-[#06C755] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#05b34a] transition-colors"
-                >
+                <p className="mt-2 text-xs leading-6 text-white/35">東京のサークルを探してLINEで予約できるサービス。</p>
+                <Link href="/register" className="mt-5 inline-block rounded-lg bg-[#06C755] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#05b34a] transition-colors">
                   無料で登録する
                 </Link>
               </div>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-white/30">
-                  サークルを探す
-                </p>
-                <ul className="mt-4 space-y-2.5 text-sm text-white/50">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-white/25">サークルを探す</p>
+                <ul className="mt-4 space-y-2.5 text-sm text-white/45">
+                  <li><Link href="/find/inkare"    className="hover:text-white transition-colors">インカレサークル</Link></li>
                   <li><Link href="/find/badminton" className="hover:text-white transition-colors">バドミントン</Link></li>
-                  <li><Link href="/find/basket" className="hover:text-white transition-colors">バスケ</Link></li>
-                  <li><Link href="/find/inkare" className="hover:text-white transition-colors">インカレサークル</Link></li>
+                  <li><Link href="/find/basket"    className="hover:text-white transition-colors">バスケ</Link></li>
                   <li><Link href="/find/shakaijin" className="hover:text-white transition-colors">社会人サークル</Link></li>
-                  <li><Link href="/find" className="hover:text-white transition-colors">すべてのサークル</Link></li>
+                  <li><Link href="/find"           className="hover:text-white transition-colors">すべて</Link></li>
                 </ul>
               </div>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-white/30">
-                  サービス
-                </p>
-                <ul className="mt-4 space-y-2.5 text-sm text-white/50">
-                  <li><Link href="/pricing" className="hover:text-white transition-colors">料金プラン</Link></li>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-white/25">サービス</p>
+                <ul className="mt-4 space-y-2.5 text-sm text-white/45">
+                  <li><Link href="/pricing"    className="hover:text-white transition-colors">料金プラン</Link></li>
                   <li><Link href="/organizers" className="hover:text-white transition-colors">主催者向け</Link></li>
-                  <li><Link href="/guide" className="hover:text-white transition-colors">運営ガイド</Link></li>
+                  <li><Link href="/guide"      className="hover:text-white transition-colors">運営ガイド</Link></li>
                 </ul>
               </div>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-white/30">
-                  サポート
-                </p>
-                <ul className="mt-4 space-y-2.5 text-sm text-white/50">
-                  <li><Link href="/contact" className="hover:text-white transition-colors">お問い合わせ</Link></li>
-                  <li><Link href="/terms" className="hover:text-white transition-colors">利用規約</Link></li>
-                  <li><Link href="/privacy" className="hover:text-white transition-colors">プライバシーポリシー</Link></li>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-white/25">サポート</p>
+                <ul className="mt-4 space-y-2.5 text-sm text-white/45">
+                  <li><Link href="/contact"      className="hover:text-white transition-colors">お問い合わせ</Link></li>
+                  <li><Link href="/terms"        className="hover:text-white transition-colors">利用規約</Link></li>
+                  <li><Link href="/privacy"      className="hover:text-white transition-colors">プライバシーポリシー</Link></li>
                   <li><Link href="/tokushouhou" className="hover:text-white transition-colors">特定商取引法</Link></li>
                 </ul>
               </div>
             </div>
-            <p className="mt-10 text-center text-xs text-white/20">
-              © {new Date().getFullYear()} COMIU
-            </p>
+            <p className="mt-10 text-center text-xs text-white/20">© {new Date().getFullYear()} COMIU</p>
           </div>
         </footer>
 
