@@ -367,6 +367,29 @@ export default async function FindPage({
         </div>
       </section>
 
+      {/* FAQ section */}
+      <section className="border-t border-gray-200 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-10">
+          <h2 className="text-lg font-bold text-gray-900 mb-5">よくある質問</h2>
+          <div className="flex flex-col gap-3">
+            {[
+              { q: 'COMIUでどんなサークルが探せますか？', a: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京で活動するオープンなコミュニティを掲載しています。初心者歓迎・一人参加OKの団体が多く、スポーツ未経験者でも気軽に参加できます。' },
+              { q: 'サークルへの参加は無料ですか？', a: '各サークルによって参加費は異なります。COMIUへの登録・閲覧は無料です。参加費や条件は各団体のページでご確認ください。' },
+              { q: '一人でサークルに参加できますか？', a: 'COMIUに掲載しているサークルはほとんどが一人参加歓迎です。団体ページで一人参加率のデータも確認できます。' },
+              { q: '大学生以外でもサークルに参加できますか？', a: '社会人サークルや一般向けサークルは大学生以外も参加できます。インカレサークルは主に大学生向けですが、卒業生OKの団体もあります。各サークルの募集要項をご確認ください。' },
+            ].map((item, i) => (
+              <details key={i} className="group rounded-xl border border-gray-200 bg-white px-5 py-4">
+                <summary className="flex cursor-pointer items-center justify-between font-bold text-gray-900 text-sm">
+                  {item.q}
+                  <span className="ml-2 shrink-0 text-gray-400 group-open:rotate-180 transition-transform">▾</span>
+                </summary>
+                <p className="mt-3 text-sm leading-7 text-gray-600">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Guide link */}
       <section className="border-t border-gray-200 bg-white">
         <div className="mx-auto max-w-6xl px-5 py-8">

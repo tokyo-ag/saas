@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 
 import ComiuLandingPage, { type TrialBanner } from "./OrganizersLanding";
 import { API_URL, SITE_URL } from "@/lib/config";
@@ -70,6 +70,13 @@ export default async function OrganizersPage() {
         description: DEFAULT_DESCRIPTION,
         inLanguage: 'ja',
         isPartOf: { '@type': 'WebSite', url: SITE_URL, name: 'COMIU' },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: '主催者向け', item: `${SITE_URL}/organizers` },
+        ],
       },
       {
         '@type': 'SoftwareApplication',

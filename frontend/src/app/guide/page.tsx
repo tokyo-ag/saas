@@ -201,6 +201,28 @@ export default async function GuidePage() {
           </div>
         </div>
       </section>
+
+      {/* FAQ section */}
+      <section className="border-t border-gray-200 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-10">
+          <h2 className="text-lg font-bold text-gray-900 mb-5">よくある質問</h2>
+          <div className="flex flex-col gap-3">
+            {[
+              { q: 'サークルの立ち上げ方を教えてください', a: 'コンセプト設定・参加者募集・予約管理の3ステップが基本です。COMIUを使えばLINE予約・参加費管理・リマインドを無料で自動化できます。詳しくはガイド記事をご覧ください。' },
+              { q: 'COMIUを使うとどんなことができますか？', a: 'イベント予約・LINE自動リマインド・参加費管理・ポータル掲載を一括で管理できます。主催者はスマートフォンだけで運営でき、参加者はLINEから簡単に予約できます。' },
+              { q: '集客を自動化する方法はありますか？', a: 'COMIUに登録すると検索ポータルに掲載され、SEO経由で参加者が自然に集まります。さらにLINEリマインドでリピーターが増え、口コミによる自然な集客も期待できます。' },
+            ].map((item, i) => (
+              <details key={i} className="group rounded-xl border border-gray-200 bg-white px-5 py-4">
+                <summary className="flex cursor-pointer items-center justify-between font-bold text-gray-900 text-sm">
+                  {item.q}
+                  <span className="ml-2 shrink-0 text-gray-400 group-open:rotate-180 transition-transform">▾</span>
+                </summary>
+                <p className="mt-3 text-sm leading-7 text-gray-600">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
     </main>
     </>
   );
