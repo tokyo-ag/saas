@@ -205,12 +205,12 @@ export default async function TopPage() {
         '@type': 'SiteNavigationElement',
         name: 'メインナビゲーション',
         hasPart: [
-          { '@type': 'WebPage', name: 'バドミントンサークル', url: `/find/badminton` },
-          { '@type': 'WebPage', name: 'バスケサークル', url: `/find/basket` },
-          { '@type': 'WebPage', name: 'インカレサークル', url: `/find/inkare` },
-          { '@type': 'WebPage', name: '社会人サークル', url: `/find/shakaijin` },
-          { '@type': 'WebPage', name: 'サークルを探す', url: `/find` },
-          { '@type': 'WebPage', name: 'ガイド', url: `/guide` },
+          { '@type': 'WebPage', name: 'バドミントンサークル', url: `${SITE_URL}/find/badminton` },
+          { '@type': 'WebPage', name: 'バスケサークル', url: `${SITE_URL}/find/basket` },
+          { '@type': 'WebPage', name: 'インカレサークル', url: `${SITE_URL}/find/inkare` },
+          { '@type': 'WebPage', name: '社会人サークル', url: `${SITE_URL}/find/shakaijin` },
+          { '@type': 'WebPage', name: 'サークルを探す', url: `${SITE_URL}/find` },
+          { '@type': 'WebPage', name: 'ガイド', url: `${SITE_URL}/guide` },
         ],
       },
       {

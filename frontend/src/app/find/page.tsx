@@ -146,8 +146,8 @@ export default async function FindPage({
         itemListElement: filtered.slice(0, 10).map((t, i) => ({
           '@type': 'ListItem',
           position: i + 1,
-          url: t.code ? `${SITE_URL}/clubs/${t.id}/${t.code}` : `${SITE_URL}/clubs/${t.id}`,
-          name: t.name,
+          url: t.code ? `${SITE_URL}/e/${t.code}` : `${SITE_URL}/find`,
+          name: t.lineDisplayName ?? t.name,
         })),
       },
       {
