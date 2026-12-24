@@ -150,6 +150,31 @@ export default async function FindPage({
           name: t.name,
         })),
       },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: 'COMIUでどんなサークルが探せますか？',
+            acceptedAnswer: { '@type': 'Answer', text: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京で活動するオープンなコミュニティを掲載しています。初心者歓迎・一人参加OKの団体が多く、スポーツ未経験者でも気軽に参加できます。' },
+          },
+          {
+            '@type': 'Question',
+            name: 'サークルへの参加は無料ですか？',
+            acceptedAnswer: { '@type': 'Answer', text: '各サークルによって参加費は異なります。COMIUへの登録・閲覧は無料です。参加費や条件は各団体のページでご確認ください。' },
+          },
+          {
+            '@type': 'Question',
+            name: '一人でサークルに参加できますか？',
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUに掲載しているサークルはほとんどが一人参加歓迎です。団体ページで一人参加率のデータも確認できます。' },
+          },
+          {
+            '@type': 'Question',
+            name: '大学生以外でもサークルに参加できますか？',
+            acceptedAnswer: { '@type': 'Answer', text: '社会人サークルや一般向けサークルは大学生以外も参加できます。インカレサークルは主に大学生向けですが、卒業生OKの団体もあります。各サークルの募集要項をご確認ください。' },
+          },
+        ],
+      },
     ],
   };
 

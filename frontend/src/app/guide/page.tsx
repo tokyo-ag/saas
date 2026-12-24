@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -91,6 +91,26 @@ export default async function GuidePage() {
           name: article.title,
           url: `${SITE_URL}/guide/${article.slug}`,
         })),
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: 'サークルの立ち上げ方を教えてください',
+            acceptedAnswer: { '@type': 'Answer', text: 'コンセプト設定・参加者募集・予約管理の3ステップが基本です。COMIUを使えばLINE予約・参加費管理・リマインドを無料で自動化できます。詳しくはガイド記事をご覧ください。' },
+          },
+          {
+            '@type': 'Question',
+            name: 'COMIUを使うとどんなことができますか？',
+            acceptedAnswer: { '@type': 'Answer', text: 'イベント予約・LINE自動リマインド・参加費管理・ポータル掲載を一括で管理できます。主催者はスマートフォンだけで運営でき、参加者はLINEから簡単に予約できます。' },
+          },
+          {
+            '@type': 'Question',
+            name: '集客を自動化する方法はありますか？',
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUに登録すると検索ポータルに掲載され、SEO経由で参加者が自然に集まります。さらにLINEリマインドでリピーターが増え、口コミによる自然な集客も期待できます。' },
+          },
+        ],
       },
     ],
   };
