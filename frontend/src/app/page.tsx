@@ -76,13 +76,13 @@ function excerpt(text: string | null, len = 55): string {
 }
 
 export const metadata: Metadata = {
-  title: '東京のインカレ・バドミントン・バスケ・社会人サークル検索｜COMIU',
+  title: '東京のインカレサークル探し・予約｜COMIU',
   description:
-    'インカレサークル・バドミントンサークル・バスケサークル・社会人サークルを東京で探すならCOMIU。初心者歓迎・個人参加OKの団体を一覧で比較。LINEでかんたん予約。',
+    '東京のインカレサークルを探してLINEで予約。バドミントン・バスケ・社会人サークルも掲載。初心者歓迎・一人参加OKの団体を比較して、そのまま参加申込まで完結。',
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: '東京のインカレ・バドミントン・バスケ・社会人サークル検索｜COMIU',
-    description: 'インカレサークル・バドミントン・バスケ・社会人サークルを東京で探すならCOMIU。初心者歓迎・個人参加OKの団体を比較できます。',
+    title: '東京のインカレサークル探し・予約｜COMIU',
+    description: '東京のインカレサークルを探してLINEで予約。初心者歓迎・一人参加OKの団体を比較して、そのまま参加申込まで完結。',
     url: SITE_URL,
     locale: 'ja_JP',
     type: 'website',
@@ -90,8 +90,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: '初心者・個人参加に強いサークル検索サイト｜COMIU',
-    description: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京の一人参加歓迎サークルをCOMIUで探せます。',
+    title: '東京のインカレサークル探し・予約｜COMIU',
+    description: '東京のインカレサークルを探してLINEで予約。バドミントン・バスケ・社会人サークルも。初心者歓迎・一人参加OKの団体を比較できます。',
     images: [`${SITE_URL}/opengraph-image`],
   },
 };
@@ -192,7 +192,7 @@ export default async function TopPage() {
         url: SITE_URL,
         logo: `${SITE_URL}/icon.png`,
         sameAs: [OFFICIAL_LINE_URL],
-        description: '東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。',
+        description: '東京のインカレサークル・バドミントン・バスケ・社会人サークルを探してLINEで参加予約できるサービスです。',
         contactPoint: {
           '@type': 'ContactPoint',
           contactType: 'customer support',
@@ -219,12 +219,12 @@ export default async function TopPage() {
           {
             '@type': 'Question',
             name: 'COMIUとは何ですか？',
-            acceptedAnswer: { '@type': 'Answer', text: 'COMIUは東京のサークル・コミュニティを探してLINEで参加予約できるサービスです。バドミントン・バスケ・インカレサークル・社会人サークルなど、初心者歓迎・個人参加OKの団体を一覧で比較できます。' },
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUは東京のインカレサークルを探してLINEで参加予約できるサービスです。インカレサークル・バドミントン・バスケ・社会人サークルなど、初心者歓迎・一人参加OKの団体を一覧で比較し、そのまま参加申込まで完結できます。' },
           },
           {
             '@type': 'Question',
-            name: '東京で初心者歓迎のサークルを探すには？',
-            acceptedAnswer: { '@type': 'Answer', text: 'COMIUのサークル検索ページから、バドミントン・バスケ・インカレ・社会人サークルなどカテゴリー別に探せます。一人参加率・競技レベルなどのデータで自分に合ったサークルを見つけることができます。' },
+            name: '東京のインカレサークルを探すには？',
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUのインカレサークル検索ページ（comiu.link/find/inkare）から、東京のインカレサークルをカテゴリー別に探せます。一人参加率・競技レベルなどのデータで自分に合ったサークルを見つけてLINEで予約できます。' },
           },
           {
             '@type': 'Question',
@@ -324,7 +324,7 @@ export default async function TopPage() {
               className="mt-4 font-medium text-white/55"
               style={{ fontSize: 'clamp(0.8rem, 2vw, 1rem)' }}
             >
-              初心者・個人参加に強いサークル検索サイト。
+              東京のインカレサークルを探して、LINEで予約。
             </p>
           </div>
         </section>
