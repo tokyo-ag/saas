@@ -284,7 +284,7 @@ export default async function TopPage() {
         {/* ── Hero ── */}
         <section
           className="relative overflow-hidden"
-          style={{ height: '92svh', minHeight: '580px', maxHeight: '900px' }}
+          style={{ height: '95svh', minHeight: '600px', maxHeight: '960px' }}
         >
           <img
             src="/newcomiu/comiu-hero-q85.webp"
@@ -294,50 +294,76 @@ export default async function TopPage() {
             loading="eager"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
-            style={{ objectPosition: 'center 18%' }}
+            style={{ objectPosition: 'center 12%' }}
           />
-          {/* Warm gradient — amber undertone matches Tokyo Tower glow */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(to top, rgba(12,6,3,0.93) 0%, rgba(12,6,3,0.52) 30%, rgba(12,6,3,0.08) 60%, rgba(12,6,3,0) 80%)',
+                'linear-gradient(to top, rgba(10,4,2,0.97) 0%, rgba(10,4,2,0.70) 25%, rgba(10,4,2,0.18) 55%, rgba(10,4,2,0) 75%)',
             }}
           />
-          {/* Catchcopy — bottom-left */}
-          <div className="absolute bottom-0 left-0 px-6 pb-10 sm:px-10 sm:pb-14">
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(to right, rgba(10,4,2,0.3) 0%, rgba(10,4,2,0) 40%, rgba(10,4,2,0) 60%, rgba(10,4,2,0.2) 100%)',
+            }}
+          />
+          <div className="absolute bottom-0 left-0 px-6 pb-10 sm:px-10 sm:pb-16 max-w-xl">
+            <p className="mb-4 text-xs font-semibold tracking-widest text-white/45 uppercase">Tokyo Circle Search</p>
             <h1
               className="font-bold text-white"
               style={{
-                fontSize: 'clamp(2.2rem, 6.5vw, 4rem)',
-                lineHeight: 1.18,
-                letterSpacing: '-0.02em',
-                textShadow: '0 2px 20px rgba(0,0,0,0.4)',
+                fontSize: 'clamp(2.4rem, 7vw, 4.4rem)',
+                lineHeight: 1.12,
+                letterSpacing: '-0.03em',
+                textShadow: '0 2px 32px rgba(0,0,0,0.5)',
               }}
             >
-              東京のインカレサークル、
+              東京のインカレ、
               <br />
               ここで見つかる。
             </h1>
             <p
-              className="mt-3 text-white/65"
-              style={{ fontSize: 'clamp(0.85rem, 2vw, 1rem)', fontWeight: 500 }}
+              className="mt-4 text-white/60"
+              style={{ fontSize: 'clamp(0.88rem, 2.2vw, 1.05rem)', fontWeight: 400, lineHeight: 1.6 }}
             >
-              初心者歓迎・一人参加OK。LINEでかんたん予約。
+              初心者歓迎・一人参加OK。<br className="sm:hidden" />LINEでかんたん予約。
             </p>
-            <Link
-              href="/find/inkare"
-              className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/15"
-              style={{ background: 'rgba(255,255,255,0.08)' }}
-            >
-              インカレを探す →
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {['初心者歓迎', '一人参加OK', 'LINEで予約'].map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full px-3 py-1 text-xs font-semibold text-white/70"
+                  style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)' }}
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+            <div className="mt-6 flex gap-3 flex-wrap">
+              <Link
+                href="/find/inkare"
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white transition hover:brightness-110"
+                style={{ background: '#06C755' }}
+              >
+                インカレを探す
+              </Link>
+              <Link
+                href="/find"
+                className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-medium text-white/80 backdrop-blur-sm transition hover:bg-white/10"
+              >
+                全カテゴリー
+              </Link>
+            </div>
           </div>
         </section>
 
         {/* ── Search bar ── */}
-        <section style={{ background: 'linear-gradient(to bottom, #0e0906, #0C0C14)' }} className="px-4 py-8 sm:px-6 sm:py-10">
+        <section style={{ background: 'linear-gradient(to bottom, #0a0402, #0C0C14)' }} className="px-4 py-8 sm:px-6 sm:py-10">
           <div className="mx-auto max-w-xl">
+            <p className="mb-3 text-center text-xs text-white/35">サークル名・スポーツ・エリアで検索</p>
             <TopSearchBar />
           </div>
         </section>
@@ -353,12 +379,13 @@ export default async function TopPage() {
                 <Link
                   key={cat.slug}
                   href={`/find/${cat.slug}`}
-                  className={`group relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br ${cat.gradient} transition hover:brightness-110`}
-                  style={{ aspectRatio: '4 / 5' }}
+                  className={`group relative flex flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-br ${cat.gradient} transition hover:scale-[1.02] hover:brightness-110`}
+                  style={{ aspectRatio: '1 / 1', padding: '1.5rem' }}
                 >
-                  <div className="absolute inset-0 opacity-0 transition group-hover:opacity-100" style={{ background: 'rgba(255,255,255,0.05)' }} />
-                  {cat.icon}
+                  <div className="absolute inset-0 opacity-0 transition group-hover:opacity-100" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                  <div style={{ filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.4))' }}>{cat.icon}</div>
                   <span className="text-sm font-bold text-white drop-shadow-sm">{cat.label}</span>
+                  <span className="text-[10px] text-white/50 font-medium">探す →</span>
                 </Link>
               ))}
             </div>
