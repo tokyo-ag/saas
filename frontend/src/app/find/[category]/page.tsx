@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -190,39 +190,35 @@ export async function generateMetadata({
   };
 }
 
-function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteUrl: string) {
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'ItemList',
-        name: meta.h1,
-        description: meta.description,
-        url: `${siteUrl}/find/${meta.slug}`,
-        numberOfItems: count,
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'COMIU', item: siteUrl },
-          { '@type': 'ListItem', position: 2, name: 'サークルを探す', item: `${siteUrl}/find` },
-          { '@type': 'ListItem', position: 3, name: meta.label, item: `${siteUrl}/find/${meta.slug}` },
-        ],
-      },
-    ],
-  };
-}
-
-function faqJsonLd(faqs: FaqItem[]) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqs.map((f) => ({
-      '@type': 'Question',
-      name: f.q,
-      acceptedAnswer: { '@type': 'Answer', text: f.a },
-    })),
-  };
+function categoryJsonLd(meta: typeof CATEGORY_META[string], count: number, siteUrl: string, faqs: FaqItem[]) {
+  const graph: object[] = [
+    {
+      '@type': 'ItemList',
+      name: meta.h1,
+      description: meta.description,
+      url: `${siteUrl}/find/${meta.slug}`,
+      numberOfItems: count,
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'COMIU', item: siteUrl },
+        { '@type': 'ListItem', position: 2, name: 'サークルを探す', item: `${siteUrl}/find` },
+        { '@type': 'ListItem', position: 3, name: meta.label, item: `${siteUrl}/find/${meta.slug}` },
+      ],
+    },
+  ];
+  if (faqs.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      mainEntity: faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    });
+  }
+  return { '@context': 'https://schema.org', '@graph': graph };
 }
 
 function excerpt(text: string | null, len = 120): string {
@@ -249,20 +245,14 @@ export default async function CategoryPage({
   const tenants = allTenants.filter((t) => t.portalCategory === portalCategory);
   const faqs = CATEGORY_FAQ[category] ?? [];
 
-  const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL);
+  const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL, faqs);
 
   return (
     <>
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\u003c') }}
     />
-    {faqs.length > 0 && (
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(faqs)) }}
-      />
-    )}
     <main className="min-h-screen bg-[#F7F8FA] text-gray-900">
       {/* Header */}
       <header className="border-b border-gray-200 bg-white">
