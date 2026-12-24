@@ -173,7 +173,7 @@ export default async function TopPage() {
           loading="eager"
           decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
-          style={{ objectPosition: 'center 22%' }}
+          style={{ objectPosition: 'center 55%' }}
         />
         {/* 上部（ヘッダー可読性） */}
         <div className="absolute inset-0 pointer-events-none"
