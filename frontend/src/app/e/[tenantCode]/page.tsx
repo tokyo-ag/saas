@@ -282,10 +282,31 @@ export default async function TenantEventsPage({
       })),
     },
   };
+  const tenantFaq = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: `${name}のイベントに一人で参加できますか？`,
+        acceptedAnswer: { '@type': 'Answer', text: `はい、${name}のイベントは一人参加歓迎です。初めての方も安心してご参加いただけます。` },
+      },
+      {
+        '@type': 'Question',
+        name: `${name}の予約方法を教えてください。`,
+        acceptedAnswer: { '@type': 'Answer', text: `このページから参加したいイベントを選び、LINEまたはCOMIUアカウントで予約できます。当日参加も受け付けている場合があります。` },
+      },
+      {
+        '@type': 'Question',
+        name: `${name}の参加費はいくらですか？`,
+        acceptedAnswer: { '@type': 'Answer', text: `イベントごとに参加費が異なります。各イベントの詳細ページでご確認ください。` },
+      },
+    ],
+  };
   const isFreeplan = tenant.plan === 'free';
   const jsonLd = isFreeplan
     ? [breadcrumbJsonLd(canonicalCode, name, slug)]
-    : [breadcrumbJsonLd(canonicalCode, name, slug), collectionPageJsonLd, ...eventsJsonLd];
+    : [breadcrumbJsonLd(canonicalCode, name, slug), collectionPageJsonLd, tenantFaq, ...eventsJsonLd];
 
   return (
     <div className={`min-h-screen w-full min-w-0 max-w-[100vw] overflow-x-hidden sm:bg-gray-200${isFone ? ' fone-theme' : ''}`} style={{ backgroundColor }}>
