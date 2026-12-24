@@ -191,63 +191,115 @@ export default async function TopPage() {
         </div>
       </header>
 
-      {/* ── ヒーロー: テキスト左 / 写真右 ── */}
-      <section style={{ background: '#09080f' }}>
-        <div className="mx-auto max-w-7xl flex items-stretch" style={{ minHeight: 'clamp(360px, 52vw, 620px)' }}>
+      {/* ── モバイルヒーロー: 写真上(全景) + テキスト下 (lg以上で非表示) ── */}
+      <section className="lg:hidden" style={{ background: '#09080f' }}>
+        {/* 写真: 4:3で全景表示 → 女性 + 東京タワー両方映る */}
+        <div className="relative w-full" style={{ aspectRatio: '4/3' }}>
+          <img
+            src="/newcomiu/comiu-hero-q85.webp"
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            loading="eager"
+            decoding="async"
+            className="w-full h-full object-cover"
+            style={{ objectPosition: 'center center' }}
+          />
+          {/* 下端グラデ: 写真 → ダークパネルへ */}
+          <div className="absolute inset-0 pointer-events-none"
+            style={{ background: 'linear-gradient(to bottom, transparent 55%, rgba(9,8,15,0.75) 80%, #09080f 100%)' }} />
+        </div>
 
-          {/* 左: テキスト — モバイル62% / PC 55% */}
-          <div className="flex flex-col justify-center py-8 lg:py-16"
-            style={{ flex: '0 0 62%', maxWidth: '62%', paddingLeft: 'clamp(1.25rem, 4vw, 4rem)', paddingRight: 'clamp(0.75rem, 2vw, 2rem)' }}>
-            <p className="font-semibold tracking-[0.28em] uppercase mb-3 lg:mb-5"
-              style={{ fontSize: 'clamp(8px, 2vw, 11px)', color: 'rgba(255,255,255,0.3)' }}>
+        {/* テキストパネル */}
+        <div className="px-5 pt-4 pb-8">
+          <p className="text-[9px] font-semibold tracking-[0.28em] uppercase mb-3" style={{ color: 'rgba(255,255,255,0.3)' }}>
+            Tokyo Circle Search
+          </p>
+          <h1 className="font-black text-white" style={{ fontSize: 'clamp(1.9rem, 8.5vw, 2.6rem)', lineHeight: 1.06, letterSpacing: '-0.035em' }}>
+            インカレサークル、<br />東京で見つかる。
+          </h1>
+          <p className="mt-2.5 text-[11px] leading-6" style={{ color: 'rgba(255,255,255,0.38)' }}>
+            大学・学年・学校の枠をこえて、東京でつながる、ひろがる、仲間の輪。
+          </p>
+          {/* 検索バー */}
+          <form action="/find" method="get" className="mt-5 flex items-center rounded-full overflow-hidden"
+            style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)' }}>
+            <input
+              name="q"
+              type="search"
+              placeholder="バスケ、交流会、インカレ..."
+              className="flex-1 bg-transparent outline-none text-white text-[12px] placeholder:text-white/30 px-4 py-3"
+            />
+            <button type="submit" className="shrink-0 flex items-center justify-center rounded-full bg-[#06C755] mr-1"
+              style={{ width: '36px', height: '36px' }}>
+              <svg width="14" height="14" fill="none" stroke="white" strokeWidth="2.2" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+              </svg>
+            </button>
+          </form>
+          {/* 特徴 */}
+          <div className="mt-3 flex flex-col gap-1.5">
+            {[
+              { icon: '🗺', text: '東京のサークルが見つかる' },
+              { icon: '⚡', text: 'LINEでかんたん予約' },
+              { icon: '📅', text: 'イベントで友達ができる' },
+            ].map((f) => (
+              <div key={f.text} className="flex items-center gap-1.5 text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <span>{f.icon}</span>{f.text}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── PC ヒーロー: テキスト左 / 写真右 (lg以上で表示) ── */}
+      <section className="hidden lg:block" style={{ background: '#09080f' }}>
+        <div className="mx-auto max-w-7xl flex items-stretch" style={{ minHeight: 'clamp(500px, 55vw, 680px)' }}>
+
+          {/* 左: テキスト 55% */}
+          <div className="flex flex-col justify-center py-16"
+            style={{ flex: '0 0 55%', maxWidth: '55%', paddingLeft: 'clamp(2rem, 5vw, 5rem)', paddingRight: '2rem' }}>
+            <p className="text-[11px] font-semibold tracking-[0.28em] uppercase mb-6" style={{ color: 'rgba(255,255,255,0.3)' }}>
               Tokyo Circle Search
             </p>
-            <h1 className="font-black text-white" style={{
-              fontSize: 'clamp(1.3rem, 5.5vw, 4.2rem)',
-              lineHeight: 1.08,
-              letterSpacing: '-0.03em',
-            }}>
+            <h1 className="font-black text-white" style={{ fontSize: 'clamp(2.8rem, 4vw, 5rem)', lineHeight: 1.06, letterSpacing: '-0.04em' }}>
               インカレサークル、<br />東京で見つかる。
             </h1>
-            <p className="mt-2 lg:mt-4" style={{ fontSize: 'clamp(10px, 1.5vw, 14px)', lineHeight: 1.7, color: 'rgba(255,255,255,0.38)' }}>
-              大学・学年・学校の枠をこえて、<br />
-              東京でつながる、ひろがる、仲間の輪。
+            <p className="mt-5 text-[14px] leading-7" style={{ color: 'rgba(255,255,255,0.38)' }}>
+              大学・学年・学校の枠をこえて、<br />東京でつながる、ひろがる、仲間の輪。
             </p>
-
-            {/* 検索バー (シンプルなinput) */}
-            <form action="/find" method="get" className="mt-5 lg:mt-7 flex items-center rounded-full overflow-hidden"
-              style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)' }}>
+            {/* 検索バー */}
+            <form action="/find" method="get" className="mt-8 flex items-center rounded-full overflow-hidden"
+              style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)' }}>
               <input
                 name="q"
                 type="search"
-                placeholder="バスケ、交流会、インカレ..."
-                className="flex-1 bg-transparent outline-none text-white placeholder:text-white/30"
-                style={{ fontSize: 'clamp(10px, 2.5vw, 13px)', padding: 'clamp(0.5rem, 2vw, 0.75rem) clamp(0.75rem, 2.5vw, 1rem)' }}
+                placeholder="サークル・イベントを検索（例：バスケ、交流会、インカレ）"
+                className="flex-1 bg-transparent outline-none text-white text-[13px] placeholder:text-white/28 px-5 py-3.5"
               />
-              <button type="submit" className="shrink-0 flex items-center justify-center rounded-full bg-[#06C755]"
-                style={{ width: 'clamp(32px, 8vw, 42px)', height: 'clamp(32px, 8vw, 42px)', margin: '3px' }}>
-                <svg width="14" height="14" fill="none" stroke="white" strokeWidth="2.2" viewBox="0 0 24 24">
+              <button type="submit" className="shrink-0 flex items-center justify-center rounded-full bg-[#06C755] mr-1.5"
+                style={{ width: '42px', height: '42px' }}>
+                <svg width="16" height="16" fill="none" stroke="white" strokeWidth="2.2" viewBox="0 0 24 24">
                   <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                 </svg>
               </button>
             </form>
-
             {/* 特徴 */}
-            <div className="mt-3 lg:mt-5 flex flex-col lg:flex-row gap-1.5 lg:gap-4">
+            <div className="mt-5 flex gap-5">
               {[
                 { icon: '🗺', text: '東京のサークルが見つかる' },
                 { icon: '⚡', text: 'LINEでかんたん予約' },
                 { icon: '📅', text: 'イベントで友達ができる' },
               ].map((f) => (
-                <div key={f.text} className="flex items-center gap-1.5" style={{ fontSize: 'clamp(9px, 2vw, 11px)', color: 'rgba(255,255,255,0.35)' }}>
+                <div key={f.text} className="flex items-center gap-1.5 text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
                   <span>{f.icon}</span>{f.text}
                 </div>
               ))}
             </div>
           </div>
 
-          {/* 右: 写真 — モバイル38% / PC 45% */}
-          <div className="relative overflow-hidden" style={{ flex: '0 0 38%', maxWidth: '38%' }}>
+          {/* 右: 写真 45% */}
+          <div className="relative overflow-hidden" style={{ flex: '0 0 45%', maxWidth: '45%' }}>
             <img
               src="/newcomiu/comiu-hero-q85.webp"
               alt=""
@@ -258,12 +310,10 @@ export default async function TopPage() {
               className="w-full h-full object-cover"
               style={{ objectPosition: '20% center' }}
             />
-            {/* 左端グラデ: テキストパネルへ自然に溶ける */}
             <div className="absolute inset-0 pointer-events-none"
-              style={{ background: 'linear-gradient(to right, #09080f 0%, rgba(9,8,15,0.2) 15%, transparent 40%)' }} />
-            {/* 写真上の引用テキスト */}
-            <div className="absolute bottom-5 right-4 text-right hidden lg:block">
-              <p className="italic text-[12px] leading-6" style={{ color: 'rgba(255,255,255,0.45)' }}>
+              style={{ background: 'linear-gradient(to right, #09080f 0%, rgba(9,8,15,0.15) 15%, transparent 40%)' }} />
+            <div className="absolute bottom-6 right-5 text-right">
+              <p className="italic text-[12px] leading-6" style={{ color: 'rgba(255,255,255,0.4)' }}>
                 東京で、<br />一緒に遊べる仲間ができた。
               </p>
             </div>
