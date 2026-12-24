@@ -174,13 +174,13 @@ export default async function TopPage() {
             loading="eager"
             decoding="async"
             className="absolute inset-0 w-full h-full object-cover"
-            style={{ objectPosition: 'center center' }}
+            style={{ objectPosition: 'center 35%' }}
           />
         </picture>
 
         {/* グラデーションオーバーレイ: 上下暗く / 中央(顔エリア)は透明 */}
         <div className="absolute inset-0 pointer-events-none" style={{
-          background: 'linear-gradient(180deg, rgba(17,24,39,0.45) 0%, rgba(17,24,39,0.08) 30%, transparent 50%, rgba(17,24,39,0.6) 78%, #111827 100%)',
+          background: 'linear-gradient(180deg, rgba(17,24,39,0.25) 0%, rgba(17,24,39,0.05) 25%, transparent 45%, rgba(17,24,39,0.55) 75%, #111827 100%)',
         }} />
         {/* PC用: 右半分はより透明(写真を見せる) / 左半分は少し暗く(テキスト可読性) */}
         <div className="absolute inset-0 pointer-events-none hidden lg:block" style={{
