@@ -144,7 +144,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ? [
         ]
       : []),
-    { url: `${SITE_URL}/use-cases`, changeFrequency: 'monthly', priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/organizers`, changeFrequency: 'weekly', priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/guide`, changeFrequency: 'weekly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/pricing`, changeFrequency: 'monthly', priority: 0.8, lastModified: STATIC_LAST_MODIFIED },

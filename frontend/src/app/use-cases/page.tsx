@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import PublicFooter from '@/components/public/PublicFooter';
@@ -7,6 +7,7 @@ import { USE_CASES } from '@/lib/useCasesData';
 
 export const metadata: Metadata = {
   title: '活用事例',
+  robots: { index: false, follow: true },
   description:
     'COMIUの活用事例一覧。バドミントン、バスケ、フットサル、バレーなど、東京の20代向けサークル・交流イベントを探す人と主催者向けの使い方を紹介します。',
   alternates: {
