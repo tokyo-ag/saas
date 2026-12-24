@@ -164,74 +164,38 @@ export default async function TopPage() {
       ══════════════════════════════════════════════ */}
 
       {/* ── モバイルヒーロー (lg以上で非表示) ── */}
-      {/* hero-c: 1232×924 (4:3). aspect-ratio:4/3 で全体が映る */}
-      <section className="lg:hidden" style={{ background: '#050302' }}>
-
-        <div className="relative w-full" style={{ aspectRatio: '4/3' }}>
-          <img
-            src="/newcomiu/hero-c.webp"
-            alt=""
-            aria-hidden="true"
-            fetchPriority="high"
-            loading="eager"
-            decoding="async"
-            className="absolute inset-0 w-full h-full object-cover"
-            style={{ objectPosition: 'center center' }}
-          />
-          {/* 上部グラデ: 薄め（空が自然に暗い + ヘッダー可読性） */}
-          <div className="absolute inset-0 pointer-events-none"
-            style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, transparent 18%)' }} />
-          {/* 下部グラデ: テキスト可読性 + 背景へのつなぎ */}
-          <div className="absolute inset-0 pointer-events-none"
-            style={{ background: 'linear-gradient(to top, rgba(5,3,2,1) 0%, rgba(5,3,2,0.85) 18%, rgba(5,3,2,0.3) 42%, transparent 62%)' }} />
-
-          {/* ヘッダー */}
-          <header className="absolute top-0 left-0 right-0 z-20">
-            <div className="flex items-center justify-between px-5 py-5">
-              <Link href="/" className="text-[15px] font-bold text-white" style={{ textShadow: '0 1px 10px rgba(0,0,0,0.9)' }}>COMIU</Link>
-              <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-[13px] font-bold text-white">登録</Link>
-            </div>
-          </header>
-
-          {/* テキスト — 写真下部オーバーレイ */}
-          <div className="absolute bottom-0 left-0 right-0 px-6 pb-5">
-            <p className="text-[9px] font-medium tracking-[0.3em] uppercase mb-2" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              Tokyo Circle Search
-            </p>
-            <h1 className="font-bold text-white" style={{
-              fontSize: 'clamp(1.7rem, 7.2vw, 2.2rem)',
-              lineHeight: 1.1,
-              letterSpacing: '-0.03em',
-              textShadow: '0 2px 16px rgba(0,0,0,0.8)',
-            }}>
-              インカレサークル、<br />東京で見つかる。
-            </h1>
+      <section className="lg:hidden relative" style={{ height: '100svh', minHeight: '600px' }}>
+        <img
+          src="/newcomiu/comiu-hero-q85.webp"
+          alt=""
+          aria-hidden="true"
+          fetchPriority="high"
+          loading="eager"
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover"
+          style={{ objectPosition: '28% center' }}
+        />
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, transparent 20%)' }} />
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: 'linear-gradient(to top, rgba(5,3,2,0.97) 0%, rgba(5,3,2,0.82) 22%, rgba(5,3,2,0.25) 44%, transparent 60%)' }} />
+        <header className="absolute top-0 left-0 right-0 z-20">
+          <div className="flex items-center justify-between px-5 py-5">
+            <Link href="/" className="text-[15px] font-bold text-white" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}>COMIU</Link>
+            <Link href="/register" className="rounded-lg bg-[#06C755] px-4 py-2 text-[13px] font-bold text-white">登録</Link>
+          </div>
+        </header>
+        <div className="absolute bottom-0 left-0 right-0 px-6 pb-10">
+          <p className="text-[9px] font-medium tracking-[0.3em] uppercase mb-3" style={{ color: 'rgba(255,255,255,0.32)' }}>Tokyo Circle Search</p>
+          <h1 className="font-bold text-white" style={{ fontSize: 'clamp(1.85rem, 7.8vw, 2.4rem)', lineHeight: 1.08, letterSpacing: '-0.03em', textShadow: '0 2px 20px rgba(0,0,0,0.6)' }}>
+            インカレサークル、<br />東京で見つかる。
+          </h1>
+          <p className="mt-3 text-[12px]" style={{ color: 'rgba(255,255,255,0.4)' }}>初心者歓迎・一人参加OK・LINEで予約</p>
+          <div className="mt-5 flex gap-2.5">
+            <Link href="/find/inkare" className="inline-flex items-center rounded-full px-5 py-2.5 text-[13px] font-bold text-white" style={{ background: '#06C755', boxShadow: '0 4px 16px rgba(6,199,85,0.42)' }}>サークルを探す</Link>
+            <Link href="/find" className="inline-flex items-center rounded-full px-4 py-2.5 text-[13px]" style={{ color: 'rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)' }}>カテゴリー</Link>
           </div>
         </div>
-
-        {/* CTA + サブテキスト — 写真直下のダーク帯 */}
-        <div className="px-6 pt-4 pb-7">
-          <p className="text-[12px] mb-4" style={{ color: 'rgba(255,255,255,0.38)' }}>
-            初心者歓迎・一人参加OK・LINEで予約
-          </p>
-          <div className="flex gap-2.5">
-            <Link
-              href="/find/inkare"
-              className="inline-flex items-center rounded-full px-5 py-2.5 text-[13px] font-bold text-white"
-              style={{ background: '#06C755', boxShadow: '0 4px 16px rgba(6,199,85,0.42)' }}
-            >
-              サークルを探す
-            </Link>
-            <Link
-              href="/find"
-              className="inline-flex items-center rounded-full px-4 py-2.5 text-[13px]"
-              style={{ color: 'rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)' }}
-            >
-              カテゴリー
-            </Link>
-          </div>
-        </div>
-
       </section>
 
       {/* ── PC 左右分割ヒーロー (lg以上で表示) ── */}
@@ -240,7 +204,7 @@ export default async function TopPage() {
         {/* 左: 写真 55% — 右端はグラデで溶け込む */}
         <div className="relative w-[55%] overflow-visible">
           <img
-            src="/newcomiu/hero-c.webp"
+            src="/newcomiu/comiu-hero-q85.webp"
             alt=""
             aria-hidden="true"
             fetchPriority="high"
