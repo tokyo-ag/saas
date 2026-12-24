@@ -53,12 +53,24 @@ export default async function ComparePage() {
   // 公開済み競合の手数料データをシミュレーターに渡す（下書き・未確認は除外済み）
   const competitorFees = extractEventAdvanceFees(competitors);
 
-  const breadcrumbJsonLd = {
+  const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'ホーム', item: 'https://comiu.jp/' },
-      { '@type': 'ListItem', position: 2, name: '競合比較', item: 'https://comiu.jp/compare' },
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
+          { '@type': 'ListItem', position: 2, name: '競合比較', item: `/compare` },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          { '@type': 'Question', name: '交流会の予約管理ツールはどれがおすすめですか？', acceptedAnswer: { '@type': 'Answer', text: 'LINE連携・コミュニティ特化・低手数料を重視するならCOMIUがおすすめです。LINEから参加者が直接予約でき、自動リマインドも設定できます。Peatixは集客力がありますが手数料が高く、LステップはLINE特化ですがイベント予約機能が別途必要です。' } },
+          { '@type': 'Question', name: '交流会のイベント手数料はどのくらいかかりますか？', acceptedAnswer: { '@type': 'Answer', text: 'サービスによって異なります。COMIUはStripe手数料＋0.9%〜、Peatixは3.5%＋税、メンバーペイは2.5%〜など。COMIUの手数料シミュレーターで比較できます。' } },
+          { '@type': 'Question', name: 'LINEで予約できるイベント管理ツールはありますか？', acceptedAnswer: { '@type': 'Answer', text: 'はい。COMIUはLINE公式アカウントと連携し、LIFF経由でLINEから直接イベント予約・決済ができます。LINEリマインドも自動送信されます。' } },
+        ],
+      },
     ],
   };
 
@@ -66,7 +78,7 @@ export default async function ComparePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\u003c') }}
       />
 
       <main className="max-w-5xl mx-auto px-4 py-10">
