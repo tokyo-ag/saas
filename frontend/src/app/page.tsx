@@ -284,7 +284,7 @@ export default async function TopPage() {
         {/* ── Hero ── */}
         <section
           className="relative overflow-hidden"
-          style={{ height: '95svh', minHeight: '600px', maxHeight: '960px' }}
+          style={{ height: '92svh', minHeight: '580px', maxHeight: '900px' }}
         >
           <img
             src="/newcomiu/comiu-hero-q85.webp"
@@ -296,63 +296,49 @@ export default async function TopPage() {
             className="absolute inset-0 h-full w-full object-cover"
             style={{ objectPosition: 'center 12%' }}
           />
+          {/* 右側（東京タワー側）を暗く → テキスト可読性確保 */}
           <div
             className="absolute inset-0"
             style={{
-              background:
-                'linear-gradient(to top, rgba(10,4,2,0.97) 0%, rgba(10,4,2,0.70) 25%, rgba(10,4,2,0.18) 55%, rgba(10,4,2,0) 75%)',
+              background: 'linear-gradient(to left, rgba(5,3,2,0.88) 0%, rgba(5,3,2,0.55) 45%, rgba(5,3,2,0) 70%)',
             }}
           />
+          {/* 下部グラデーション */}
           <div
             className="absolute inset-0"
             style={{
-              background:
-                'linear-gradient(to right, rgba(10,4,2,0.3) 0%, rgba(10,4,2,0) 40%, rgba(10,4,2,0) 60%, rgba(10,4,2,0.2) 100%)',
+              background: 'linear-gradient(to top, rgba(5,3,2,0.8) 0%, rgba(5,3,2,0.1) 35%, rgba(5,3,2,0) 55%)',
             }}
           />
-          <div className="absolute bottom-0 left-0 px-5 pb-8 sm:px-10 sm:pb-16" style={{ maxWidth: 'min(480px, 90vw)' }}>
-            <p className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-white/40 uppercase">Tokyo Circle Search</p>
+          {/* テキスト: 右下に配置 */}
+          <div
+            className="absolute bottom-0 right-0 px-5 pb-10 sm:px-10 sm:pb-14 text-right"
+            style={{ maxWidth: 'min(420px, 100vw)' }}
+          >
             <h1
               className="font-bold text-white"
               style={{
-                fontSize: 'clamp(1.75rem, 10vw, 3.8rem)',
-                lineHeight: 1.15,
-                letterSpacing: '-0.02em',
-                textShadow: '0 2px 24px rgba(0,0,0,0.6)',
+                fontSize: 'clamp(1.55rem, 5.5vw, 3.2rem)',
+                lineHeight: 1.2,
+                letterSpacing: '-0.025em',
+                textShadow: '0 1px 20px rgba(0,0,0,0.7)',
               }}
             >
-              東京のインカレサークル、<br />ここで見つかる。
+              インカレサークル、<br />東京で見つかる。
             </h1>
             <p
               className="mt-3 text-white/55"
-              style={{ fontSize: 'clamp(0.8rem, 3.5vw, 0.95rem)', fontWeight: 400, lineHeight: 1.65 }}
+              style={{ fontSize: 'clamp(0.75rem, 3vw, 0.9rem)', lineHeight: 1.6 }}
             >
-              初心者歓迎・一人参加OK。LINEで予約。
+              初心者歓迎・一人参加OK<br />LINEでかんたん予約
             </p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {['初心者歓迎', '一人参加OK', 'LINEで予約'].map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full px-2.5 py-1 text-[11px] font-medium text-white/65"
-                  style={{ background: 'rgba(255,255,255,0.09)', border: '1px solid rgba(255,255,255,0.14)' }}
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-            <div className="mt-5 flex gap-2.5 flex-wrap">
+            <div className="mt-5 flex gap-2.5 justify-end flex-wrap">
               <Link
                 href="/find/inkare"
                 className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
                 style={{ background: '#06C755' }}
               >
-                インカレを探す
-              </Link>
-              <Link
-                href="/find"
-                className="inline-flex items-center rounded-full border border-white/20 px-4 py-2.5 text-sm font-medium text-white/75 backdrop-blur-sm transition hover:bg-white/10"
-              >
-                全カテゴリー
+                サークルを探す
               </Link>
             </div>
           </div>
