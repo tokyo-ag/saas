@@ -193,53 +193,61 @@ export default async function TopPage() {
 
       {/* ── ヒーロー: テキスト左 / 写真右 ── */}
       <section style={{ background: '#09080f' }}>
-        <div className="mx-auto max-w-7xl flex items-stretch" style={{ minHeight: 'clamp(400px, 55vw, 620px)' }}>
+        <div className="mx-auto max-w-7xl flex items-stretch" style={{ minHeight: 'clamp(360px, 52vw, 620px)' }}>
 
-          {/* 左: テキスト */}
-          <div className="flex flex-col justify-center px-5 lg:px-12 xl:px-16 py-10 lg:py-16" style={{ flex: '0 0 55%', maxWidth: '55%' }}>
-            <p className="text-[10px] lg:text-[11px] font-semibold tracking-[0.3em] uppercase mb-4 lg:mb-6" style={{ color: 'rgba(255,255,255,0.3)' }}>
+          {/* 左: テキスト — モバイル62% / PC 55% */}
+          <div className="flex flex-col justify-center py-8 lg:py-16"
+            style={{ flex: '0 0 62%', maxWidth: '62%', paddingLeft: 'clamp(1.25rem, 4vw, 4rem)', paddingRight: 'clamp(0.75rem, 2vw, 2rem)' }}>
+            <p className="font-semibold tracking-[0.28em] uppercase mb-3 lg:mb-5"
+              style={{ fontSize: 'clamp(8px, 2vw, 11px)', color: 'rgba(255,255,255,0.3)' }}>
               Tokyo Circle Search
             </p>
             <h1 className="font-black text-white" style={{
-              fontSize: 'clamp(1.8rem, 5vw, 4.2rem)',
-              lineHeight: 1.06,
-              letterSpacing: '-0.04em',
+              fontSize: 'clamp(1.3rem, 5.5vw, 4.2rem)',
+              lineHeight: 1.08,
+              letterSpacing: '-0.03em',
             }}>
               インカレサークル、<br />東京で見つかる。
             </h1>
-            <p className="mt-3 lg:mt-5" style={{ fontSize: 'clamp(11px, 1.4vw, 15px)', lineHeight: 1.75, color: 'rgba(255,255,255,0.4)' }}>
-              大学・学年・学校の枠をこえて、<br className="lg:hidden" />
+            <p className="mt-2 lg:mt-4" style={{ fontSize: 'clamp(10px, 1.5vw, 14px)', lineHeight: 1.7, color: 'rgba(255,255,255,0.38)' }}>
+              大学・学年・学校の枠をこえて、<br />
               東京でつながる、ひろがる、仲間の輪。
             </p>
 
-            {/* 検索バー */}
-            <div className="mt-6 lg:mt-8">
-              <TopSearchBar />
-            </div>
+            {/* 検索バー (シンプルなinput) */}
+            <form action="/find" method="get" className="mt-5 lg:mt-7 flex items-center rounded-full overflow-hidden"
+              style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)' }}>
+              <input
+                name="q"
+                type="search"
+                placeholder="バスケ、交流会、インカレ..."
+                className="flex-1 bg-transparent outline-none text-white placeholder:text-white/30"
+                style={{ fontSize: 'clamp(10px, 2.5vw, 13px)', padding: 'clamp(0.5rem, 2vw, 0.75rem) clamp(0.75rem, 2.5vw, 1rem)' }}
+              />
+              <button type="submit" className="shrink-0 flex items-center justify-center rounded-full bg-[#06C755]"
+                style={{ width: 'clamp(32px, 8vw, 42px)', height: 'clamp(32px, 8vw, 42px)', margin: '3px' }}>
+                <svg width="14" height="14" fill="none" stroke="white" strokeWidth="2.2" viewBox="0 0 24 24">
+                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                </svg>
+              </button>
+            </form>
 
             {/* 特徴 */}
-            <div className="mt-4 lg:mt-5 flex flex-wrap gap-x-4 gap-y-2">
+            <div className="mt-3 lg:mt-5 flex flex-col lg:flex-row gap-1.5 lg:gap-4">
               {[
-                { icon: (
-                    <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                  ), text: '東京のサークルが見つかる' },
-                { icon: (
-                    <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-                  ), text: 'LINEでかんたん予約' },
-                { icon: (
-                    <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  ), text: 'イベントで友達ができる' },
+                { icon: '🗺', text: '東京のサークルが見つかる' },
+                { icon: '⚡', text: 'LINEでかんたん予約' },
+                { icon: '📅', text: 'イベントで友達ができる' },
               ].map((f) => (
-                <div key={f.text} className="flex items-center gap-1.5 text-[11px]" style={{ color: 'rgba(255,255,255,0.38)' }}>
-                  <span style={{ color: 'rgba(255,255,255,0.3)' }}>{f.icon}</span>
-                  {f.text}
+                <div key={f.text} className="flex items-center gap-1.5" style={{ fontSize: 'clamp(9px, 2vw, 11px)', color: 'rgba(255,255,255,0.35)' }}>
+                  <span>{f.icon}</span>{f.text}
                 </div>
               ))}
             </div>
           </div>
 
-          {/* 右: 写真 */}
-          <div className="relative overflow-hidden" style={{ flex: '0 0 45%', maxWidth: '45%' }}>
+          {/* 右: 写真 — モバイル38% / PC 45% */}
+          <div className="relative overflow-hidden" style={{ flex: '0 0 38%', maxWidth: '38%' }}>
             <img
               src="/newcomiu/comiu-hero-q85.webp"
               alt=""
@@ -252,10 +260,10 @@ export default async function TopPage() {
             />
             {/* 左端グラデ: テキストパネルへ自然に溶ける */}
             <div className="absolute inset-0 pointer-events-none"
-              style={{ background: 'linear-gradient(to right, #09080f 0%, rgba(9,8,15,0.3) 25%, transparent 55%)' }} />
+              style={{ background: 'linear-gradient(to right, #09080f 0%, rgba(9,8,15,0.5) 20%, transparent 50%)' }} />
             {/* 写真上の引用テキスト */}
-            <div className="absolute bottom-6 right-5 text-right hidden lg:block">
-              <p className="italic text-[13px] leading-6" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            <div className="absolute bottom-5 right-4 text-right hidden lg:block">
+              <p className="italic text-[12px] leading-6" style={{ color: 'rgba(255,255,255,0.45)' }}>
                 東京で、<br />一緒に遊べる仲間ができた。
               </p>
             </div>
