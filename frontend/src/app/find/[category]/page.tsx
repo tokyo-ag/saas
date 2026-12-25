@@ -75,8 +75,8 @@ const CATEGORY_META: Record<string, {
     about: '東京の社会人サークルは、仕事終わりや週末に気軽に参加できるコミュニティです。上京したての18〜30代や「仕事以外の友達が少ない」と感じている社会人に特に人気で、スポーツを通じて自然に友達が作れます。バドミントン・バスケなど種目も豊富で、初心者歓迎・一人参加OKの団体がほとんど。平日夜や土日に活動するサークルが多いため、仕事と両立しやすいのも魅力です。',
     tips: ['平日夜・土日開催が多く、仕事帰りに参加しやすい', '一人参加率が高いため、知り合いゼロでも参加しやすい', '上京したての20代が多く集まるサークルも多数'],
   },
-  'koryu': {
-    slug: 'koryu',
+  'meetup': {
+    slug: 'meetup',
     label: '交流会',
     title: '東京の交流会・コミュニティサークル｜友達作り・一人参加OK',
     description: '東京の交流会・コミュニティサークルを探すならCOMIU。初心者歓迎・一人参加OKの交流イベントを掲載。上京したての方、仕事以外の友達を作りたい学生・社会人に。',
@@ -92,7 +92,7 @@ const SLUG_TO_ARTICLE_CATEGORY: Record<string, string> = {
   'badminton': 'バドミントン',
   'basket': 'バスケ',
   'shakaijin': '社会人サークル',
-  'koryu': '交流会',
+  'meetup': '交流会',
 };
 
 type FaqItem = { q: string; a: string };
@@ -122,7 +122,7 @@ const CATEGORY_FAQ: Record<string, FaqItem[]> = {
     { q: '社会人サークルの活動頻度はどのくらいですか？', a: '月1〜週1回程度まで様々です。週末や平日夜に活動するサークルが多く、仕事と両立しやすいのが特徴です。' },
     { q: '社会人サークルで友達はできますか？', a: 'はい。社会人サークルは仕事以外のコミュニティを作る場として活用されています。同世代の仲間と出会い、充実した休日を過ごせます。' },
   ],
-  'koryu': [
+  'meetup': [
     { q: '交流会とはどんなイベントですか？', a: '交流会はスポーツを通じて参加者同士が気軽に交流できるイベントです。バドミントンやバスケなどを楽しみながら、自然に友達が作れます。' },
     { q: '交流会に1人で参加しても大丈夫ですか？', a: 'はい。交流会は一人参加率が高く、知り合いゼロでも参加しやすい雰囲気です。COMIUでは一人参加率データを公開しているサークルもあります。' },
     { q: '交流会の参加費はいくらですか？', a: '1回500〜1,500円程度が一般的です。施設利用料込みで設定されている団体が多いです。' },
@@ -135,7 +135,7 @@ const SLUG_TO_PORTAL_CATEGORY: Record<string, string> = {
   'badminton': 'バドミントン',
   'basket': 'バスケ',
   'shakaijin': '社会人サークル',
-  'koryu': '交流会',
+  'meetup': '交流会',
 };
 
 // 属性ページ（inkare/shakaijin）に表示するカテゴリ絞り込みリンク
@@ -143,12 +143,12 @@ const ATTRIBUTE_SPORT_LINKS: Record<string, { label: string; slug: string }[]> =
   'inkare': [
     { label: 'バドミントン', slug: 'badminton' },
     { label: 'バスケ', slug: 'basket' },
-    { label: '交流会', slug: 'koryu' },
+    { label: '交流会', slug: 'meetup' },
   ],
   'shakaijin': [
     { label: 'バドミントン', slug: 'badminton' },
     { label: 'バスケ', slug: 'basket' },
-    { label: '交流会', slug: 'koryu' },
+    { label: '交流会', slug: 'meetup' },
   ],
 };
 
@@ -281,7 +281,7 @@ export default async function CategoryPage({
     fetchPortalTenants(),
     fetchArticlesByCategory(articleCategory),
   ]);
-  const tenants = category === 'koryu'
+  const tenants = category === 'meetup'
     ? allTenants.filter((t) => t.activityTags.includes('交流会') || t.typeTags.includes('交流会'))
     : allTenants.filter((t) => t.portalCategory === portalCategory);
   const faqs = CATEGORY_FAQ[category] ?? [];
@@ -350,7 +350,7 @@ export default async function CategoryPage({
           <div className="mt-3">
             <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">カテゴリ</p>
             <div className="flex flex-wrap gap-2 text-sm">
-              {(['badminton', 'basket', 'koryu'] as const).map((slug) => (
+              {(['badminton', 'basket', 'meetup'] as const).map((slug) => (
                 <Link
                   key={slug}
                   href={`/find/${slug}`}

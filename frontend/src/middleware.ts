@@ -83,6 +83,13 @@ const SPORTS_TO_FIND: Record<string, string> = {
   incircle: 'inkare',
   shakaijin: 'shakaijin',
 };
+
+// /find/koryu → /find/meetup (スラッグ変更による301)
+const KORYU_REDIRECT: Record<string, string> = {
+  '/find/koryu': '/find/meetup',
+  '/find/inkare/koryu': '/find/inkare/meetup',
+  '/find/shakaijin/koryu': '/find/shakaijin/meetup',
+};
 const CAT_TO_SLUG: Record<string, string> = {
   'インカレサークル': 'inkare',
   'バドミントン': 'badminton',
@@ -92,6 +99,12 @@ const CAT_TO_SLUG: Record<string, string> = {
 
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
+
+  // ── /find/koryu → /find/meetup 301リダイレクト（スラッグ変更） ──
+  const koryuDest = KORYU_REDIRECT[pathname];
+  if (koryuDest) {
+    return NextResponse.redirect(new URL(koryuDest, request.url), 301);
+  }
 
   // ── /sports/[slug] → /find/[slug] 301リダイレクト（重複コンテンツ解消） ──
   if (pathname.startsWith('/sports/')) {
