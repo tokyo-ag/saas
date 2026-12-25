@@ -436,7 +436,7 @@ export default async function TopPage() {
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
-                  const logoImg = t.iconUrl || t.linePictureUrl || null;
+                  const logoImg = t.iconUrl || null;
                   const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
                   const pc = t.portalCategory ?? '';
                   const categoryImg = pc === 'バドミントン' ? '/newcomiu/category-badminton.webp'
@@ -448,7 +448,7 @@ export default async function TopPage() {
                     : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
                     : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
                     : null;
-                  const cardBgImg = logoImg || categoryImg || t.linePictureUrl || null;
+                  const cardBgImg = logoImg || categoryImg || t.linePictureUrl || null; // iconUrl=custom only(backend), categoryImg=fallback, linePictureUrl=last resort
                   const url = t.code ? `/clubs/${t.code}` : '/find';
                   return (
                     <Link

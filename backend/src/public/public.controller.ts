@@ -1270,7 +1270,8 @@ export class PublicController {
       const skillLevel = skillValues.length > 0
         ? Math.round((skillValues.reduce((a, b) => a + b, 0) / skillValues.length) * 10) / 10
         : null;
-      return { ...t, soloParticipationRate, skillLevel };
+      const iconUrl = t.iconUrl && t.iconUrl !== t.linePictureUrl ? t.iconUrl : null;
+      return { ...t, iconUrl, soloParticipationRate, skillLevel };
     });
   }
 
