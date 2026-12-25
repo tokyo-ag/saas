@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { SITE_URL, API_URL, OFFICIAL_LINE_URL, SUPPORT_EMAIL } from '@/lib/config';
@@ -69,12 +69,12 @@ function excerpt(text: string | null, len = 52): string {
 }
 
 export const metadata: Metadata = {
-  title: '東京のインカレサークル探し・予約｜COMIU',
-  description: '東京のインカレサークルを探してLINEで予約。バドミントン・バスケ・社会人サークルも掲載。初心者歓迎・一人参加OKの団体を比較して、そのまま参加申込まで完結。',
+  title: 'インカレサークルを探すならCOMIU｜東京のサークル検索・予約',
+  description: 'インカレサークルを探すならCOMIU。東京を中心に、大学の枠を超えて参加できるサークルやスポーツイベントを検索できます。活動内容や参加条件を確認して、LINEで簡単に参加予約。',
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: '東京のインカレサークル探し・予約｜COMIU',
-    description: '東京のインカレサークルを探してLINEで予約。初心者歓迎・一人参加OKの団体を比較して、そのまま参加申込まで完結。',
+    title: 'インカレサークルを探すならCOMIU｜東京のサークル検索・予約',
+    description: 'インカレサークルを探すならCOMIU。東京を中心に、大学の枠を超えて参加できるサークルやスポーツイベントを検索できます。LINEで簡単に参加予約。',
     url: SITE_URL,
     locale: 'ja_JP',
     type: 'website',
@@ -82,8 +82,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: '東京のインカレサークル探し・予約｜COMIU',
-    description: '東京のインカレサークルを探してLINEで予約。初心者歓迎・一人参加OKの団体を比較できます。',
+    title: 'インカレサークルを探すならCOMIU｜東京のサークル検索・予約',
+    description: 'インカレサークルを探すならCOMIU。東京を中心に、大学の枠を超えて参加できるサークルやスポーツイベントを検索できます。',
     images: [`${SITE_URL}/opengraph-image`],
   },
 };
