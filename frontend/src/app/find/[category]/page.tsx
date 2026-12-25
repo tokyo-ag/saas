@@ -85,6 +85,16 @@ const CATEGORY_META: Record<string, {
     about: 'インカレの交流会は、複数の大学の学生が集まってスポーツを楽しみながら交流するイベントです。バドミントンやバスケなどの種目を楽しみながら、同世代とつながれる機会が豊富。一人参加率が高く、新しい友達を作りたい大学生に特におすすめです。春の新歓シーズンや季節の特別イベントとして定期的に開催されています。',
     tips: ['一人参加率が高いので知り合いゼロでも参加しやすい', '1回限りの参加もOKな団体が多く、気軽に試せる', 'スポーツが目的なので自然に会話が生まれやすい'],
   },
+  'futsal': {
+    slug: 'futsal',
+    label: 'フットサル',
+    title: '東京のフットサルサークル・チーム一覧｜COMIU',
+    description: '東京のフットサルサークルを探すならCOMIU。個人参加・初心者歓迎のフットサルチームを掲載。',
+    h1: '東京のフットサルサークル',
+    lead: 'フットサルを楽しめるサークル・チームを掲載。個人参加・初心者歓迎の団体が見つかります。',
+    about: 'フットサルは少人数でも楽しめるスポーツとして人気が高まっています。個人参加OKの練習会やゲーム会も多く、チームに入らなくても気軽に参加できます。',
+    tips: ['個人参加OKの練習会・ゲーム会が多い', '初心者向けから経験者向けまで幅広い', 'フットサルシューズがあると安心'],
+  },
 };
 
 const SLUG_TO_ARTICLE_CATEGORY: Record<string, string> = {
@@ -220,7 +230,7 @@ export async function generateMetadata({
       images: [`${SITE_URL}/find/${meta.slug}/opengraph-image`],
     },
     // shakaijinはnoindex（掲載団体数が少なく、インカレ専門戦略に合わせて非公開）
-    robots: category === 'shakaijin'
+    robots: (category === 'shakaijin' || category === 'futsal')
       ? { index: false, follow: true }
       : { index: true, follow: true },
   };
@@ -284,9 +294,17 @@ export default async function CategoryPage({
     fetchPortalTenants(),
     fetchArticlesByCategory(articleCategory),
   ]);
+  const ACTIVITY_TAG: Record<string, string> = { basket: 'バスケ', badminton: 'バドミントン' };
+  const activityTag = ACTIVITY_TAG[category];
   const tenants = category === 'meetup'
-    ? allTenants.filter((t) => t.activityTags.includes('交流会') || t.typeTags.includes('交流会'))
-    : allTenants.filter((t) => t.portalCategory === portalCategory);
+    // 交流会: portalCategory=インカレサークルの団体のうち交流会activityTagsを持つもの
+    ? allTenants.filter((t) => t.portalCategory === 'インカレサークル' && t.activityTags.includes('交流会'))
+    : allTenants.filter((t) =>
+        // 主カテゴリーが一致かつインカレ属性あり（SHUTTLES！など社会人専門を除外）
+        (t.portalCategory === portalCategory && t.typeTags.includes('インカレサークル')) ||
+        // オールラウンド型インカレ（portalCategory=インカレサークル）が活動タグで対象カテゴリを持つ
+        (activityTag != null && t.portalCategory === 'インカレサークル' && t.activityTags.includes(activityTag))
+      );
   const faqs = CATEGORY_FAQ[category] ?? [];
 
   const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL, faqs, tenants);
@@ -508,7 +526,7 @@ export default async function CategoryPage({
         <div className="mt-8">
           <p className="mb-3 text-sm font-bold text-gray-500">他のカテゴリーも探す</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {Object.values(CATEGORY_META).filter((c) => c.slug !== category && c.slug !== 'shakaijin').map((c) => (
+            {Object.values(CATEGORY_META).filter((c) => c.slug !== category && c.slug !== 'shakaijin' && c.slug !== 'futsal').map((c) => (
               <Link
                 key={c.slug}
                 href={`/find/${c.slug}`}
