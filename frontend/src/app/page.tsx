@@ -436,7 +436,7 @@ export default async function TopPage() {
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
-                  const customIcon = t.iconUrl?.includes('vercel-storage.com') ? t.iconUrl : null;
+                  const logoImg = t.iconUrl || t.linePictureUrl || null;
                   const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
                   const pc = t.portalCategory ?? '';
                   const categoryImg = pc === 'バドミントン' ? '/newcomiu/category-badminton.webp'
@@ -447,8 +447,8 @@ export default async function TopPage() {
                     : allTags.includes('バスケ') ? '/newcomiu/category-basketball.webp'
                     : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
                     : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
-                    : null;
-                  const cardBgImg = customIcon || categoryImg || t.linePictureUrl || null;
+                    : logoImg;
+                  const cardBgImg = categoryImg;
                   const url = t.code ? `/clubs/${t.code}` : '/find';
                   return (
                     <Link
@@ -465,6 +465,11 @@ export default async function TopPage() {
                             <svg width="32" height="32" fill="none" stroke="#7C3AED" strokeWidth="1.5" viewBox="0 0 24 24">
                               <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
                             </svg>
+                          </div>
+                        )}
+                        {logoImg && (
+                          <div className="absolute bottom-2 right-2 w-8 h-8 rounded-full overflow-hidden border-2 border-white shadow">
+                            <img src={logoImg} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                           </div>
                         )}
                         {t.portalCategory && (
