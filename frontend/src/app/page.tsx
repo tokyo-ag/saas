@@ -1,4 +1,4 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { SITE_URL, API_URL, OFFICIAL_LINE_URL, SUPPORT_EMAIL } from '@/lib/config';
@@ -124,10 +124,10 @@ export const metadata: Metadata = {
 
 /* ─── カテゴリーカード定義 ─── */
 const CAT_CARDS = [
-  { label: 'インカレサークル', href: '/find/inkare',   img: '/newcomiu/category-intercollege.webp',                                    bg: '#1e1b4b' },
-  { label: 'バドミントン',     href: '/find/badminton', img: '/newcomiu/category-badminton.webp',                bg: '#1e3a5f' },
-  { label: 'バスケ',           href: '/find/basket',    img: '/newcomiu/category-basketball.webp',                bg: '#7c2d12' },
-  { label: '社会人サークル',   href: '/find/shakaijin', img: '/newcomiu/category-working-adults.webp',                bg: '#3b0764' },
+  { label: 'インカレサークル', href: '/find',           img: '/newcomiu/category-intercollege.webp', bg: '#1e1b4b' },
+  { label: 'バドミントン',     href: '/find/badminton', img: '/newcomiu/category-badminton.webp',    bg: '#1e3a5f' },
+  { label: 'バスケ',           href: '/find/basket',    img: '/newcomiu/category-basketball.webp',   bg: '#7c2d12' },
+  { label: '交流会',           href: '/find/meetup',    img: '/newcomiu/category-intercollege.webp', bg: '#1e1b4b' },
 ] as const;
 
 const BLANK_ICON_CODES = new Set(['18285255']);
@@ -189,11 +189,10 @@ export default async function TopPage() {
         '@type': 'SiteNavigationElement',
         name: 'メインナビゲーション',
         hasPart: [
-          { '@type': 'WebPage', name: 'インカレサークル',    url: `${SITE_URL}/find/inkare` },
+          { '@type': 'WebPage', name: 'インカレサークル一覧', url: `${SITE_URL}/find` },
           { '@type': 'WebPage', name: 'バドミントンサークル', url: `${SITE_URL}/find/badminton` },
-          { '@type': 'WebPage', name: 'バスケサークル',      url: `${SITE_URL}/find/basket` },
-          { '@type': 'WebPage', name: '社会人サークル',      url: `${SITE_URL}/find/shakaijin` },
-          { '@type': 'WebPage', name: 'サークルを探す',      url: `${SITE_URL}/find` },
+          { '@type': 'WebPage', name: 'バスケサークル',       url: `${SITE_URL}/find/basket` },
+          { '@type': 'WebPage', name: '交流会',               url: `${SITE_URL}/find/meetup` },
         ],
       },
       {
@@ -265,7 +264,7 @@ export default async function TopPage() {
 
             <nav className="hidden lg:flex items-center gap-7">
               <Link href="/find"        className="text-white/70 hover:text-white transition-colors" style={{ fontSize: 14 }}>サークルを探す</Link>
-              <Link href="/find/inkare" className="text-white/70 hover:text-white transition-colors" style={{ fontSize: 14 }}>インカレ</Link>
+              <Link href="/find" className="text-white/70 hover:text-white transition-colors" style={{ fontSize: 14 }}>インカレ</Link>
               <Link href="/guide"       className="text-white/70 hover:text-white transition-colors" style={{ fontSize: 14 }}>COMIUとは</Link>
               <Link href="/pricing"     className="text-white/70 hover:text-white transition-colors" style={{ fontSize: 14 }}>料金プラン</Link>
               <Link href="/login"       className="text-white/70 hover:text-white transition-colors" style={{ fontSize: 14 }}>ログイン</Link>
@@ -486,12 +485,12 @@ export default async function TopPage() {
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>東京で活動するインカレサークル</h2>
-                <Link href="/find/inkare" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>一覧を見る →</Link>
+                <Link href="/find" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>一覧を見る →</Link>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {inkareCircles.map((t) => {
                   const cardBgImg = getCircleImg(t);
-                  const url = t.code ? `/clubs/${t.code}` : '/find/inkare';
+                  const url = t.code ? `/clubs/${t.code}` : '/find';
                   return (
                     <Link
                       key={t.id}
@@ -545,7 +544,7 @@ export default async function TopPage() {
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>インカレサークル主催の開催予定イベント</h2>
-                <Link href="/find/inkare" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>もっと見る →</Link>
+                <Link href="/find" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>もっと見る →</Link>
               </div>
               <p className="mb-6 text-sm leading-relaxed" style={{ color: '#64748B' }}>
                 インカレサークルが主催する開催予定のイベントです。参加対象や参加条件は、各イベントの詳細ページをご確認ください。
@@ -604,7 +603,7 @@ export default async function TopPage() {
               </div>
               <div className="mt-6 text-center">
                 <Link
-                  href="/find/inkare"
+                  href="/find"
                   className="inline-flex items-center gap-1 text-sm font-semibold transition hover:opacity-70"
                   style={{ color: '#7C3AED' }}
                 >
@@ -766,10 +765,10 @@ export default async function TopPage() {
               </div>
               <nav className="flex flex-wrap gap-x-6 gap-y-2">
                 {[
-                  { label: 'サークルを探す', href: '/find' },
-                  { label: 'インカレサークル', href: '/find/inkare' },
-                  { label: 'バドミントン',    href: '/find/badminton' },
-                  { label: 'バスケ',          href: '/find/basket' },
+                  { label: 'インカレサークル一覧', href: '/find' },
+                  { label: 'バドミントン',        href: '/find/badminton' },
+                  { label: 'バスケ',              href: '/find/basket' },
+                  { label: '交流会',              href: '/find/meetup' },
                   { label: 'ガイド',          href: '/guide' },
                   { label: '料金プラン',      href: '/pricing' },
                   { label: '掲載申込',        href: '/register' },

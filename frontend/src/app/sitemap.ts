@@ -152,12 +152,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const discoveryLocked = process.env.NEXT_PUBLIC_DISCOVERY_LOCKED === 'true';
   const staticPages: MetadataRoute.Sitemap = [
     { url: SITE_URL, changeFrequency: 'daily', priority: 1, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/find`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${SITE_URL}/find`, changeFrequency: 'daily' as const, priority: 0.95, lastModified: STATIC_LAST_MODIFIED },
     // カテゴリー専用ページ（INDEX・canonical付き）
-    { url: `${SITE_URL}/find/inkare`, changeFrequency: 'daily' as const, priority: 0.95, lastModified: STATIC_LAST_MODIFIED },
+    // /find/inkare は /find へ301リダイレクト済みのためsitemapから除外
+    // /find/shakaijin は noindex のためsitemapから除外
     { url: `${SITE_URL}/find/badminton`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     { url: `${SITE_URL}/find/basket`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
-    { url: `${SITE_URL}/find/shakaijin`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${SITE_URL}/find/meetup`, changeFrequency: 'daily' as const, priority: 0.9, lastModified: STATIC_LAST_MODIFIED },
     ...(!discoveryLocked
       ? [
         ]

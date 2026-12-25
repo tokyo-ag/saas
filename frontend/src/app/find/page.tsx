@@ -24,14 +24,6 @@ type PortalTenant = {
   skillLevel: number | null;
 };
 
-type PickupTenantItem = {
-  id: string;
-  itemType: string;
-  itemId: string | null;
-  sortOrder: number;
-  tenant: { id: string; code: string | null; name: string; linePictureUrl: string | null; iconUrl: string | null } | null;
-};
-
 async function fetchPortalTenants(): Promise<PortalTenant[]> {
   try {
     const res = await fetch(`${API_URL}/api/public/portal-tenants`, {
@@ -44,23 +36,14 @@ async function fetchPortalTenants(): Promise<PortalTenant[]> {
   }
 }
 
-async function fetchPickupItems(): Promise<PickupTenantItem[]> {
-  try {
-    const res = await fetch(`${API_URL}/api/public/pickup-items`, {
-      next: { revalidate },
-    });
-    if (!res.ok) return [];
-    return res.json();
-  } catch {
-    return [];
-  }
-}
+// fetchPickupItems() は削除済み
+// 理由: バックエンドの pickup_items.itemType カラムが存在せずAPIエラーになっていた
+// 影響: /find ページのPICKUPセクションを廃止（インカレ専門化に合わせて不要）
 
 const PORTAL_CATEGORIES = [
-  { label: 'インカレサークル', slug: 'inkare' },
   { label: 'バドミントン', slug: 'badminton' },
   { label: 'バスケ', slug: 'basket' },
-  { label: '社会人サークル', slug: 'shakaijin' },
+  { label: '交流会', slug: 'meetup' },
 ] as const;
 
 function excerpt(text: string | null, len = 100): string {
@@ -76,8 +59,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   void searchParams;
 
-  const title = '東京のサークルを探す｜インカレ・バドミントン・バスケ・社会人';
-  const description = '東京のインカレサークル・バドミントンサークル・バスケサークル・社会人サークルを探すならCOMIU。初心者歓迎・個人参加OKの団体を一覧で比較できます。';
+  const title = '東京のインカレサークル一覧・募集情報｜COMIU';
+  const description = '東京のインカレサークルを探すならCOMIU。大学を問わず参加できるバドミントン・バスケ・交流会のインカレサークルを一覧比較。新歓・一人参加OK・初心者歓迎の団体を掲載しています。';
 
   return {
     title,
@@ -104,28 +87,13 @@ export default async function FindPage({
 }: {
   searchParams: Promise<{ cat?: string; tag?: string }>;
 }) {
-  const { cat, tag } = await searchParams;
-  const [allTenants, pickupItems] = await Promise.all([
-    fetchPortalTenants(),
-    fetchPickupItems(),
-  ]);
+  void searchParams;
+  const allTenants = await fetchPortalTenants();
 
-  void cat; void tag;
-
-  const filtered = allTenants;
-
-  const pickupTenantIds = new Set(
-    pickupItems
-      .filter((p) => p.itemType === 'tenant' && p.tenant)
-      .map((p) => p.tenant!.id),
+  // インカレ専門化: typeTags または portalCategory でインカレサークルを判定
+  const filtered = allTenants.filter(
+    (t) => t.typeTags?.includes('インカレサークル') || t.portalCategory === 'インカレサークル'
   );
-
-  const pickupTenants = pickupItems
-    .filter((p) => p.itemType === 'tenant' && p.tenant)
-    .map((p) => p.tenant!);
-
-  const activeCat = null;
-  const activeTag = null;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -134,13 +102,13 @@ export default async function FindPage({
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'COMIU', item: SITE_URL },
-          { '@type': 'ListItem', position: 2, name: 'サークルを探す', item: `${SITE_URL}/find` },
+          { '@type': 'ListItem', position: 2, name: 'インカレサークル一覧', item: `${SITE_URL}/find` },
         ],
       },
       {
         '@type': 'ItemList',
-        name: '東京のサークル一覧',
-        description: '東京のインカレサークル・バドミントン・バスケ・社会人サークルを比較できます。',
+        name: '東京のインカレサークル一覧',
+        description: '東京のインカレサークルをバドミントン・バスケ・交流会のカテゴリーで比較できます。',
         url: `${SITE_URL}/find`,
         numberOfItems: filtered.length,
         itemListElement: filtered.slice(0, 10).map((t, i) => ({
@@ -155,23 +123,23 @@ export default async function FindPage({
         mainEntity: [
           {
             '@type': 'Question',
-            name: 'COMIUでどんなサークルが探せますか？',
-            acceptedAnswer: { '@type': 'Answer', text: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京で活動するオープンなコミュニティを掲載しています。初心者歓迎・一人参加OKの団体が多く、スポーツ未経験者でも気軽に参加できます。' },
+            name: 'インカレサークルとは何ですか？',
+            acceptedAnswer: { '@type': 'Answer', text: '特定の大学に属さず、複数の大学の学生が集まるサークルです。自分の大学を超えた友達・人脈が作れるのが最大の魅力です。' },
           },
           {
             '@type': 'Question',
-            name: 'サークルへの参加は無料ですか？',
-            acceptedAnswer: { '@type': 'Answer', text: '各サークルによって参加費は異なります。COMIUへの登録・閲覧は無料です。参加費や条件は各団体のページでご確認ください。' },
+            name: '他大学の学生でも参加できますか？',
+            acceptedAnswer: { '@type': 'Answer', text: 'はい。インカレサークルは大学を問わず参加できるコミュニティです。新歓期には特に新入生を積極的に募集しています。' },
           },
           {
             '@type': 'Question',
             name: '一人でサークルに参加できますか？',
-            acceptedAnswer: { '@type': 'Answer', text: 'COMIUに掲載しているサークルはほとんどが一人参加歓迎です。団体ページで一人参加率のデータも確認できます。' },
+            acceptedAnswer: { '@type': 'Answer', text: 'COMIUに掲載しているインカレサークルはほとんどが一人参加歓迎です。団体ページで一人参加率のデータも確認できます。' },
           },
           {
             '@type': 'Question',
-            name: '大学生以外でもサークルに参加できますか？',
-            acceptedAnswer: { '@type': 'Answer', text: '社会人サークルや一般向けサークルは大学生以外も参加できます。インカレサークルは主に大学生向けですが、卒業生OKの団体もあります。各サークルの募集要項をご確認ください。' },
+            name: 'インカレサークルの参加費はどのくらいですか？',
+            acceptedAnswer: { '@type': 'Answer', text: '活動内容によって異なりますが、1回500〜1,500円程度が一般的です。詳細は各団体のページでご確認ください。COMIUへの登録・閲覧は無料です。' },
           },
         ],
       },
@@ -207,24 +175,27 @@ export default async function FindPage({
       {/* Hero */}
       <section className="border-b border-gray-200 bg-white">
         <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
-          <p className="text-sm font-bold text-[#06C755]">COMIU FIND</p>
-          <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">
-            コミュニティを探す・比較する
+          <nav className="mb-3 flex items-center gap-2 text-xs text-gray-400">
+            <Link href="/" className="hover:text-gray-600">COMIU</Link>
+            <span>›</span>
+            <span className="text-gray-600">インカレサークル一覧</span>
+          </nav>
+          <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
+            東京のインカレサークル一覧
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-500">
-            バドミントン・バスケ・インカレサークルなど、一人参加歓迎のオープンなコミュニティを掲載。
-            実際の参加者データで比較できます。
+            他大学の友達が作れるインカレサークルを掲載。バドミントン・バスケ・交流会のカテゴリーから、一人参加歓迎・初心者OKの団体を比較できます。
           </p>
 
-          {/* Category filter */}
+          {/* Activity category filter */}
           <div className="mt-6">
-            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">カテゴリー</p>
+            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wide">カテゴリーで絞り込む</p>
             <div className="flex flex-wrap gap-2 text-sm">
               {PORTAL_CATEGORIES.map((c) => (
                 <Link
                   key={c.slug}
                   href={`/find/${c.slug}`}
-                  className="rounded-full border border-gray-200 bg-white px-4 py-1.5 font-medium text-gray-600 transition hover:border-[#06C755]"
+                  className="rounded-full border border-gray-200 bg-white px-4 py-1.5 font-medium text-gray-600 transition hover:border-[#7C3AED] hover:text-[#7C3AED]"
                 >
                   {c.label}
                 </Link>
@@ -234,48 +205,17 @@ export default async function FindPage({
         </div>
       </section>
 
-      {/* Pickup */}
-      {pickupTenants.length > 0 && !activeCat && !activeTag && (
-        <section className="border-b border-gray-200 bg-white">
-          <div className="mx-auto max-w-6xl px-5 py-6">
-            <p className="text-xs font-bold text-[#06C755] uppercase tracking-wide">PICKUP</p>
-            <div className="mt-3 flex gap-4 overflow-x-auto pb-2">
-              {pickupTenants.slice(0, 6).map((t) => {
-                const imgSrc = t.linePictureUrl ?? t.iconUrl;
-                return (
-                  <Link
-                    key={t.id}
-                    href={`/e/${t.code}`}
-                    className="flex min-w-[160px] flex-col items-center rounded-xl border border-gray-200 bg-gray-50 p-4 text-center hover:border-[#06C755]/50"
-                  >
-                    {imgSrc ? (
-                      <img src={imgSrc} alt={t.name} className="h-14 w-14 rounded-xl object-cover" />
-                    ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#06C755]/10 text-xl font-bold text-[#06C755]">
-                        {t.name.slice(0, 1)}
-                      </div>
-                    )}
-                    <p className="mt-2 line-clamp-2 text-xs font-bold text-gray-900">{t.name}</p>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Community list */}
+      {/* Circle list */}
       <section className="mx-auto max-w-6xl px-5 py-8">
-        <p className="mb-4 text-sm text-gray-400">{filtered.length}件のコミュニティ</p>
+        <p className="mb-4 text-sm text-gray-400">{filtered.length}件のインカレサークル</p>
 
         {filtered.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-5 py-14 text-center text-sm text-gray-400">
-            条件に合うコミュニティが見つかりませんでした。
+            掲載中のインカレサークルが準備中です。しばらくお待ちください。
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((t) => {
-              const isPickup = pickupTenantIds.has(t.id);
               const imgSrc = t.linePictureUrl ?? t.iconUrl;
               return (
                 <Link
@@ -283,11 +223,6 @@ export default async function FindPage({
                   href={`/e/${t.code}`}
                   className="group relative flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                 >
-                  {isPickup && (
-                    <span className="absolute right-3 top-3 rounded-full bg-[#06C755]/10 px-2 py-0.5 text-[10px] font-bold text-[#06C755]">
-                      PICKUP
-                    </span>
-                  )}
                   <div className="flex items-center gap-3">
                     {imgSrc ? (
                       <img src={imgSrc} alt={t.name} className="h-12 w-12 rounded-xl object-cover" />
@@ -370,13 +305,13 @@ export default async function FindPage({
       {/* FAQ section */}
       <section className="border-t border-gray-200 bg-white">
         <div className="mx-auto max-w-6xl px-5 py-10">
-          <h2 className="text-lg font-bold text-gray-900 mb-5">よくある質問</h2>
+          <h2 className="text-lg font-bold text-gray-900 mb-5">インカレサークルについてよくある質問</h2>
           <div className="flex flex-col gap-3">
             {[
-              { q: 'COMIUでどんなサークルが探せますか？', a: 'バドミントン・バスケ・インカレサークル・社会人サークルなど、東京で活動するオープンなコミュニティを掲載しています。初心者歓迎・一人参加OKの団体が多く、スポーツ未経験者でも気軽に参加できます。' },
-              { q: 'サークルへの参加は無料ですか？', a: '各サークルによって参加費は異なります。COMIUへの登録・閲覧は無料です。参加費や条件は各団体のページでご確認ください。' },
-              { q: '一人でサークルに参加できますか？', a: 'COMIUに掲載しているサークルはほとんどが一人参加歓迎です。団体ページで一人参加率のデータも確認できます。' },
-              { q: '大学生以外でもサークルに参加できますか？', a: '社会人サークルや一般向けサークルは大学生以外も参加できます。インカレサークルは主に大学生向けですが、卒業生OKの団体もあります。各サークルの募集要項をご確認ください。' },
+              { q: 'インカレサークルとは何ですか？', a: '特定の大学に属さず、複数の大学の学生が集まるサークルです。自分の大学を超えた友達・人脈が作れるのが最大の魅力です。' },
+              { q: '他大学の学生でも参加できますか？', a: 'はい。インカレサークルは大学を問わず参加できるコミュニティです。新歓期には特に新入生を積極的に募集しています。' },
+              { q: '一人でサークルに参加できますか？', a: 'COMIUに掲載しているインカレサークルはほとんどが一人参加歓迎です。団体ページで一人参加率のデータも確認できます。' },
+              { q: 'インカレサークルの参加費はどのくらいですか？', a: '活動内容によって異なりますが、1回500〜1,500円程度が一般的です。詳細は各団体のページでご確認ください。COMIUへの登録・閲覧は無料です。' },
             ].map((item, i) => (
               <details key={i} className="group rounded-xl border border-gray-200 bg-white px-5 py-4">
                 <summary className="flex cursor-pointer items-center justify-between font-bold text-gray-900 text-sm">

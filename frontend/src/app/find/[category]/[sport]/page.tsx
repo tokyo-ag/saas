@@ -154,7 +154,8 @@ export async function generateMetadata({
       title,
       description,
     },
-    robots: { index: true, follow: true },
+    // inkare/* と shakaijin/* のコンボページはnoindex（掲載団体数が少なく重複コンテンツのリスクがある）
+    robots: { index: false, follow: true },
   };
 }
 

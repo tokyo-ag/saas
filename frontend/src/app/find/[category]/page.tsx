@@ -38,7 +38,7 @@ const CATEGORY_META: Record<string, {
   'inkare': {
     slug: 'inkare',
     label: 'インカレサークル',
-    title: '東京のインカレサークル｜他大学の友達づくり・初心者歓迎',
+    title: '東京のインカレサークル一覧｜COMIU',
     description: '東京のインカレサークルを探すならCOMIU。大学を問わず参加できるバドミントン・バスケのインカレサークルを一覧比較。新歓・一人参加OK・初心者歓迎の団体を掲載。',
     h1: '東京のインカレサークル',
     lead: '他大学の友達が作れるインカレサークルを掲載。新歓期も通年も、一人参加・初心者歓迎の団体を比較できます。',
@@ -48,21 +48,21 @@ const CATEGORY_META: Record<string, {
   'badminton': {
     slug: 'badminton',
     label: 'バドミントン',
-    title: '東京のバドミントンサークル｜初心者歓迎・一人参加OK',
-    description: '東京で初心者歓迎のバドミントンサークルを探すならCOMIU。ラケット貸出あり・個人参加OKの団体を掲載。活動日・参加費・雰囲気を比較して自分に合ったサークルを見つけよう。',
-    h1: '東京のバドミントンサークル',
-    lead: '初心者歓迎・ラケット貸出あり・一人参加OKのバドミントンサークルを掲載しています。',
-    about: '東京のバドミントンサークルは、週1〜2回の活動が多く、体育館や公共施設を借りて活動しています。ラケットや羽根はレンタルできる団体がほとんどなので、未経験者でも手ぶらで参加できます。一人参加率が高いサークルが多く、上京したての方や友達を作りたい方に特におすすめです。',
+    title: '東京のインカレバドミントンサークル一覧｜COMIU',
+    description: '東京でインカレバドミントンサークルを探すならCOMIU。大学を問わず参加できる・ラケット貸出あり・一人参加OKの団体を掲載。活動日・参加費・雰囲気を比較して自分に合ったサークルを見つけよう。',
+    h1: '東京のインカレバドミントンサークル',
+    lead: '他大学の友達が作れるインカレバドミントンサークルを掲載。初心者歓迎・ラケット貸出あり・一人参加OKの団体を比較できます。',
+    about: 'インカレバドミントンサークルは、複数の大学の学生が集まってバドミントンを楽しむサークルです。週1〜2回の活動が多く、体育館や公共施設を借りて活動しています。ラケットや羽根はレンタルできる団体がほとんどなので、未経験者でも手ぶらで参加できます。自分の大学のサークルとは違う出会いがあり、一人参加率が高いサークルが多く、他大学の友達を作りたい方に特におすすめです。',
     tips: ['ラケットは多くのサークルで無料貸出あり、手ぶらでOK', '体験参加・見学のみもほとんどのサークルで歓迎している', '参加費は1回500〜1,500円が一般的で、体育館代込みが多い'],
   },
   'basket': {
     slug: 'basket',
     label: 'バスケ',
-    title: '東京のバスケサークル｜初心者・社会人歓迎',
-    description: '東京でバスケサークルを探すならCOMIU。初心者歓迎・個人参加OKの団体を掲載中。活動頻度・参加費・雰囲気を比較して自分に合ったバスケサークルを見つけよう。',
-    h1: '東京のバスケサークル',
-    lead: '初心者・社会人歓迎のバスケサークルを掲載。個人参加OKで気軽に参加できます。',
-    about: '東京のバスケサークルは、ゆるく楽しむ初心者向けから、ガチ試合志向まで様々なレベルがあります。公共の体育館や室内コートで週1〜2回活動している団体が多く、一人参加OKのサークルも増えています。社会人でも参加しやすいよう、平日夜や土日開催の団体が主流です。',
+    title: '東京のインカレバスケサークル一覧｜COMIU',
+    description: '東京でインカレバスケサークルを探すならCOMIU。大学を問わず参加できる初心者歓迎・個人参加OKの団体を掲載中。活動頻度・参加費・雰囲気を比較して自分に合ったサークルを見つけよう。',
+    h1: '東京のインカレバスケサークル',
+    lead: '他大学の友達が作れるインカレバスケサークルを掲載。初心者歓迎・個人参加OKで気軽に参加できます。',
+    about: 'インカレバスケサークルは、異なる大学の学生が集まってバスケットボールを楽しむコミュニティです。ゆるく楽しむ初心者向けから、ガチ試合志向まで様々なレベルがあります。公共の体育館や室内コートで週1〜2回活動している団体が多く、一人参加OKのサークルも多いです。他大学のつながりが広がるのが最大の魅力です。',
     tips: ['シューズのみ持参すれば参加できる団体が多い', '初参加時はドリブル・シュートの基礎から教えてもらえる', '1回の参加費は500〜1,500円程度が相場'],
   },
   'shakaijin': {
@@ -78,11 +78,11 @@ const CATEGORY_META: Record<string, {
   'meetup': {
     slug: 'meetup',
     label: '交流会',
-    title: '東京の交流会・コミュニティサークル｜友達作り・一人参加OK',
-    description: '東京の交流会・コミュニティサークルを探すならCOMIU。初心者歓迎・一人参加OKの交流イベントを掲載。上京したての方、仕事以外の友達を作りたい学生・社会人に。',
-    h1: '東京の交流会・コミュニティ',
-    lead: 'スポーツを通じて友達が作れる交流会を掲載。初心者歓迎・一人参加OKで気軽に参加できます。',
-    about: '東京の交流会は、スポーツを通じて自然に友達が作れる場として人気です。バドミントンやバスケなどの種目を楽しみながら、同世代とつながれる機会が豊富。インカレサークル・社会人サークルともに交流会を定期的に開催しており、初めての参加でも馴染みやすい雰囲気です。一人参加率が高いイベントも多く、上京したての方や新しいコミュニティを探している方に特におすすめです。',
+    title: '東京のインカレ交流会・学生交流イベント一覧｜COMIU',
+    description: '東京のインカレ交流会・学生向けスポーツ交流イベントを探すならCOMIU。初心者歓迎・一人参加OKの交流イベントを掲載。他大学の友達を作りたい学生に。',
+    h1: '東京のインカレ交流会',
+    lead: 'スポーツを通じて他大学の友達が作れる交流会を掲載。初心者歓迎・一人参加OKで気軽に参加できます。',
+    about: 'インカレの交流会は、複数の大学の学生が集まってスポーツを楽しみながら交流するイベントです。バドミントンやバスケなどの種目を楽しみながら、同世代とつながれる機会が豊富。一人参加率が高く、新しい友達を作りたい大学生に特におすすめです。春の新歓シーズンや季節の特別イベントとして定期的に開催されています。',
     tips: ['一人参加率が高いので知り合いゼロでも参加しやすい', '1回限りの参加もOKな団体が多く、気軽に試せる', 'スポーツが目的なので自然に会話が生まれやすい'],
   },
 };
@@ -219,7 +219,10 @@ export async function generateMetadata({
       description: meta.description,
       images: [`${SITE_URL}/find/${meta.slug}/opengraph-image`],
     },
-    robots: { index: true, follow: true },
+    // shakaijinはnoindex（掲載団体数が少なく、インカレ専門戦略に合わせて非公開）
+    robots: category === 'shakaijin'
+      ? { index: false, follow: true }
+      : { index: true, follow: true },
   };
 }
 
@@ -327,25 +330,7 @@ export default async function CategoryPage({
           <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{meta.h1}</h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-500">{meta.lead}</p>
 
-          {/* 団体属性フィルタ */}
-          <div className="mt-6">
-            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">団体属性</p>
-            <div className="flex flex-wrap gap-2 text-sm">
-              {(['inkare', 'shakaijin'] as const).map((slug) => (
-                <Link
-                  key={slug}
-                  href={`/find/${slug}`}
-                  className={`rounded-full px-4 py-1.5 font-medium transition ${
-                    slug === category
-                      ? 'bg-[#7C3AED] text-white'
-                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#7C3AED]'
-                  }`}
-                >
-                  {CATEGORY_META[slug].label}
-                </Link>
-              ))}
-            </div>
-          </div>
+          {/* 団体属性フィルタ（インカレ専門のため社会人は非表示） */}
           {/* カテゴリフィルタ */}
           <div className="mt-3">
             <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">カテゴリ</p>
@@ -523,7 +508,7 @@ export default async function CategoryPage({
         <div className="mt-8">
           <p className="mb-3 text-sm font-bold text-gray-500">他のカテゴリーも探す</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {Object.values(CATEGORY_META).filter((c) => c.slug !== category).map((c) => (
+            {Object.values(CATEGORY_META).filter((c) => c.slug !== category && c.slug !== 'shakaijin').map((c) => (
               <Link
                 key={c.slug}
                 href={`/find/${c.slug}`}

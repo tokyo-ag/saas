@@ -100,6 +100,13 @@ const CAT_TO_SLUG: Record<string, string> = {
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
+  // ── /find/inkare → /find 301リダイレクト（URL統合）
+  if (pathname === '/find/inkare') {
+    const dest = new URL('/find', request.url);
+    searchParams.forEach((v, k) => dest.searchParams.set(k, v));
+    return NextResponse.redirect(dest, { status: 301 });
+  }
+
   // ── /find/koryu → /find/meetup 301リダイレクト（スラッグ変更） ──
   const koryuDest = KORYU_REDIRECT[pathname];
   if (koryuDest) {
