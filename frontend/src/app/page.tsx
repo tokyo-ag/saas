@@ -23,12 +23,30 @@ type PortalTenant = {
   skillLevel: number | null;
 };
 
-type PickupItem = {
+type InkareEvent = {
   id: string;
-  itemType: string;
-  itemId: string | null;
-  sortOrder: number;
-  tenant: { id: string; code: string | null; name: string; linePictureUrl: string | null; iconUrl: string | null } | null;
+  tenantCode: string;
+  title: string;
+  heldAt: string;
+  location: string;
+  locationHint: string | null;
+  price: number | null;
+  priceMale: number | null;
+  priceFemale: number | null;
+  capacity: number | null;
+  reservedCount: number;
+  iconUrl: string | null;
+  imageUrl: string | null;
+  category: string;
+  tags: string[];
+  tenant: {
+    id: string;
+    code: string;
+    name: string;
+    lineDisplayName: string | null;
+    linePictureUrl: string | null;
+    iconUrl: string | null;
+  };
 };
 
 type OfficialArticleSummary = {
@@ -46,17 +64,21 @@ async function fetchPortalTenants(): Promise<PortalTenant[]> {
   } catch { return []; }
 }
 
-async function fetchLatestArticles(): Promise<OfficialArticleSummary[]> {
+async function fetchInkareEvents(): Promise<InkareEvent[]> {
   try {
-    const res = await fetch(`${API_URL}/api/public/official-articles?limit=4`, { next: { revalidate } });
+    const res = await fetch(
+      `${API_URL}/api/public/events?typeTags=%E3%82%A4%E3%83%B3%E3%82%AB%E3%83%AC%E3%82%B5%E3%83%BC%E3%82%AF%E3%83%AB`,
+      { next: { revalidate } }
+    );
     if (!res.ok) return [];
-    return res.json();
+    const data: unknown = await res.json();
+    return Array.isArray(data) ? (data as InkareEvent[]) : [];
   } catch { return []; }
 }
 
-async function fetchPickupItems(): Promise<PickupItem[]> {
+async function fetchLatestArticles(): Promise<OfficialArticleSummary[]> {
   try {
-    const res = await fetch(`${API_URL}/api/public/pickup-items`, { next: { revalidate } });
+    const res = await fetch(`${API_URL}/api/public/official-articles?limit=4`, { next: { revalidate } });
     if (!res.ok) return [];
     return res.json();
   } catch { return []; }
@@ -66,6 +88,18 @@ function excerpt(text: string | null, len = 52): string {
   if (!text) return '';
   const clean = text.replace(/\n+/g, ' ').trim();
   return clean.length > len ? clean.slice(0, len) + '…' : clean;
+}
+
+function formatEventDate(isoString: string): string {
+  const d = new Date(isoString);
+  return d.toLocaleString('ja-JP', {
+    timeZone: 'Asia/Tokyo',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export const metadata: Metadata = {
@@ -96,21 +130,41 @@ const CAT_CARDS = [
   { label: '社会人サークル',   href: '/find/shakaijin', img: '/newcomiu/category-working-adults.webp',                bg: '#3b0764' },
 ] as const;
 
+const BLANK_ICON_CODES = new Set(['18285255']);
+
+function getCircleImg(t: PortalTenant): string | null {
+  const logoImg = BLANK_ICON_CODES.has(t.code ?? '') ? null : (t.iconUrl || t.linePictureUrl || null);
+  if (logoImg) return logoImg;
+  const pc = t.portalCategory ?? '';
+  const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
+  if (pc === 'バドミントン' || allTags.includes('バドミントン')) return '/newcomiu/category-badminton.webp';
+  if (pc === 'バスケ' || allTags.includes('バスケ')) return '/newcomiu/category-basketball.webp';
+  if (pc === 'インカレサークル' || allTags.includes('インカレサークル')) return '/newcomiu/category-intercollege.webp';
+  if (pc === '社会人サークル' || allTags.includes('社会人サークル')) return '/newcomiu/category-working-adults.webp';
+  return null;
+}
+
+const FAQ_ITEMS = [
+  { q: 'インカレサークルとは何ですか？', a: '大学の枠を超えて、複数の学校の学生が交流・活動するサークルです。' },
+  { q: '他大学の学生でも参加できますか？', a: '大学を問わず参加者を募集している団体もあります。参加条件は各団体の詳細ページをご確認ください。' },
+  { q: '一人でも参加できますか？', a: '一人参加を歓迎しているサークルやイベントもあります。募集情報をご確認ください。' },
+  { q: '専門学生や短大生でも参加できますか？', a: '専門学生や短大生を対象とする団体もあります。参加できる学校区分や年齢は団体によって異なります。' },
+  { q: 'インカレサークルはどうやって探しますか？', a: 'COMIUでは、活動内容や団体情報、開催予定のイベントから自分に合ったサークルを探すことができます。' },
+  { q: 'COMIUからどうやって参加予約しますか？', a: '参加したいイベントの詳細ページを開き、案内に従ってLINEから参加予約してください。' },
+];
+
 export default async function TopPage() {
-  const [allTenants, pickupItems, latestArticles] = await Promise.all([
+  const [allTenants, inkareEvents, latestArticles] = await Promise.all([
     fetchPortalTenants(),
-    fetchPickupItems(),
+    fetchInkareEvents(),
     fetchLatestArticles(),
   ]);
 
-  const pickupTenants = pickupItems
-    .filter((p) => p.itemType === 'tenant' && p.tenant)
-    .slice(0, 8)
-    .map((p) => p.tenant!);
+  const inkareCircles = allTenants
+    .filter(t => t.typeTags?.includes('インカレサークル'))
+    .slice(0, 6);
 
-  const featured = pickupTenants.length > 0
-    ? allTenants.filter((t) => pickupTenants.some((p) => p.id === t.id))
-    : allTenants.filter((t) => t.portalCategory).slice(0, 8);
+  const topInkareEvents = inkareEvents.slice(0, 6);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -144,11 +198,11 @@ export default async function TopPage() {
       },
       {
         '@type': 'FAQPage',
-        mainEntity: [
-          { '@type': 'Question', name: 'COMIUとは何ですか？', acceptedAnswer: { '@type': 'Answer', text: 'COMIUは東京のインカレサークルを探してLINEで参加予約できるサービスです。初心者歓迎・一人参加OKの団体を比較できます。' } },
-          { '@type': 'Question', name: '1人でサークルに参加しても大丈夫ですか？', acceptedAnswer: { '@type': 'Answer', text: 'はい。掲載サークルは一人参加率データを公開しています。上京したての方に多く利用されています。' } },
-          { '@type': 'Question', name: 'サークルへの参加費はいくらですか？', acceptedAnswer: { '@type': 'Answer', text: '1回あたり500〜2,000円程度が一般的です。各サークルのページで参加費を確認できます。' } },
-        ],
+        mainEntity: FAQ_ITEMS.map(f => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
       },
     ],
   };
@@ -426,32 +480,18 @@ export default async function TopPage() {
           </div>
         </section>
 
-        {/* ── おすすめのサークル ── */}
-        {featured.length > 0 && (
+        {/* ── 東京で活動するインカレサークル ── */}
+        {inkareCircles.length > 0 && (
           <section className="py-10 lg:py-14" style={{ background: '#FFFFFF' }}>
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="mb-6 flex items-center justify-between">
-                <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>おすすめのサークル</h2>
-                <Link href="/find" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>すべて見る →</Link>
+                <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>東京で活動するインカレサークル</h2>
+                <Link href="/find/inkare" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>一覧を見る →</Link>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {featured.slice(0, 8).map((t) => {
-                  // circles where LINE icon is blank - use category image instead
-                  const BLANK_ICON_CODES = new Set(['18285255']);
-                  const logoImg = BLANK_ICON_CODES.has(t.code ?? '') ? null : (t.iconUrl || t.linePictureUrl || null);
-                  const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
-                  const pc = t.portalCategory ?? '';
-                  const categoryImg = pc === 'バドミントン' ? '/newcomiu/category-badminton.webp'
-                    : pc === 'バスケ' ? '/newcomiu/category-basketball.webp'
-                    : pc === 'インカレサークル' ? '/newcomiu/category-intercollege.webp'
-                    : pc === '社会人サークル' ? '/newcomiu/category-working-adults.webp'
-                    : allTags.includes('バドミントン') ? '/newcomiu/category-badminton.webp'
-                    : allTags.includes('バスケ') ? '/newcomiu/category-basketball.webp'
-                    : allTags.includes('インカレサークル') ? '/newcomiu/category-intercollege.webp'
-                    : allTags.includes('社会人サークル') ? '/newcomiu/category-working-adults.webp'
-                    : null;
-                  const cardBgImg = logoImg || categoryImg || t.linePictureUrl || null; // iconUrl=custom only(backend), categoryImg=fallback, linePictureUrl=last resort
-                  const url = t.code ? `/clubs/${t.code}` : '/find';
+                {inkareCircles.map((t) => {
+                  const cardBgImg = getCircleImg(t);
+                  const url = t.code ? `/clubs/${t.code}` : '/find/inkare';
                   return (
                     <Link
                       key={t.id}
@@ -499,6 +539,146 @@ export default async function TopPage() {
           </section>
         )}
 
+        {/* ── インカレサークル主催の開催予定イベント ── */}
+        {topInkareEvents.length > 0 && (
+          <section className="py-10 lg:py-14" style={{ background: '#F7F5FC' }}>
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>インカレサークル主催の開催予定イベント</h2>
+                <Link href="/find/inkare" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>もっと見る →</Link>
+              </div>
+              <p className="mb-6 text-sm leading-relaxed" style={{ color: '#64748B' }}>
+                インカレサークルが主催する開催予定のイベントです。参加対象や参加条件は、各イベントの詳細ページをご確認ください。
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {topInkareEvents.map((ev) => {
+                  const imgSrc = ev.imageUrl || ev.iconUrl || ev.tenant.iconUrl || ev.tenant.linePictureUrl || null;
+                  const priceLabel = ev.price === 0
+                    ? '無料'
+                    : ev.price != null
+                    ? `¥${ev.price.toLocaleString()}`
+                    : ev.priceMale != null || ev.priceFemale != null
+                    ? `男¥${ev.priceMale ?? '-'} / 女¥${ev.priceFemale ?? '-'}`
+                    : null;
+                  return (
+                    <Link
+                      key={ev.id}
+                      href={`/e/${ev.tenantCode}/${ev.id}`}
+                      className="flex gap-3 rounded-xl bg-white p-3 transition hover:shadow-md"
+                      style={{ border: '1px solid #E5E7EB' }}
+                    >
+                      <div
+                        className="flex-shrink-0 rounded-lg overflow-hidden bg-gray-100"
+                        style={{ width: 80, height: 80 }}
+                      >
+                        {imgSrc ? (
+                          <img src={imgSrc} alt={ev.title} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center" style={{ background: '#F3F0FF' }}>
+                            <svg width="24" height="24" fill="none" stroke="#7C3AED" strokeWidth="1.5" viewBox="0 0 24 24">
+                              <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                            </svg>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold leading-snug" style={{ fontSize: 13, color: '#17172B' }}>{ev.title}</p>
+                        <p className="mt-1 text-xs font-semibold" style={{ color: '#7C3AED' }}>{formatEventDate(ev.heldAt)}</p>
+                        <p className="mt-0.5 text-xs" style={{ color: '#64748B' }}>{ev.tenant.name}</p>
+                        <p className="mt-0.5 text-xs truncate" style={{ color: '#94A3B8' }}>{ev.location}</p>
+                        {priceLabel && (
+                          <span
+                            className="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold"
+                            style={{
+                              background: priceLabel === '無料' ? '#DCFCE7' : '#F3F0FF',
+                              color: priceLabel === '無料' ? '#16A34A' : '#7C3AED',
+                            }}
+                          >
+                            {priceLabel}
+                          </span>
+                        )}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+              <div className="mt-6 text-center">
+                <Link
+                  href="/find/inkare"
+                  className="inline-flex items-center gap-1 text-sm font-semibold transition hover:opacity-70"
+                  style={{ color: '#7C3AED' }}
+                >
+                  イベント詳細を見る →
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ── インカレサークルとは？ ── */}
+        <section className="py-10 lg:py-14" style={{ background: '#FFFFFF' }}>
+          <div className="mx-auto max-w-2xl px-4 sm:px-6">
+            <h2 className="font-bold" style={{ fontSize: 'clamp(18px, 3.5vw, 26px)', color: '#17172B' }}>
+              インカレサークルとは？
+            </h2>
+            <p className="mt-4 leading-relaxed" style={{ fontSize: 15, color: '#64748B' }}>
+              インカレサークルとは、大学の枠を超えて、さまざまな学校の学生が交流・活動するサークルです。スポーツや交流会などを通じて、普段の大学生活では出会えない仲間とつながることができます。
+            </p>
+            <p className="mt-3 leading-relaxed" style={{ fontSize: 15, color: '#64748B' }}>
+              COMIUでは、東京で活動するインカレサークルや開催予定のイベントを探し、参加条件を確認したうえでLINEから参加予約できます。
+            </p>
+          </div>
+        </section>
+
+        {/* ── インカレサークルに関するよくある質問 ── */}
+        <section className="py-10 lg:py-14" style={{ background: '#F7F5FC' }}>
+          <div className="mx-auto max-w-2xl px-4 sm:px-6">
+            <h2 className="font-bold text-center" style={{ fontSize: 'clamp(18px, 3.5vw, 26px)', color: '#17172B' }}>
+              インカレサークルに関するよくある質問
+            </h2>
+            <div className="mt-8 flex flex-col gap-4">
+              {FAQ_ITEMS.map((f) => (
+                <div key={f.q} className="rounded-xl bg-white p-5" style={{ border: '1px solid #E5E7EB' }}>
+                  <p className="font-bold" style={{ fontSize: 15, color: '#17172B' }}>Q. {f.q}</p>
+                  <p className="mt-2 text-sm leading-relaxed" style={{ color: '#64748B' }}>{f.a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── インカレサークル参加ガイド ── */}
+        {latestArticles.length > 0 && (
+          <section className="py-10 lg:py-14" style={{ background: '#FFFFFF' }}>
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <div className="mb-6 flex items-center justify-between">
+                <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>インカレサークル参加ガイド</h2>
+                <Link href="/guide" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>もっと見る →</Link>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {latestArticles.map((a) => (
+                  <Link
+                    key={a.slug}
+                    href={`/guide/${a.slug}`}
+                    className="rounded-xl bg-white p-4 transition hover:shadow-sm"
+                    style={{ border: '1px solid #E5E7EB' }}
+                  >
+                    {a.category && (
+                      <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: '#F3F0FF', color: '#7C3AED' }}>
+                        {a.category}
+                      </span>
+                    )}
+                    <p className="mt-2 font-bold leading-snug" style={{ fontSize: 13, color: '#17172B' }}>{a.title}</p>
+                    {a.excerpt && (
+                      <p className="mt-1 text-xs leading-relaxed" style={{ color: '#64748B' }}>{excerpt(a.excerpt, 48)}</p>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* ── COMIUとは ── */}
         <section className="py-10 lg:py-16" style={{ background: '#F7F5FC' }}>
           <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center">
@@ -527,7 +707,7 @@ export default async function TopPage() {
           </div>
         </section>
 
-        {/* ── LINE予約の利用方法 ── */}
+        {/* ── LINEでかんたん予約 ── */}
         <section className="py-10 lg:py-14" style={{ background: '#FFFFFF' }}>
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
             <h2 className="font-bold text-center" style={{ fontSize: 'clamp(18px, 3.5vw, 26px)', color: '#17172B' }}>
@@ -550,59 +730,6 @@ export default async function TopPage() {
                     <p className="font-bold" style={{ fontSize: 15, color: '#17172B' }}>{s.title}</p>
                     <p className="mt-1 text-sm leading-relaxed" style={{ color: '#64748B' }}>{s.desc}</p>
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── ガイド記事 ── */}
-        {latestArticles.length > 0 && (
-          <section className="py-10 lg:py-14" style={{ background: '#F7F5FC' }}>
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <div className="mb-6 flex items-center justify-between">
-                <h2 className="font-bold" style={{ fontSize: 20, color: '#17172B' }}>サークル参加ガイド</h2>
-                <Link href="/guide" className="font-semibold" style={{ fontSize: 12, color: '#7C3AED' }}>もっと見る →</Link>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {latestArticles.map((a) => (
-                  <Link
-                    key={a.slug}
-                    href={`/guide/${a.slug}`}
-                    className="rounded-xl bg-white p-4 transition hover:shadow-sm"
-                    style={{ border: '1px solid #E5E7EB' }}
-                  >
-                    {a.category && (
-                      <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: '#F3F0FF', color: '#7C3AED' }}>
-                        {a.category}
-                      </span>
-                    )}
-                    <p className="mt-2 font-bold leading-snug" style={{ fontSize: 13, color: '#17172B' }}>{a.title}</p>
-                    {a.excerpt && (
-                      <p className="mt-1 text-xs leading-relaxed" style={{ color: '#64748B' }}>{excerpt(a.excerpt, 48)}</p>
-                    )}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ── よくある質問 ── */}
-        <section className="py-10 lg:py-14" style={{ background: '#FFFFFF' }}>
-          <div className="mx-auto max-w-2xl px-4 sm:px-6">
-            <h2 className="font-bold text-center" style={{ fontSize: 'clamp(18px, 3.5vw, 26px)', color: '#17172B' }}>
-              よくある質問
-            </h2>
-            <div className="mt-8 flex flex-col gap-4">
-              {[
-                { q: 'COMIUとは何ですか？', a: '東京のサークルやイベントを探して、LINEで参加申込できるプラットフォームです。インカレサークルから社会人サークルまで掲載しています。' },
-                { q: '1人で参加しても大丈夫ですか？', a: 'はい。掲載サークルは一人参加率データを公開しています。初めての方も安心して参加できます。' },
-                { q: '参加費はいくらですか？', a: '1回あたり500〜2,000円程度が一般的です。各サークルのページで参加費を確認できます。' },
-              ].map((f) => (
-                <div key={f.q} className="rounded-xl bg-white p-5" style={{ border: '1px solid #E5E7EB' }}>
-                  <p className="font-bold" style={{ fontSize: 15, color: '#17172B' }}>Q. {f.q}</p>
-                  <p className="mt-2 text-sm leading-relaxed" style={{ color: '#64748B' }}>{f.a}</p>
                 </div>
               ))}
             </div>
