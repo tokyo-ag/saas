@@ -436,7 +436,7 @@ export default async function TopPage() {
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {featured.slice(0, 8).map((t) => {
-                  const logoImg = t.iconUrl || null;
+                  const logoImg = (t.iconUrl && t.iconUrl !== t.linePictureUrl) ? t.iconUrl : null;
                   const allTags = [...(t.typeTags ?? []), ...(t.activityTags ?? [])];
                   const pc = t.portalCategory ?? '';
                   const categoryImg = pc === 'バドミントン' ? '/newcomiu/category-badminton.webp'
