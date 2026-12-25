@@ -431,9 +431,10 @@ export class StripeWebhookController {
         (sub.status === 'canceled' || sub.status === 'unpaid') &&
         customerId
       ) {
+        // プラン解約はプランをfreeに戻すのみ。portalListed/isIndexAllowedは変更しない
         await tx.tenant.updateMany({
           where: { stripeCustomerId: customerId, stripeSubscriptionId: sub.id },
-          data: { plan: Plan.free, stripeSubscriptionId: null, isIndexAllowed: false, portalListed: false },
+          data: { plan: Plan.free, stripeSubscriptionId: null },
         });
       } else if (plan && customerId) {
         await tx.tenant.updateMany({
@@ -484,12 +485,13 @@ export class StripeWebhookController {
           ? subscription.customer
           : subscription.customer.id;
       if (customerId) {
+        // 契約削除はプランをfreeに戻すのみ。portalListed/isIndexAllowedは変更しない
         await tx.tenant.updateMany({
           where: {
             stripeCustomerId: customerId,
             stripeSubscriptionId: subscription.id,
           },
-          data: { plan: Plan.free, stripeSubscriptionId: null, isIndexAllowed: false, portalListed: false },
+          data: { plan: Plan.free, stripeSubscriptionId: null },
         });
       }
     }

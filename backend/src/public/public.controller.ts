@@ -1202,7 +1202,7 @@ export class PublicController {
       liffId: event.tenant.liffId,
       tenantName: event.tenant.lineDisplayName ?? event.tenant.name,
       tenantIconUrl: event.tenant.linePictureUrl ?? event.tenant.iconUrl,
-      isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: event.tenant.isIndexAllowed, plan: event.tenant.plan, indexExempt: (event.tenant as { indexExempt?: boolean }).indexExempt ?? false }),
+      isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: event.tenant.isIndexAllowed }),
 
       reserveSettings: (event.tenant.publicPages[0] as { reserveSettings?: unknown } | undefined)?.reserveSettings ?? null,
       contactSettings: (event.tenant.publicPages[0] as { contactSettings?: unknown } | undefined)?.contactSettings ?? null,
@@ -1236,7 +1236,7 @@ export class PublicController {
         bannedAt: null,
         code: { not: null },
         portalListed: true,
-        ...this.indexableWhere(),
+        // ポータル掲載条件: isIndexAllowed・planに依存しない
       },
       select: {
         id: true,
@@ -1485,20 +1485,16 @@ export class PublicController {
     };
   }
 
-  /** プランによる強制noindexを含む実効インデックス判定条件 */
+  /** SEOインデックス許可条件（plan・indexExemptは参照しない） */
   private indexableWhere() {
     return {
       isIndexAllowed: true,
-      OR: [
-        { plan: { not: Plan.free } },
-        { indexExempt: true },
-      ],
     } as Prisma.TenantWhereInput;
   }
 
-  /** tenant.isIndexAllowed の実効値を計算（plan強制noindex + 例外考慮） */
-  private effectiveIsIndexAllowed(tenant: { isIndexAllowed: boolean; plan: Plan; indexExempt: boolean }): boolean {
-    return tenant.indexExempt || (tenant.plan !== Plan.free && tenant.isIndexAllowed);
+  /** tenant.isIndexAllowed の実効値（isIndexAllowedのみ参照） */
+  private effectiveIsIndexAllowed(tenant: { isIndexAllowed: boolean }): boolean {
+    return tenant.isIndexAllowed;
   }
 
   @Get('tenants/:tenantCode')
@@ -1573,7 +1569,7 @@ export class PublicController {
       liffId: tenant.liffId,
       liffEventView: tenant.liffEventView,
       pages: tenant.publicPages,
-      isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: tenant.isIndexAllowed, plan: tenant.plan, indexExempt: (tenant as { indexExempt?: boolean }).indexExempt ?? false }),
+      isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: tenant.isIndexAllowed }),
       plan: tenant.plan,
     };
 
@@ -1745,7 +1741,7 @@ export class PublicController {
       tenant: {
         ...page.tenant,
         linePictureUrl: page.tenant.linePictureUrl ?? page.tenant.iconUrl,
-        isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: page.tenant.isIndexAllowed, plan: page.tenant.plan, indexExempt: page.tenant.indexExempt }),
+        isIndexAllowed: this.effectiveIsIndexAllowed({ isIndexAllowed: page.tenant.isIndexAllowed }),
       },
     };
   }

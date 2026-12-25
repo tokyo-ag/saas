@@ -168,7 +168,7 @@ describe('StripeWebhookController billing webhook', () => {
 
       expect(updateMany).toHaveBeenCalledWith({
         where: { stripeCustomerId: 'cus_123', stripeSubscriptionId: 'sub_active' },
-        data: { plan: Plan.free, stripeSubscriptionId: null, isIndexAllowed: false, portalListed: false },
+        data: { plan: Plan.free, stripeSubscriptionId: null },
       });
     });
 
@@ -341,7 +341,7 @@ describe('StripeWebhookController billing webhook', () => {
 
       expect(updateMany).toHaveBeenCalledWith({
         where: { stripeCustomerId: 'cus_123', stripeSubscriptionId: 'sub_active' },
-        data: { plan: Plan.free, stripeSubscriptionId: null, isIndexAllowed: false, portalListed: false },
+        data: { plan: Plan.free, stripeSubscriptionId: null },
       });
     });
 

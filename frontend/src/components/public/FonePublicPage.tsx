@@ -52,19 +52,19 @@ const mincho: CSSProperties = {
   fontFamily: "'Hiragino Mincho ProN','YuMincho','Yu Mincho','MS Mincho',serif",
 };
 
-// SEO/AEO: targeted at "社会人サークル 東京" and related queries
+// SEO/AEO: targeted at "インカレサークル 東京" and related queries
 const FALLBACK_FAQ: { q: string; a: string }[] = [
   {
-    q: 'F-ONEは社会人サークルですか？',
-    a: 'F-ONEは社会人と学生が一緒に楽しむ東京のインカレコミュニティです。社会人サークルとしても参加でき、新宿・池袋・渋谷を中心に月絈4回以上イベントを開催しています。',
+    q: 'F-ONEはインカレサークルですか？',
+    a: 'F-ONEは大学生を中心に社会人も参加できる東京のインカレコミュニティです。新宿・池袋・渋谷を中心に月4回以上イベントを開催しています。',
   },
   {
-    q: '社会人と学生が一緒に参加できますか？',
-    a: 'はい、F-ONE最大の特徴です。社会人・学生・性別問わす18歳以上なら誰でも参加できます。参加者の細4割が学生で、「学生と社会人が自然に混ざる」雰囲気がコンセプトです。',
+    q: '大学生と社会人が一緒に参加できますか？',
+    a: 'はい、F-ONE最大の特徴です。大学生・社会人・性別問わず18歳以上なら誰でも参加できます。参加者の約4割が学生で、学生と社会人が自然に交流できる雰囲気がコンセプトです。',
   },
   {
     q: '一人で参加しても大丈夫ですか？',
-    a: '大丈夫です！参加者の多くが一人参加です。スタッフが必ずお迎えして自然に輪に入れるサポートをします。社会人サークル初参加の方も安心してください。',
+    a: '大丈夫です！参加者の多くが一人参加です。スタッフが必ずお迎えして自然に輪に入れるサポートをします。初参加の方も安心してください。',
   },
   {
     q: '参加費はいくらですか？',
@@ -76,15 +76,15 @@ const FALLBACK_FAQ: { q: string; a: string }[] = [
   },
   {
     q: '年齢層はどのくらいですか？',
-    a: '18～24歳が参加者の絀70％を占め、大学生が絀50％です。社会人も条件なく参加でき、学生と社会人が自然に暗れる雰囲気です。',
+    a: '18～24歳が参加者の約70％を占め、大学生が約50％です。社会人も参加でき、学生と社会人が自然に交流できる雰囲気です。',
   },
   {
     q: '男女比はどのくらいですか？',
-    a: '山山男性絀70％・女性絀30％程度です。性別問わす18歳以上なら誰でも参加できます。',
+    a: '男性約70％・女性約30％程度です。性別問わず18歳以上なら誰でも参加できます。',
   },
   {
-    q: '東京の社会人サークルを探しています。どんなイベントがありますか？',
-    a: '交流パーティー・スポーツ大会・ボードゲーム・ポーカー大会など多種多様です。月絈4回以上定期開催しているので、LINEを友だち追加すると最新情報が屔きます。',
+    q: 'どんなイベントがありますか？',
+    a: '交流パーティー・スポーツ大会・ボードゲーム・ポーカー大会など多種多様です。月4回以上定期開催しているので、LINEを友だち追加すると最新情報が届きます。',
   },
   {
     q: 'ポーカーのルールを知らなくても大丈夫ですか？',
@@ -98,7 +98,7 @@ const FALLBACK_FAQ: { q: string; a: string }[] = [
 
 // Fallback body text: shown when page.body is not set in CMS
 const FALLBACK_ABOUT =
-  'F-ONEは、東京で活動する社会人サークルです。「社会人と学生が自然に混ざり合う」インカレコミュニティとして2020年から活動を開始し、東京·新宿を中心に月絈4回以上イベントを開催しています。\n\nスポーツ大会・交流パーティー・ポーカー大会など多彩なイベントを通じて、18～30代を中心とした新しい出会いの場を提供しています。一人参加・初参加の方も多く、スタッフがしっかりサポートします。参加費は1,000～5,000円。入会金・月額会費は不要です。';
+  'F-ONEは、東京で活動するインカレサークルです。「学生と社会人が自然に交流できる」コミュニティとして2020年から活動を開始し、東京・新宿を中心に月4回以上イベントを開催しています。\n\nスポーツ大会・交流パーティー・ポーカー大会など多彩なイベントを通じて、18～30代を中心とした新しい出会いの場を提供しています。大学生も社会人も参加歓迎。一人参加・初参加の方も多く、スタッフがしっかりサポートします。参加費は1,000～5,000円。入会金・月額会費は不要です。';
 
 function PhotoBand({
   src,
@@ -377,9 +377,12 @@ export function FonePublicPage({ page, reserveEvents, blogPosts, reviews, tenant
 
           {/* Bottom: catch copy + CTAs */}
           <div style={{ position: 'relative', padding: '0 24px 36px' }}>
-            <h1 style={{ ...mincho, fontSize: 26, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35, margin: '0 0 20px', color: TEXT, textShadow: '0 2px 10px rgba(0,0,0,0.8)', whiteSpace: 'pre-line' }}>
-              {catchCopy || '社会人×学生\nインカレサークル'}
+            <h1 style={{ ...mincho, fontSize: 26, fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35, margin: '0 0 8px', color: TEXT, textShadow: '0 2px 10px rgba(0,0,0,0.8)', whiteSpace: 'pre-line' }}>
+              {catchCopy || 'インカレサークルF-ONE'}
             </h1>
+            <p style={{ fontSize: 13, color: TEXT_SUB, margin: '0 0 20px', letterSpacing: '0.03em' }}>
+              学生も社会人も参加できる東京の交流コミュニティ
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <Link href={reserveHref} style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',

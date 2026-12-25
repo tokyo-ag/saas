@@ -275,22 +275,12 @@ export class BlogService {
             linePictureUrl: true,
             iconUrl: true,
             isIndexAllowed: true,
-            plan: true,
-            indexExempt: true,
           },
         },
       },
     });
     if (!post) throw new NotFoundException('Post not found');
-    const t = post.tenant;
-    const effectiveIndex = t.indexExempt || (t.plan !== 'free' && t.isIndexAllowed);
-    return {
-      ...post,
-      tenant: {
-        ...t,
-        isIndexAllowed: effectiveIndex,
-      },
-    };
+    return post;
   }
 
   async listByTags(tags: string[], limit = 10) {
