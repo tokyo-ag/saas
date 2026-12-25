@@ -75,6 +75,16 @@ const CATEGORY_META: Record<string, {
     about: '東京の社会人サークルは、仕事終わりや週末に気軽に参加できるコミュニティです。上京したての18〜30代や「仕事以外の友達が少ない」と感じている社会人に特に人気で、スポーツを通じて自然に友達が作れます。バドミントン・バスケなど種目も豊富で、初心者歓迎・一人参加OKの団体がほとんど。平日夜や土日に活動するサークルが多いため、仕事と両立しやすいのも魅力です。',
     tips: ['平日夜・土日開催が多く、仕事帰りに参加しやすい', '一人参加率が高いため、知り合いゼロでも参加しやすい', '上京したての20代が多く集まるサークルも多数'],
   },
+  'koryu': {
+    slug: 'koryu',
+    label: '交流会',
+    title: '東京の交流会・コミュニティサークル｜友達作り・一人参加OK',
+    description: '東京の交流会・コミュニティサークルを探すならCOMIU。初心者歓迎・一人参加OKの交流イベントを掲載。上京したての方、仕事以外の友達を作りたい学生・社会人に。',
+    h1: '東京の交流会・コミュニティ',
+    lead: 'スポーツを通じて友達が作れる交流会を掲載。初心者歓迎・一人参加OKで気軽に参加できます。',
+    about: '東京の交流会は、スポーツを通じて自然に友達が作れる場として人気です。バドミントンやバスケなどの種目を楽しみながら、同世代とつながれる機会が豊富。インカレサークル・社会人サークルともに交流会を定期的に開催しており、初めての参加でも馴染みやすい雰囲気です。一人参加率が高いイベントも多く、上京したての方や新しいコミュニティを探している方に特におすすめです。',
+    tips: ['一人参加率が高いので知り合いゼロでも参加しやすい', '1回限りの参加もOKな団体が多く、気軽に試せる', 'スポーツが目的なので自然に会話が生まれやすい'],
+  },
 };
 
 const SLUG_TO_ARTICLE_CATEGORY: Record<string, string> = {
@@ -82,6 +92,7 @@ const SLUG_TO_ARTICLE_CATEGORY: Record<string, string> = {
   'badminton': 'バドミントン',
   'basket': 'バスケ',
   'shakaijin': '社会人サークル',
+  'koryu': '交流会',
 };
 
 type FaqItem = { q: string; a: string };
@@ -111,6 +122,12 @@ const CATEGORY_FAQ: Record<string, FaqItem[]> = {
     { q: '社会人サークルの活動頻度はどのくらいですか？', a: '月1〜週1回程度まで様々です。週末や平日夜に活動するサークルが多く、仕事と両立しやすいのが特徴です。' },
     { q: '社会人サークルで友達はできますか？', a: 'はい。社会人サークルは仕事以外のコミュニティを作る場として活用されています。同世代の仲間と出会い、充実した休日を過ごせます。' },
   ],
+  'koryu': [
+    { q: '交流会とはどんなイベントですか？', a: '交流会はスポーツを通じて参加者同士が気軽に交流できるイベントです。バドミントンやバスケなどを楽しみながら、自然に友達が作れます。' },
+    { q: '交流会に1人で参加しても大丈夫ですか？', a: 'はい。交流会は一人参加率が高く、知り合いゼロでも参加しやすい雰囲気です。COMIUでは一人参加率データを公開しているサークルもあります。' },
+    { q: '交流会の参加費はいくらですか？', a: '1回500〜1,500円程度が一般的です。施設利用料込みで設定されている団体が多いです。' },
+    { q: '交流会は初心者でも参加できますか？', a: 'はい。交流会は「楽しく体を動かす」ことを目的にしているため、初心者・未経験者でも安心して参加できます。' },
+  ],
 };
 
 const SLUG_TO_PORTAL_CATEGORY: Record<string, string> = {
@@ -118,6 +135,21 @@ const SLUG_TO_PORTAL_CATEGORY: Record<string, string> = {
   'badminton': 'バドミントン',
   'basket': 'バスケ',
   'shakaijin': '社会人サークル',
+  'koryu': '交流会',
+};
+
+// 属性ページ（inkare/shakaijin）に表示するカテゴリ絞り込みリンク
+const ATTRIBUTE_SPORT_LINKS: Record<string, { label: string; slug: string }[]> = {
+  'inkare': [
+    { label: 'バドミントン', slug: 'badminton' },
+    { label: 'バスケ', slug: 'basket' },
+    { label: '交流会', slug: 'koryu' },
+  ],
+  'shakaijin': [
+    { label: 'バドミントン', slug: 'badminton' },
+    { label: 'バスケ', slug: 'basket' },
+    { label: '交流会', slug: 'koryu' },
+  ],
 };
 
 type OfficialArticle = {
@@ -249,7 +281,9 @@ export default async function CategoryPage({
     fetchPortalTenants(),
     fetchArticlesByCategory(articleCategory),
   ]);
-  const tenants = allTenants.filter((t) => t.portalCategory === portalCategory);
+  const tenants = category === 'koryu'
+    ? allTenants.filter((t) => t.activityTags.includes('交流会') || t.typeTags.includes('交流会'))
+    : allTenants.filter((t) => t.portalCategory === portalCategory);
   const faqs = CATEGORY_FAQ[category] ?? [];
 
   const jsonLd = categoryJsonLd(meta, tenants.length, SITE_URL, faqs, tenants);
@@ -293,22 +327,61 @@ export default async function CategoryPage({
           <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{meta.h1}</h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-500">{meta.lead}</p>
 
-          {/* Category nav */}
-          <div className="mt-6 flex flex-wrap gap-2 text-sm">
-            {Object.values(CATEGORY_META).map((c) => (
-              <Link
-                key={c.slug}
-                href={`/find/${c.slug}`}
-                className={`rounded-full px-4 py-1.5 font-medium transition ${
-                  c.slug === category
-                    ? 'bg-[#06C755] text-white'
-                    : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'
-                }`}
-              >
-                {c.label}
-              </Link>
-            ))}
+          {/* 団体属性フィルタ */}
+          <div className="mt-6">
+            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">団体属性</p>
+            <div className="flex flex-wrap gap-2 text-sm">
+              {(['inkare', 'shakaijin'] as const).map((slug) => (
+                <Link
+                  key={slug}
+                  href={`/find/${slug}`}
+                  className={`rounded-full px-4 py-1.5 font-medium transition ${
+                    slug === category
+                      ? 'bg-[#7C3AED] text-white'
+                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#7C3AED]'
+                  }`}
+                >
+                  {CATEGORY_META[slug].label}
+                </Link>
+              ))}
+            </div>
           </div>
+          {/* カテゴリフィルタ */}
+          <div className="mt-3">
+            <p className="mb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">カテゴリ</p>
+            <div className="flex flex-wrap gap-2 text-sm">
+              {(['badminton', 'basket', 'koryu'] as const).map((slug) => (
+                <Link
+                  key={slug}
+                  href={`/find/${slug}`}
+                  className={`rounded-full px-4 py-1.5 font-medium transition ${
+                    slug === category
+                      ? 'bg-[#06C755] text-white'
+                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#06C755]'
+                  }`}
+                >
+                  {CATEGORY_META[slug].label}
+                </Link>
+              ))}
+            </div>
+          </div>
+          {/* 属性ページの場合はカテゴリ絞り込みリンクを表示 */}
+          {ATTRIBUTE_SPORT_LINKS[category] && (
+            <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
+              <p className="mb-2 text-xs font-bold text-gray-500">カテゴリで絞り込む</p>
+              <div className="flex flex-wrap gap-2">
+                {ATTRIBUTE_SPORT_LINKS[category].map((s) => (
+                  <Link
+                    key={s.slug}
+                    href={`/find/${category}/${s.slug}`}
+                    className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:border-[#06C755] hover:text-[#06C755] transition"
+                  >
+                    {meta.label} × {s.label} →
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
