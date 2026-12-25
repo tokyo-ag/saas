@@ -163,7 +163,7 @@ export default async function TopPage() {
           Mobile: comiu-hero-mobile.webp / フルスクリーンオーバーレイ
       ═══════════════════════════════════════════════════════ */}
       <section
-        className="relative overflow-hidden lg:h-[660px]"
+        className="relative overflow-hidden lg:h-[720px]"
         style={{ minHeight: 580, background: '#080C16' }}
       >
         {/* 背景画像: PCとモバイルで切り替え */}
@@ -176,8 +176,8 @@ export default async function TopPage() {
             fetchPriority="high"
             loading="eager"
             decoding="async"
-            className="absolute inset-0 w-full h-full object-cover"
-            style={{ objectPosition: 'center 38%' }}
+            className="absolute inset-0 w-full h-full object-cover object-[center_38%] lg:object-[center_60%]"
+            style={{}}
           />
         </picture>
 
